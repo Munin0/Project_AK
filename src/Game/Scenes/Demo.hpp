@@ -6,6 +6,7 @@
 #include "Engine/Render/Batching/RBatch.hpp"
 #include "Engine/Render/Batching/RenderEntry.hpp"
 #include "Engine/Services/ScenesManager.hpp"
+/// | ------------------------------------ |
 #include <vector>
 /// | ------------------------------------ |
 
