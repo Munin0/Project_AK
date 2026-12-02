@@ -3,6 +3,7 @@
 // | -------------------------------
 #include "SDL3/SDL_mouse.h"
 // | -------------------------------
+#include "Engine/Render/Render.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
 
@@ -12,6 +13,7 @@ namespace ENG
   {
     float x,y;
     SDL_GetMouseState(&x, &y);
-    return Vector2{x,y};
+    // Relative to the game view when the game is drawn offscreen (debug UI editor mode).
+    return Render::Get().WindowToScreen(Vector2{x, y});
   }
 }

@@ -126,6 +126,16 @@ namespace ENG
   void Render::EndDraw(void)
   {
     m_batch.End();
+    if (m_viewFramebuffer != 0)
+    {
+      // The game went to the view texture: the tool draws on the window now.
+      int pw = 0, ph = 0;
+      SDL_GetWindowSizeInPixels(this->m_window, &pw, &ph);
+      glBindFramebuffer(GL_FRAMEBUFFER, 0);
+      glViewport(0, 0, pw, ph);
+      glClearColor(0.08f, 0.08f, 0.09f, 1.0f);
+      glClear(GL_COLOR_BUFFER_BIT);
+    }
   }
 
   void Render::DestroyBatch()
@@ -157,6 +167,27 @@ namespace ENG
     // Pixel size: what glViewport needs (differs from the logical size on HiDPI / scaled displays).
     int pw = 0, ph = 0;
     SDL_GetWindowSizeInPixels(this->m_window, &pw, &ph);
+
+    if (m_gameView && m_gameViewRect.w >= 1.0f && m_gameViewRect.h >= 1.0f)
+    {
+      // Offscreen: the game's screen is the view (same HiDPI ratio as the window).
+      const float ratio = m_windowsWidth > 0.0f ? static_cast<float>(pw) / m_windowsWidth : 1.0f;
+      const int   vw    = std::max(1, static_cast<int>(m_gameViewRect.w * ratio));
+      const int   vh    = std::max(1, static_cast<int>(m_gameViewRect.h * ratio));
+      UpdateGameViewTarget(vw, vh);
+      glBindFramebuffer(GL_FRAMEBUFFER, m_viewFramebuffer);
+      this->m_windowsWidth  = m_gameViewRect.w;
+      this->m_windowsHeight = m_gameViewRect.h;
+      UpdateCanvas();
+      pw = vw;
+      ph = vh;
+    }
+    else
+    {
+      if (!m_gameView)
+        DestroyGameViewTarget();
+      glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
     glViewport(0, 0, pw, ph);
     m_pixelSize = {static_cast<float>(pw), static_cast<float>(ph)};
 
@@ -194,6 +225,7 @@ namespace ENG
 
   void Render::DestroyWindowSDLContext(void)
   {
+    DestroyGameViewTarget();   // needs the GL context
     SDL_GL_DestroyContext(this->m_glContext);
     // m_display belongs to SDL (SDL_GetCurrentDisplayMode): don't free it.
     // m_displayId was allocated by SDL_GetDisplays and must be released.
@@ -275,6 +307,62 @@ namespace ENG
   void Render::SetFullscreen(bool fullscreen)
   {
     this->m_fullscreen = fullscreen;
+  }
+
+  // | ----------------------------------- Game view
+  void Render::SetGameView(bool enabled)
+  {
+    m_gameView = enabled;
+  }
+
+  void Render::SetGameViewRect(const Rectangle& windowRect)
+  {
+    m_gameViewRect = windowRect;
+  }
+
+  Vector2 Render::WindowToScreen(const Vector2& windowPos) const
+  {
+    if (m_viewFramebuffer == 0)
+      return windowPos;
+    return {windowPos.x - m_gameViewRect.x, windowPos.y - m_gameViewRect.y};
+  }
+
+  void Render::UpdateGameViewTarget(int width, int height)
+  {
+    if (m_viewFramebuffer != 0 && width == m_viewWidth && height == m_viewHeight)
+      return;
+    DestroyGameViewTarget();
+
+    glCreateTextures(GL_TEXTURE_2D, 1, &m_viewTexture);
+    glTextureStorage2D(m_viewTexture, 1, GL_RGBA8, width, height);
+    glTextureParameteri(m_viewTexture, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTextureParameteri(m_viewTexture, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTextureParameteri(m_viewTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTextureParameteri(m_viewTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    glCreateFramebuffers(1, &m_viewFramebuffer);
+    glNamedFramebufferTexture(m_viewFramebuffer, GL_COLOR_ATTACHMENT0, m_viewTexture, 0);
+    if (glCheckNamedFramebufferStatus(m_viewFramebuffer, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+    {
+      LOG_ERROR(" | << Game view framebuffer is not complete; drawing on the window");
+      DestroyGameViewTarget();
+      m_gameView = false;
+      return;
+    }
+    m_viewWidth  = width;
+    m_viewHeight = height;
+  }
+
+  void Render::DestroyGameViewTarget(void)
+  {
+    if (m_viewFramebuffer != 0)
+      glDeleteFramebuffers(1, &m_viewFramebuffer);
+    if (m_viewTexture != 0)
+      glDeleteTextures(1, &m_viewTexture);
+    m_viewFramebuffer = 0;
+    m_viewTexture     = 0;
+    m_viewWidth       = 0;
+    m_viewHeight      = 0;
   }
 
   // | ----------------------------------- Color Context

@@ -7,17 +7,30 @@
 #if defined(AK_DEBUG_UI)
 // | -------------------------------
 #include "Engine/Component/Component.hpp"
+#include "Engine/Component/ComponentSerializers.hpp"
+#include "Engine/Debug/DebugView.hpp"
 #include "Engine/GUI/Panel.hpp"
 #include "Engine/GUI/Widget.hpp"
 #include "Engine/Inputs/PollEvent.hpp"
 #include "Engine/Layer/Scene.hpp"
+#include "Engine/Map/CollisionGrid.hpp"
+#include "Engine/Map/SceneMap.hpp"
+#include "Engine/Map/TileMap/TileMap.hpp"
 #include "Engine/Object/Object.hpp"
 #include "Engine/Object/ObjectPool.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
+#include "Engine/Render/Batching/TextureArray.hpp"
+#include "Engine/Render/Camera/Camera2D.hpp"
+#include "Engine/Render/Image/AtlasData.hpp"
+#include "Engine/Render/Image/Image.hpp"
+#include "Engine/Render/Shaders/Shader.hpp"
+#include "Engine/Render/Layers.hpp"
 #include "Engine/Render/Render.hpp"
 #include "Engine/Render/RenderSpace.hpp"
 #include "Engine/Services/ClockManager.hpp"
+#include "Engine/Services/AssetsManager.hpp"
 #include "Engine/Services/ScenesManager.hpp"
+#include "Engine/Services/ShaderManager.hpp"
 #include "Engine/Services/Services.hpp"
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/Path.hpp"
@@ -30,8 +43,13 @@
 #include "imgui_internal.h"   // ImGuiSettingsHandler (our section of imgui.ini)
 #include "SDL3/SDL_keycode.h"
 #include "SDL3/SDL_mouse.h"
+#include "nlohmann/json.hpp"
+#include <glad/glad.h>
+#include <glm/ext/matrix_float4x4.hpp>
+#include <glm/ext/vector_float4.hpp>
 // | -------------------------------
 #include <algorithm>
+#include <map>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -45,6 +63,69 @@ namespace
   const char* const ANCHORS[] = {"None", "TopLeft", "Top", "TopRight", "Left", "Center",
                                  "Right", "BottomLeft", "Bottom", "BottomRight"};
   const char* const SPACES[] = {"World", "Screen"};
+
+  /// Name of a LAYER_* constant (Layers.hpp), or nullptr.
+  const char* LayerName(int layer)
+  {
+    switch (layer)
+    {
+      case LAYER_GROUND:    return "GROUND";
+      case LAYER_COLLISION: return "COLLISION";
+      case LAYER_WORLD:     return "WORLD";
+      case LAYER_PLAYER:    return "PLAYER";
+      case LAYER_MIDDLE:    return "MIDDLE";
+      case LAYER_TOP:       return "TOP";
+      case LAYER_FX:        return "FX";
+      case LAYER_UI_BG:     return "UI_BG";
+      case LAYER_UI:        return "UI";
+      case LAYER_MAX:       return "MAX";
+      default:              return nullptr;
+    }
+  }
+
+  /// Where the game image is, in ImGui coordinates (set by DrawOverlays()): the whole
+  /// window in Overlay mode, the image of the Game panel in Editor mode.
+  ImVec2 s_targetOrigin{0.0f, 0.0f};
+  ImVec2 s_targetSize{0.0f, 0.0f};
+
+  /// World / canvas units -> ImGui coordinates (window points), through a view-projection.
+  ImVec2 Project(const glm::mat4& viewProj, float x, float y)
+  {
+    const glm::vec4 clip = viewProj * glm::vec4(x, y, 0.0f, 1.0f);
+    return {s_targetOrigin.x + (clip.x / clip.w * 0.5f + 0.5f) * s_targetSize.x,
+            s_targetOrigin.y + (0.5f - clip.y / clip.w * 0.5f) * s_targetSize.y};
+  }
+
+  /// View-projection of a render space: the camera for World (canvas if none), the canvas for Screen.
+  glm::mat4 SpaceViewProj(ENG::RenderSpace space, const ENG::Camera2D* camera)
+  {
+    if (space == ENG::RenderSpace::World && camera)
+      return camera->GetViewProjectionMatrix();
+    return ENG::Render::Get().GetCanvasProjection();
+  }
+
+  /// Outline of a rectangle (4 projected corners, so a rotated camera is drawn right).
+  void DrawRect(ImDrawList* list, const glm::mat4& viewProj, const ENG::Rectangle& r, ImU32 color,
+                float thickness = 1.0f)
+  {
+    const ImVec2 points[4] = {Project(viewProj, r.x, r.y), Project(viewProj, r.x + r.w, r.y),
+                              Project(viewProj, r.x + r.w, r.y + r.h), Project(viewProj, r.x, r.y + r.h)};
+    list->AddPolyline(points, 4, color, ImDrawFlags_Closed, thickness);
+  }
+
+  /// Whether @p child is @p panel or is inside it (any depth).
+  bool ContainsWidget(const ENG::Panel& panel, const ENG::Widget* child)
+  {
+    for (size_t i = 0; i < panel.GetChildCount(); ++i)
+    {
+      const ENG::Widget* w = panel.GetChildAt(i);
+      if (w == child)
+        return true;
+      if (const auto* inner = dynamic_cast<const ENG::Panel*>(w); inner && ContainsWidget(*inner, child))
+        return true;
+    }
+    return false;
+  }
 }
 
 namespace ENG
@@ -103,6 +184,11 @@ namespace ENG
       ImGui::EndFrame();
       m_frameBegun = false;
     }
+    if (m_previewTexture != 0)
+    {
+      glDeleteTextures(1, &m_previewTexture);
+      m_previewTexture = 0;
+    }
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
@@ -118,10 +204,19 @@ namespace ENG
     if (!m_initialized)
       return;
 
-    if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F1 && !event.key.repeat)
+    if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
     {
-      SetVisible(!m_visible);
-      return;
+      // F1 / F2 open their mode, close it if it is the current one, or switch between them.
+      if (event.key.key == SDLK_F1)
+      {
+        SetMode(m_mode == Mode::Overlay ? Mode::Hidden : Mode::Overlay);
+        return;
+      }
+      if (event.key.key == SDLK_F2)
+      {
+        SetMode(m_mode == Mode::Editor ? Mode::Hidden : Mode::Editor);
+        return;
+      }
     }
     // Hidden: ImGui gets nothing (its event queue would grow until it is shown).
     if (m_visible)
@@ -139,6 +234,7 @@ namespace ENG
     m_workTimes[m_frameIndex]  = Services::Clock().GetWorkTime() * 1000.0f;
     m_frameIndex               = (m_frameIndex + 1) % FRAME_SAMPLES;
     PullLog();
+    DebugView::BeginFrame();   // the frame notes what it draws for the overlays
 
     if (!m_visible)
       return;
@@ -152,7 +248,8 @@ namespace ENG
     // What ImGui wants (a window under the mouse, a text field being edited)
     // is hidden from the game from the next events on.
     const ImGuiIO& io = ImGui::GetIO();
-    PollEvent::Get().SetInputCapture(io.WantCaptureMouse, io.WantCaptureKeyboard);
+    // Over the Game panel's image (Editor) the mouse belongs to the game.
+    PollEvent::Get().SetInputCapture(io.WantCaptureMouse && !m_gameHovered, io.WantCaptureKeyboard);
   }
 
   void DebugUI::Render(void)
@@ -169,11 +266,25 @@ namespace ENG
 
   void DebugUI::SetVisible(bool visible)
   {
-    if (!m_initialized || m_visible == visible)
-      return;
-    m_visible = visible;
+    SetMode(visible ? Mode::Overlay : Mode::Hidden);
+  }
 
-    if (visible)
+  void DebugUI::SetMode(Mode mode)
+  {
+    if (!m_initialized || m_mode == mode)
+      return;
+    const bool wasVisible = m_visible;
+    m_mode        = mode;
+    m_visible     = mode != Mode::Hidden;
+    m_gameHovered = false;
+    DebugView::SetEnabled(m_visible);   // hidden layers only while the debug UI is shown
+    // Editor: the game goes to a texture shown in the Game panel (from the next frame).
+    ENG::Render::Get().SetGameView(mode == Mode::Editor);
+    PollEvent::Get().SetInputCapture(false, false);   // recomputed by the next BeginFrame()
+    if (m_visible == wasVisible)
+      return;
+
+    if (m_visible)
     {
       // Keys / buttons held when it was hidden never got their release: start clean.
       ImGuiIO& io = ImGui::GetIO();
@@ -183,7 +294,6 @@ namespace ENG
     else
     {
       // Give everything back to the game, and the cursor ImGui may have changed.
-      PollEvent::Get().SetInputCapture(false, false);
       SDL_SetCursor(SDL_GetDefaultCursor());
     }
   }
@@ -193,18 +303,48 @@ namespace ENG
   // | ====================================================== |
   void DebugUI::DrawPanels(void)
   {
-    // Dock space over the whole window; the central part is see-through, so
-    // the game stays visible and gets the mouse there.
-    const ImGuiID dockspaceId = ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
-    if (!m_layoutDone)
+    // Dock space over the whole window. Overlay: the central part is see-through,
+    // so the game stays visible and gets the mouse there. Editor: a dock space of
+    // its own (its own layout), with the Game panel in the middle.
+    const bool    editor      = m_mode == Mode::Editor;
+    const ImGuiID overlayId   = ImHashStr("AKOverlayDockSpace");
+    const ImGuiID editorId    = ImHashStr("AKEditorDockSpace");
+    const ImGuiID dockspaceId = editor ? editorId : overlayId;
+    const ImGuiID otherId     = editor ? overlayId : editorId;
+    // Only when imgui.ini has no layout for this mode yet (checked before the dock
+    // space is submitted, which creates it); afterwards the user's layout is kept.
+    const bool firstLayout = !m_layoutDone[editor ? 1 : 0] && !ImGui::DockBuilderGetNode(dockspaceId);
+    m_layoutDone[editor ? 1 : 0] = true;
+    ImGui::DockSpaceOverViewport(dockspaceId, nullptr,
+                                 editor ? ImGuiDockNodeFlags_None : ImGuiDockNodeFlags_PassthruCentralNode);
+    // The other mode's dock space is not drawn, but it must stay alive or ImGui
+    // undocks its windows and its layout is lost.
+    if (ImGui::DockBuilderGetNode(otherId))
+      ImGui::DockSpace(otherId, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_KeepAliveOnly);
+    if (firstLayout)
+      BuildDefaultLayout(dockspaceId);
+    if (m_resetLayout)
     {
-      m_layoutDone = true;
-      // Only when imgui.ini has no layout yet; afterwards the user's layout is kept.
-      if (!ImGui::FindWindowSettingsByID(ImHashStr("Scene")))
-        BuildDefaultLayout(dockspaceId);
+      // As the first run: the default panels open, docked in their places.
+      m_resetLayout     = false;
+      m_showPerformance = true;
+      m_showScene       = true;
+      m_showInspector   = true;
+      m_showConsole     = true;
+      m_showDebugDraw   = true;
+      m_showResources   = false;
+      m_showDemo        = false;
+      BuildDefaultLayout(dockspaceId);
+      ImGui::MarkIniSettingsDirty();
     }
 
     DrawMenuBar();
+    if (editor)
+      DrawGamePanel();   // the overlays go on its image
+    else
+      DrawOverlays(ImGui::GetBackgroundDrawList(), ImVec2(0.0f, 0.0f), ImGui::GetIO().DisplaySize);
+    if (m_showDebugDraw)
+      DrawDebugDrawPanel();
     if (m_showPerformance)
       DrawPerformancePanel();
     if (m_showScene)
@@ -213,6 +353,8 @@ namespace ENG
       DrawInspectorPanel();
     if (m_showConsole)
       DrawConsolePanel();
+    if (m_showResources)
+      DrawResourcesPanel();
     if (m_showDemo)
       ImGui::ShowDemoWindow(&m_showDemo);
   }
@@ -229,14 +371,26 @@ namespace ENG
       changed |= ImGui::MenuItem("Scene", nullptr, &m_showScene);
       changed |= ImGui::MenuItem("Inspector", nullptr, &m_showInspector);
       changed |= ImGui::MenuItem("Console", nullptr, &m_showConsole);
+      changed |= ImGui::MenuItem("Debug draw", nullptr, &m_showDebugDraw);
+      changed |= ImGui::MenuItem("Resources", nullptr, &m_showResources);
       ImGui::Separator();
       ImGui::SetNextItemWidth(120.0f);
       changed |= ImGui::SliderFloat("UI scale", &m_uiScale, 0.5f, 3.0f, "%.2f");
       ImGui::Separator();
       changed |= ImGui::MenuItem("ImGui demo", nullptr, &m_showDemo);
       ImGui::Separator();
-      if (ImGui::MenuItem("Hide", "F1"))
-        SetVisible(false);
+      if (ImGui::MenuItem("Overlay mode", "F1", m_mode == Mode::Overlay))
+        SetMode(Mode::Overlay);
+      if (ImGui::MenuItem("Editor mode", "F2", m_mode == Mode::Editor))
+        SetMode(Mode::Editor);
+      if (m_mode == Mode::Editor)
+        changed |= ImGui::MenuItem("Game: keep canvas aspect", nullptr, &m_gameFitCanvas);
+      ImGui::Separator();
+      if (ImGui::MenuItem("Reset layout"))
+        m_resetLayout = true;   // applied next frame, before the windows are submitted
+      ImGui::Separator();
+      if (ImGui::MenuItem("Hide", m_mode == Mode::Editor ? "F2" : "F1"))
+        SetMode(Mode::Hidden);
       ImGui::EndMenu();
       if (changed)
         ImGui::MarkIniSettingsDirty();   // our [AKDebug] section is saved with the layout
@@ -257,7 +411,7 @@ namespace ENG
       {
         m_showConsole = true;
         m_logError    = true;
-        ImGui::SetWindowFocus("Console");
+        ImGui::SetWindowFocus(Title("Console").c_str());
       }
       ImGui::PopStyleColor();
     }
@@ -270,7 +424,7 @@ namespace ENG
   void DebugUI::DrawPerformancePanel(void)
   {
     ImGui::SetNextWindowSize({360.0f, 340.0f}, ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("Performance", &m_showPerformance))
+    if (!ImGui::Begin(Title("Performance").c_str(), &m_showPerformance))
     {
       ImGui::End();
       return;
@@ -339,7 +493,7 @@ namespace ENG
   void DebugUI::DrawScenePanel(void)
   {
     ImGui::SetNextWindowSize({460.0f, 420.0f}, ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("Scene", &m_showScene))
+    if (!ImGui::Begin(Title("Scene").c_str(), &m_showScene))
     {
       ImGui::End();
       return;
@@ -390,6 +544,7 @@ namespace ENG
     {
       m_selectedScene = current;
       m_selectedId    = NULL_ID;
+      m_selectedChild = nullptr;
     }
 
     ObjectPool& pool = current->m_pool;
@@ -425,7 +580,10 @@ namespace ENG
         // The whole row selects the object, except the Vis checkbox.
         if (ImGui::Selectable(idText, m_selectedId == id,
                               ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap))
-          m_selectedId = id;
+        {
+          m_selectedId    = id;
+          m_selectedChild = nullptr;
+        }
         ImGui::TableNextColumn();
         ImGui::TextUnformatted(obj->GetName().c_str());
         ImGui::TableNextColumn();
@@ -451,15 +609,13 @@ namespace ENG
   void DebugUI::DrawInspectorPanel(void)
   {
     ImGui::SetNextWindowSize({360.0f, 460.0f}, ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("Inspector", &m_showInspector))
+    if (!ImGui::Begin(Title("Inspector").c_str(), &m_showInspector))
     {
       ImGui::End();
       return;
     }
 
-    // Only an object of the current scene that still exists (Remove / Clear / Restart).
-    Scene*  current = Services::Scenes().GetCurrent();
-    Object* obj     = (current && current == m_selectedScene) ? current->m_pool.Get(m_selectedId) : nullptr;
+    Object* obj = GetSelected();
     if (!obj)
     {
       ImGui::TextDisabled("Select an object in the Scene panel.");
@@ -468,7 +624,22 @@ namespace ENG
     }
 
     ImGui::Text("%s", obj->GetName().c_str());
-    ImGui::TextDisabled("ID %u   tag '%s'", m_selectedId, obj->GetTag().c_str());
+    if (m_selectedChild)
+    {
+      // A child of a Panel: not in the pool, reached through its parents.
+      ImGui::TextDisabled("child of '%s'   tag '%s'", m_selectedChild->GetParent()->GetName().c_str(),
+                          obj->GetTag().c_str());
+      ImGui::SameLine();
+      if (ImGui::SmallButton("Parent"))
+      {
+        Panel* parent   = m_selectedChild->GetParent();
+        // GetSelected() checked that the selection belongs to the current scene.
+        const Object* root = Services::Scenes().GetCurrent()->m_pool.Get(m_selectedId);
+        m_selectedChild    = (parent == root) ? nullptr : parent;
+      }
+    }
+    else
+      ImGui::TextDisabled("ID %u   tag '%s'", m_selectedId, obj->GetTag().c_str());
 
     // | Object
     ImGui::SeparatorText("Object");
@@ -551,15 +722,526 @@ namespace ENG
           widget->SetAnchorOffset(offset);
       }
       if (const auto* panel = dynamic_cast<Panel*>(widget))
-        ImGui::Text("Panel: %zu children, padding %.0f, clip %s", panel->GetChildCount(),
-                    panel->GetPadding(), panel->GetClip() ? "on" : "off");
+      {
+        ImGui::SeparatorText("Panel");
+        ImGui::Text("%zu children, padding %.0f, clip %s", panel->GetChildCount(), panel->GetPadding(),
+                    panel->GetClip() ? "on" : "off");
+        DrawChildTree(*panel);
+      }
+    }
+
+    DrawGameComponents(*obj);
+    ImGui::End();
+  }
+
+  Object* DebugUI::GetSelected(void)
+  {
+    // Only an object of the current scene that still exists (Remove / Clear / Restart).
+    Scene* current = Services::Scenes().GetCurrent();
+    if (!current || current != m_selectedScene)
+    {
+      m_selectedChild = nullptr;
+      return nullptr;
+    }
+    Object* root = current->m_pool.Get(m_selectedId);
+    if (!root)
+    {
+      m_selectedChild = nullptr;
+      return nullptr;
+    }
+    if (!m_selectedChild)
+      return root;
+    // The child is only trusted while it is still inside the selected panel
+    // (RemoveChild / ClearChildren destroy it).
+    const auto* panel = dynamic_cast<const Panel*>(root);
+    if (!panel || !ContainsWidget(*panel, m_selectedChild))
+    {
+      m_selectedChild = nullptr;
+      return root;
+    }
+    return m_selectedChild;
+  }
+
+  void DebugUI::DrawChildTree(const Panel& panel)
+  {
+    for (size_t i = 0; i < panel.GetChildCount(); ++i)
+    {
+      Widget*     child = panel.GetChildAt(i);
+      const auto* inner = dynamic_cast<const Panel*>(child);
+      ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
+      if (!inner || inner->GetChildCount() == 0)
+        flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+      if (child == m_selectedChild)
+        flags |= ImGuiTreeNodeFlags_Selected;
+
+      ImGui::PushID(child);
+      const bool open = ImGui::TreeNodeEx("##child", flags, "%s%s", child->GetName().c_str(),
+                                          child->IsShown() ? "" : "  (hidden)");
+      if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
+        m_selectedChild = child;
+      if (open && !(flags & ImGuiTreeNodeFlags_NoTreePushOnOpen))
+      {
+        DrawChildTree(*inner);
+        ImGui::TreePop();
+      }
+      ImGui::PopID();
+    }
+  }
+
+  void DebugUI::DrawGameComponents(Object& obj)
+  {
+    // Game components registered with ComponentSerializers, shown through their JSON:
+    // the engine does not know their types. An edit loads the JSON back (it replaces
+    // the component, like Object::Load()).
+    for (const ComponentSerializer& serializer : ComponentSerializers::GetAll())
+    {
+      nlohmann::json j;
+      if (!serializer.m_save(obj, j))
+        continue;
+
+      ImGui::SeparatorText(serializer.m_key.c_str());
+      ImGui::PushID(serializer.m_key.c_str());
+      bool changed = false;
+      if (!j.is_object())
+        ImGui::TextUnformatted(j.dump().c_str());
+      else
+      {
+        for (auto& [key, value] : j.items())
+        {
+          if (value.is_boolean())
+          {
+            bool v = value.get<bool>();
+            if (ImGui::Checkbox(key.c_str(), &v)) { value = v; changed = true; }
+          }
+          else if (value.is_number_integer())
+          {
+            int v = value.get<int>();
+            if (ImGui::DragInt(key.c_str(), &v, 0.2f)) { value = v; changed = true; }
+          }
+          else if (value.is_number_float())
+          {
+            float v = value.get<float>();
+            if (ImGui::DragFloat(key.c_str(), &v, 0.05f)) { value = v; changed = true; }
+          }
+          else
+            ImGui::Text("%s: %s", key.c_str(), value.dump().c_str());
+        }
+      }
+      if (changed)
+        serializer.m_load(obj, j);
+      ImGui::PopID();
+    }
+  }
+
+  // | ====================================================== |
+  // | Debug draw                                             |
+  // | ====================================================== |
+  void DebugUI::DrawDebugDrawPanel(void)
+  {
+    ImGui::SetNextWindowSize({360.0f, 420.0f}, ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin(Title("Debug draw").c_str(), &m_showDebugDraw))
+    {
+      ImGui::End();
+      return;
+    }
+
+    bool changed = false;
+    ImGui::SeparatorText("Overlays");
+    changed |= ImGui::Checkbox("Collision grid", &m_drawGrid);
+    ImGui::SameLine(180.0f);
+    changed |= ImGui::Checkbox("Bounding boxes", &m_drawBoxes);
+    changed |= ImGui::Checkbox("Widget rects", &m_drawWidgets);
+    ImGui::SameLine(180.0f);
+    changed |= ImGui::Checkbox("Clip rects", &m_drawClips);
+    changed |= ImGui::Checkbox("Selected object", &m_drawSelected);
+    if (changed)
+      ImGui::MarkIniSettingsDirty();
+    ImGui::TextDisabled("Maps this frame: %zu   clips: %zu", DebugView::GetMaps().size(),
+                        DebugView::GetClipRects().size());
+
+    // | Layers: what the current scene draws (pool objects and the tile maps drawn this frame).
+    ImGui::SeparatorText("Layers");
+    struct LayerInfo
+    {
+      int         m_objects = 0;
+      std::string m_tiles;   // names of the tile maps on the layer
+    };
+    std::map<int, LayerInfo> layers;
+    if (Scene* current = Services::Scenes().GetCurrent())
+    {
+      ObjectPool& pool = current->m_pool;
+      for (const ObjectID id : pool.GetAllIDs())
+        if (const Object* obj = pool.Get(id))
+          ++layers[obj->GetLayer()].m_objects;
+    }
+    for (const DebugView::MapNote& note : DebugView::GetMaps())
+      for (const TileMap& tiles : note.m_map->GetTileMaps())
+      {
+        std::string& names = layers[tiles.GetLayer()].m_tiles;
+        names += (names.empty() ? "" : ", ") + tiles.GetName();
+      }
+
+    if (ImGui::Button("Show all"))
+      DebugView::ShowAllLayers();
+    ImGui::SameLine();
+    ImGui::TextDisabled("(hidden only while F1 is open)");
+
+    const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY;
+    if (ImGui::BeginTable("##layers", 4, flags, ImVec2(0.0f, ImGui::GetContentRegionAvail().y)))
+    {
+      ImGui::TableSetupScrollFreeze(0, 1);
+      ImGui::TableSetupColumn("Vis", ImGuiTableColumnFlags_WidthFixed);
+      ImGui::TableSetupColumn("Layer", ImGuiTableColumnFlags_WidthFixed);
+      ImGui::TableSetupColumn("Obj", ImGuiTableColumnFlags_WidthFixed);
+      ImGui::TableSetupColumn("Tile maps", ImGuiTableColumnFlags_WidthStretch);
+      ImGui::TableHeadersRow();
+      for (const auto& [layer, info] : layers)
+      {
+        ImGui::PushID(layer);
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        bool visible = !DebugView::IsLayerHidden(static_cast<uint8_t>(layer));
+        if (ImGui::Checkbox("##vis", &visible))
+          DebugView::SetLayerHidden(static_cast<uint8_t>(layer), !visible);
+        ImGui::TableNextColumn();
+        if (const char* name = LayerName(layer))
+          ImGui::Text("%d %s", layer, name);
+        else
+          ImGui::Text("%d", layer);
+        ImGui::TableNextColumn();
+        ImGui::Text("%d", info.m_objects);
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(info.m_tiles.c_str());
+        ImGui::PopID();
+      }
+      ImGui::EndTable();
     }
     ImGui::End();
+  }
+
+  void DebugUI::DrawOverlays(ImDrawList* list, const ImVec2& origin, const ImVec2& size)
+  {
+    // Over the game image: the window (Overlay, behind the ImGui windows) or the Game panel (Editor).
+    s_targetOrigin = origin;
+    s_targetSize   = size;
+    const Camera2D* camera = Render::Get().GetBatcher().GetCamera2D();   // the scene's world camera
+    Scene*          scene  = Services::Scenes().GetCurrent();
+
+    if (m_drawGrid)
+    {
+      const ImU32 fill    = IM_COL32(255, 60, 60, 50);
+      const ImU32 outline = IM_COL32(255, 60, 60, 200);
+      for (const DebugView::MapNote& note : DebugView::GetMaps())
+      {
+        const CollisionGrid& grid     = note.m_map->GetCollision();
+        const glm::mat4      viewProj = SpaceViewProj(RenderSpace::World, note.m_camera);
+        for (int row = 0; row < grid.GetHeight(); ++row)
+          for (int col = 0; col < grid.GetWidth(); ++col)
+          {
+            if (!grid.IsSolid(col, row))
+              continue;
+            // GridToWorld: also right for isometric maps (the cell is a diamond).
+            const float  c = static_cast<float>(col), r = static_cast<float>(row);
+            const Vector2 p[4] = {grid.GridToWorld(c, r), grid.GridToWorld(c + 1.0f, r),
+                                  grid.GridToWorld(c + 1.0f, r + 1.0f), grid.GridToWorld(c, r + 1.0f)};
+            const ImVec2 points[4] = {Project(viewProj, p[0].x, p[0].y), Project(viewProj, p[1].x, p[1].y),
+                                      Project(viewProj, p[2].x, p[2].y), Project(viewProj, p[3].x, p[3].y)};
+            list->AddConvexPolyFilled(points, 4, fill);
+            list->AddPolyline(points, 4, outline, ImDrawFlags_Closed, 1.0f);
+          }
+      }
+    }
+
+    if (scene && (m_drawBoxes || m_drawWidgets))
+    {
+      ObjectPool& pool = scene->m_pool;
+      for (const ObjectID id : pool.GetAllIDs())
+      {
+        Object* obj = pool.Get(id);
+        if (!obj || !obj->IsVisible() || DebugView::IsLayerHidden(obj->GetLayer()))
+          continue;
+        const glm::mat4 viewProj = SpaceViewProj(obj->GetRenderSpace(), camera);
+        if (const auto* widget = dynamic_cast<const Widget*>(obj))
+        {
+          if (m_drawWidgets && widget->IsShown())
+            DrawRect(list, viewProj, widget->GetRect(), IM_COL32(80, 200, 255, 200));
+        }
+        else if (m_drawBoxes)
+        {
+          if (const auto* box = obj->GetComponent<IBoundingBox>())
+            DrawRect(list, viewProj, box->GetRectangleBB(),
+                     box->IsTrigger() ? IM_COL32(255, 220, 60, 220) : IM_COL32(60, 255, 120, 220));
+        }
+      }
+    }
+
+    if (m_drawClips)
+    {
+      // Framebuffer pixels of the game (GL: origin bottom-left) -> ImGui points (origin top-left).
+      const Vector2 pixels = Render::Get().GetPixelSize();
+      const float   sx = pixels.x > 0.0f ? size.x / pixels.x : 1.0f;
+      const float   sy = pixels.y > 0.0f ? size.y / pixels.y : 1.0f;
+      for (const DebugView::ClipNote& c : DebugView::GetClipRects())
+      {
+        const ImVec2 min{origin.x + c.m_x * sx, origin.y + (pixels.y - static_cast<float>(c.m_y + c.m_h)) * sy};
+        const ImVec2 max{origin.x + (c.m_x + c.m_w) * sx, origin.y + (pixels.y - static_cast<float>(c.m_y)) * sy};
+        list->AddRect(min, max, IM_COL32(255, 120, 255, 230), 0.0f, 0, 2.0f);
+      }
+    }
+
+    if (m_drawSelected)
+    {
+      if (Object* obj = GetSelected())
+      {
+        const glm::mat4 viewProj = SpaceViewProj(obj->GetRenderSpace(), camera);
+        const ImU32     color    = IM_COL32(255, 255, 255, 255);
+        if (const auto* widget = dynamic_cast<const Widget*>(obj))
+          DrawRect(list, viewProj, widget->GetRect(), color, 2.0f);
+        else if (const auto* box = obj->GetComponent<IBoundingBox>())
+          DrawRect(list, viewProj, box->GetRectangleBB(), color, 2.0f);
+        else
+        {
+          // No size known: the sprite if any, otherwise a cross on the position.
+          const Vector2 pos  = obj->GetRenderPosition();
+          const Vector2 size = obj->GetSizeSprite();
+          if (size.x > 0.0f && size.y > 0.0f)
+            DrawRect(list, viewProj, Rectangle{pos.x, pos.y, size.x, size.y}, color, 2.0f);
+          else
+          {
+            const ImVec2 p = Project(viewProj, pos.x, pos.y);
+            list->AddLine({p.x - 8.0f, p.y}, {p.x + 8.0f, p.y}, color, 2.0f);
+            list->AddLine({p.x, p.y - 8.0f}, {p.x, p.y + 8.0f}, color, 2.0f);
+          }
+        }
+      }
+    }
   }
 
   // | ====================================================== |
   // | Settings                                               |
   // | ====================================================== |
+  // | ====================================================== |
+  // | Resources                                              |
+  // | ====================================================== |
+  void DebugUI::UpdatePreview(int layer, bool force)
+  {
+    const TextureArray& array = Services::Assets().GetTextureArray();
+    if (!array.IsValid())
+      return;
+    if (!force && layer == m_previewCopied && array.GetUsedLayers() == m_previewUsed)
+      return;
+
+    if (m_previewTexture == 0)
+    {
+      // Same size and format as a layer (RGBA8), no mipmaps: complete with NEAREST.
+      glGenTextures(1, &m_previewTexture);
+      glBindTexture(GL_TEXTURE_2D, m_previewTexture);
+      glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, array.GetWidth(), array.GetHeight(), 0, GL_RGBA,
+                   GL_UNSIGNED_BYTE, nullptr);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+      glBindTexture(GL_TEXTURE_2D, 0);
+    }
+    glCopyImageSubData(array.GetID(), GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, m_previewTexture, GL_TEXTURE_2D, 0,
+                       0, 0, 0, array.GetWidth(), array.GetHeight(), 1);
+    m_previewCopied = layer;
+    m_previewUsed   = array.GetUsedLayers();
+  }
+
+  void DebugUI::DrawResourcesPanel(void)
+  {
+    ImGui::SetNextWindowSize({560.0f, 600.0f}, ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin(Title("Resources").c_str(), &m_showResources))
+    {
+      ImGui::End();
+      return;
+    }
+    auto& assets = Services::Assets();
+    const TextureArray& array = assets.GetTextureArray();
+
+    if (ImGui::BeginTabBar("##resources"))
+    {
+      // | TextureArray + atlases: the preview of a layer with the atlas regions on it.
+      if (ImGui::BeginTabItem("Texture array"))
+      {
+        ImGui::Text("TextureArray %d x %d   layers %d / %d", array.GetWidth(), array.GetHeight(),
+                    array.GetUsedLayers(), array.GetMaxLayers());
+        const int lastLayer = std::max(0, array.GetUsedLayers() - 1);
+        m_previewLayer = std::clamp(m_previewLayer, 0, lastLayer);
+        ImGui::SetNextItemWidth(160.0f);
+        ImGui::SliderInt("Layer", &m_previewLayer, 0, lastLayer);
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(120.0f);
+        ImGui::SliderFloat("Zoom", &m_previewZoom, 0.05f, 2.0f, "%.2f");
+        ImGui::SameLine();
+        const bool refresh = ImGui::Button("Refresh");
+
+        // Atlases on this layer; one of them can list its regions.
+        const auto& atlases = assets.GetAtlases();
+        std::vector<std::string> keys;
+        for (const auto& [key, atlas] : atlases)
+          keys.push_back(key);
+        std::sort(keys.begin(), keys.end());
+        if (ImGui::BeginTable("##atlases", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
+                                                  ImGuiTableFlags_ScrollY, ImVec2(0.0f, 110.0f)))
+        {
+          ImGui::TableSetupScrollFreeze(0, 1);
+          ImGui::TableSetupColumn("Atlas", ImGuiTableColumnFlags_WidthStretch);
+          ImGui::TableSetupColumn("Layer", ImGuiTableColumnFlags_WidthFixed);
+          ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed);
+          ImGui::TableSetupColumn("Tiles", ImGuiTableColumnFlags_WidthFixed);
+          ImGui::TableSetupColumn("Anims", ImGuiTableColumnFlags_WidthFixed);
+          ImGui::TableHeadersRow();
+          for (const std::string& key : keys)
+          {
+            const AtlasData& atlas = atlases.at(key);
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            if (ImGui::Selectable(key.c_str(), m_selectedAtlas == key, ImGuiSelectableFlags_SpanAllColumns))
+            {
+              m_selectedAtlas = key;
+              m_previewLayer  = std::max(0, atlas.m_atlasLayer);
+            }
+            if (ImGui::IsItemHovered())
+              ImGui::SetTooltip("%s", atlas.m_texturePath.c_str());
+            ImGui::TableNextColumn();
+            ImGui::Text("%d", atlas.m_atlasLayer);
+            ImGui::TableNextColumn();
+            ImGui::Text("%dx%d", atlas.m_atlasWidth, atlas.m_atlasHeight);
+            ImGui::TableNextColumn();
+            ImGui::Text("%zu", atlas.m_tiles.size());
+            ImGui::TableNextColumn();
+            ImGui::Text("%zu", atlas.m_animations.size());
+          }
+          ImGui::EndTable();
+        }
+
+        // Regions of the selected atlas; the hovered one is outlined on the preview.
+        const AtlasData* selected = nullptr;
+        if (auto it = atlases.find(m_selectedAtlas); it != atlases.end())
+          selected = &it->second;
+        int hx = 0, hy = 0, hw = 0, hh = 0;   // hovered region, pixels of the layer
+        if (selected)
+        {
+          ImGui::BeginChild("##regions", ImVec2(180.0f, 0.0f), ImGuiChildFlags_Borders);
+          if (!selected->m_animations.empty())
+          {
+            ImGui::SeparatorText("Animations");
+            std::vector<std::string> names;
+            for (const auto& [name, region] : selected->m_animations)
+              names.push_back(name);
+            std::sort(names.begin(), names.end());
+            for (const std::string& name : names)
+            {
+              const AnimationRegion& r = selected->m_animations.at(name);
+              ImGui::Text("%s (%d)", name.c_str(), r.m_frameCount);
+              if (ImGui::IsItemHovered())
+              {
+                hx = r.m_x; hy = r.m_y; hw = r.m_w * std::max(1, r.m_frameCount); hh = r.m_h;
+              }
+            }
+          }
+          if (!selected->m_tiles.empty())
+          {
+            ImGui::SeparatorText("Tiles");
+            std::vector<std::string> names;
+            for (const auto& [name, region] : selected->m_tiles)
+              names.push_back(name);
+            std::sort(names.begin(), names.end());
+            for (const std::string& name : names)
+            {
+              const TileRegion& r = selected->m_tiles.at(name);
+              ImGui::Text("%s  #%d", name.c_str(), r.m_id);
+              if (ImGui::IsItemHovered())
+              {
+                hx = r.m_x; hy = r.m_y; hw = r.m_w; hh = r.m_h;
+              }
+            }
+          }
+          ImGui::EndChild();
+          ImGui::SameLine();
+        }
+
+        ImGui::BeginChild("##preview", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders,
+                          ImGuiWindowFlags_HorizontalScrollbar);
+        if (array.GetUsedLayers() > 0)
+        {
+          UpdatePreview(m_previewLayer, refresh);
+          const ImVec2 size{array.GetWidth() * m_previewZoom, array.GetHeight() * m_previewZoom};
+          const ImVec2 origin = ImGui::GetCursorScreenPos();
+          ImGui::Image(static_cast<ImTextureID>(m_previewTexture), size);
+          if (hw > 0 && hh > 0 && selected && selected->m_atlasLayer == m_previewLayer)
+          {
+            const ImVec2 min{origin.x + hx * m_previewZoom, origin.y + hy * m_previewZoom};
+            const ImVec2 max{min.x + hw * m_previewZoom, min.y + hh * m_previewZoom};
+            ImGui::GetWindowDrawList()->AddRect(min, max, IM_COL32(255, 220, 60, 255), 0.0f, 0, 2.0f);
+          }
+        }
+        else
+          ImGui::TextDisabled("No layer uploaded.");
+        ImGui::EndChild();
+        ImGui::EndTabItem();
+      }
+
+      // | Standalone textures (each one its own GL texture: shown as is).
+      if (ImGui::BeginTabItem("Textures"))
+      {
+        const auto& textures = assets.GetTextures();
+        ImGui::Text("%zu textures", textures.size());
+        for (const auto& [key, image] : textures)
+        {
+          if (!image || !image->IsValid())
+            continue;
+          const float  scale = std::min(1.0f, 96.0f / static_cast<float>(std::max(image->GetWidth(), image->GetHeight())));
+          ImGui::Image(static_cast<ImTextureID>(image->GetID()),
+                       ImVec2(image->GetWidth() * scale, image->GetHeight() * scale));
+          ImGui::SameLine();
+          ImGui::Text("%s\n%d x %d   GL %u", key.c_str(), image->GetWidth(), image->GetHeight(), image->GetID());
+        }
+        ImGui::EndTabItem();
+      }
+
+      // | Shaders: hot reload from shaders/ (next to the executable).
+      if (ImGui::BeginTabItem("Shaders"))
+      {
+        auto& shaders = Services::Shaders();
+        if (ImGui::Button("Reload all"))
+          shaders.ReloadAll();
+        ImGui::SameLine();
+        ImGui::TextDisabled("reads shaders/ next to the executable (build output)");
+        if (ImGui::BeginTable("##shaders", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV))
+        {
+          ImGui::TableSetupColumn("Key", ImGuiTableColumnFlags_WidthFixed);
+          ImGui::TableSetupColumn("Program", ImGuiTableColumnFlags_WidthFixed);
+          ImGui::TableSetupColumn("Files", ImGuiTableColumnFlags_WidthStretch);
+          ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed);
+          ImGui::TableHeadersRow();
+          for (const std::string& key : shaders.GetKeys())
+          {
+            const Shader* shader = shaders.Get(key);
+            const auto    files  = shaders.GetFiles(key);
+            ImGui::PushID(key.c_str());
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(key.c_str());
+            ImGui::TableNextColumn();
+            ImGui::Text("%u", shader ? shader->GetProgram() : 0u);
+            ImGui::TableNextColumn();
+            ImGui::Text("%s  %s", files.second.c_str(), files.first.c_str());
+            ImGui::TableNextColumn();
+            if (ImGui::SmallButton("Reload"))
+              shaders.Reload(key);
+            ImGui::PopID();
+          }
+          ImGui::EndTable();
+        }
+        ImGui::EndTabItem();
+      }
+      ImGui::EndTabBar();
+    }
+    ImGui::End();
+  }
+
   // | ====================================================== |
   // | Console                                                |
   // | ====================================================== |
@@ -579,7 +1261,7 @@ namespace ENG
   void DebugUI::DrawConsolePanel(void)
   {
     ImGui::SetNextWindowSize({700.0f, 260.0f}, ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("Console", &m_showConsole))
+    if (!ImGui::Begin(Title("Console").c_str(), &m_showConsole))
     {
       ImGui::End();
       return;
@@ -674,6 +1356,59 @@ namespace ENG
     ImGui::End();
   }
 
+  std::string DebugUI::Title(const char* name) const
+  {
+    // Same panel, another window in Editor mode: each mode keeps its own place.
+    return m_mode == Mode::Editor ? std::string(name) + "##Editor" : std::string(name);
+  }
+
+  void DebugUI::DrawGamePanel(void)
+  {
+    m_gameHovered = false;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    // NoMove: dragging inside it is for the game, not for moving the window.
+    const ImGuiWindowFlags flags =
+      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoMove;
+    const bool open = ImGui::Begin("Game", nullptr, flags);
+    ImGui::PopStyleVar();
+    if (!open)
+    {
+      ImGui::End();
+      return;
+    }
+
+    auto&        render = ENG::Render::Get();
+    const ImVec2 avail  = ImGui::GetContentRegionAvail();
+    ImVec2       size   = avail;
+    if (m_gameFitCanvas)
+    {
+      // Canvas aspect (16:9 by default), centered: the game looks as in the real window.
+      const Vector2 canvas = render.GetCanvasSize();
+      const float   scale  = std::min(avail.x / canvas.x, avail.y / canvas.y);
+      size = ImVec2(std::floor(canvas.x * scale), std::floor(canvas.y * scale));
+    }
+    size.x = std::max(size.x, 1.0f);
+    size.y = std::max(size.y, 1.0f);
+    const ImVec2 cursor = ImGui::GetCursorScreenPos();
+    const ImVec2 origin{std::floor(cursor.x + (avail.x - size.x) * 0.5f),
+                        std::floor(cursor.y + (avail.y - size.y) * 0.5f)};
+
+    // The next frame is drawn at this size; the mouse is converted with this position.
+    render.SetGameViewRect(Rectangle{origin.x, origin.y, size.x, size.y});
+
+    ImGui::SetCursorScreenPos(origin);
+    if (const unsigned int texture = render.GetGameViewTexture())
+    {
+      // The texture has the GL origin (bottom-left): flipped V.
+      ImGui::Image(static_cast<ImTextureID>(texture), size, ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
+      m_gameHovered = ImGui::IsItemHovered();
+      DrawOverlays(ImGui::GetWindowDrawList(), origin, size);
+    }
+    else
+      ImGui::Dummy(size);   // first frame: the view texture comes with the next one
+    ImGui::End();
+  }
+
   void DebugUI::BuildDefaultLayout(unsigned int dockspaceId)
   {
     // Side columns in pixels: when the window grows (the first frames can still have
@@ -683,8 +1418,9 @@ namespace ENG
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     const float width = std::max(viewport->WorkSize.x, 1.0f);
     ImGui::DockBuilderRemoveNode(dockspaceId);
+    const bool editor = m_mode == Mode::Editor;
     ImGui::DockBuilderAddNode(dockspaceId, static_cast<ImGuiDockNodeFlags>(ImGuiDockNodeFlags_DockSpace) |
-                                            ImGuiDockNodeFlags_PassthruCentralNode);
+                                            (editor ? ImGuiDockNodeFlags_None : ImGuiDockNodeFlags_PassthruCentralNode));
     ImGui::DockBuilderSetNodeSize(dockspaceId, viewport->WorkSize);
 
     ImGuiID center = dockspaceId;
@@ -700,10 +1436,14 @@ namespace ENG
     const float bottomRatio = std::min(0.5f, BOTTOM_HEIGHT / std::max(viewport->WorkSize.y, 1.0f));
     ImGuiID bottom = ImGui::DockBuilderSplitNode(center, ImGuiDir_Down, bottomRatio, nullptr, &center);
 
-    ImGui::DockBuilderDockWindow("Console", bottom);
-    ImGui::DockBuilderDockWindow("Performance", leftTop);
-    ImGui::DockBuilderDockWindow("Scene", leftBottom);
-    ImGui::DockBuilderDockWindow("Inspector", right);
+    ImGui::DockBuilderDockWindow(Title("Console").c_str(), bottom);
+    ImGui::DockBuilderDockWindow(Title("Resources").c_str(), bottom);   // tab next to Console (closed by default)
+    ImGui::DockBuilderDockWindow(Title("Performance").c_str(), leftTop);
+    ImGui::DockBuilderDockWindow(Title("Debug draw").c_str(), leftTop);   // tab next to Performance
+    ImGui::DockBuilderDockWindow(Title("Scene").c_str(), leftBottom);
+    ImGui::DockBuilderDockWindow(Title("Inspector").c_str(), right);
+    if (editor)
+      ImGui::DockBuilderDockWindow("Game", center);   // the game in the middle
     ImGui::DockBuilderFinish(dockspaceId);
   }
 
@@ -733,6 +1473,14 @@ namespace ENG
       else if (std::sscanf(line, "Scene=%d", &i) == 1)       ui->m_showScene       = i != 0;
       else if (std::sscanf(line, "Inspector=%d", &i) == 1)   ui->m_showInspector   = i != 0;
       else if (std::sscanf(line, "Console=%d", &i) == 1)     ui->m_showConsole     = i != 0;
+      else if (std::sscanf(line, "DebugDraw=%d", &i) == 1)   ui->m_showDebugDraw   = i != 0;
+      else if (std::sscanf(line, "Resources=%d", &i) == 1)   ui->m_showResources   = i != 0;
+      else if (std::sscanf(line, "GameFit=%d", &i) == 1)     ui->m_gameFitCanvas   = i != 0;
+      else if (std::sscanf(line, "DrawGrid=%d", &i) == 1)    ui->m_drawGrid        = i != 0;
+      else if (std::sscanf(line, "DrawBoxes=%d", &i) == 1)   ui->m_drawBoxes       = i != 0;
+      else if (std::sscanf(line, "DrawWidgets=%d", &i) == 1) ui->m_drawWidgets     = i != 0;
+      else if (std::sscanf(line, "DrawSelected=%d", &i) == 1) ui->m_drawSelected   = i != 0;
+      else if (std::sscanf(line, "DrawClips=%d", &i) == 1)   ui->m_drawClips       = i != 0;
       else if (std::sscanf(line, "LogInfo=%d", &i) == 1)     ui->m_logInfo         = i != 0;
       else if (std::sscanf(line, "LogDebug=%d", &i) == 1)    ui->m_logDebug        = i != 0;
       else if (std::sscanf(line, "LogError=%d", &i) == 1)    ui->m_logError        = i != 0;
@@ -748,6 +1496,14 @@ namespace ENG
       buf->appendf("Scene=%d\n", ui->m_showScene ? 1 : 0);
       buf->appendf("Inspector=%d\n", ui->m_showInspector ? 1 : 0);
       buf->appendf("Console=%d\n", ui->m_showConsole ? 1 : 0);
+      buf->appendf("DebugDraw=%d\n", ui->m_showDebugDraw ? 1 : 0);
+      buf->appendf("Resources=%d\n", ui->m_showResources ? 1 : 0);
+      buf->appendf("GameFit=%d\n", ui->m_gameFitCanvas ? 1 : 0);
+      buf->appendf("DrawGrid=%d\n", ui->m_drawGrid ? 1 : 0);
+      buf->appendf("DrawBoxes=%d\n", ui->m_drawBoxes ? 1 : 0);
+      buf->appendf("DrawWidgets=%d\n", ui->m_drawWidgets ? 1 : 0);
+      buf->appendf("DrawSelected=%d\n", ui->m_drawSelected ? 1 : 0);
+      buf->appendf("DrawClips=%d\n", ui->m_drawClips ? 1 : 0);
       buf->appendf("LogInfo=%d\n", ui->m_logInfo ? 1 : 0);
       buf->appendf("LogDebug=%d\n", ui->m_logDebug ? 1 : 0);
       buf->appendf("LogError=%d\n", ui->m_logError ? 1 : 0);
@@ -769,6 +1525,7 @@ namespace ENG
   void DebugUI::BeginFrame(void) {}
   void DebugUI::Render(void) {}
   void DebugUI::SetVisible(bool visible) { (void)visible; }
+  void DebugUI::SetMode(Mode mode) { (void)mode; }
   void DebugUI::DrawPanels(void) {}
 }
 

@@ -13,6 +13,7 @@
 #include "SDL3/SDL_error.h"
 #include "SDL3_mixer/SDL_mixer.h"
 // | -------------------------------
+#include <cmath>
 #include <memory>
 #include <string>
 #include <utility>
@@ -68,6 +69,9 @@ namespace ENG
     LOG_INFO(" | << WorldSaver created Successfully");
     LOG_INFO(" | << ClockManager created Successfully");
     LOG_INFO(" | << CSVManager created Successfully");
+    // Master volumes kept in eng.json (the options menu changes them).
+    m_eMusic.SetMasterVolume(m_eConfig->m_musicVolume);
+    m_eSFX.SetMasterVolume(m_eConfig->m_sfxVolume);
     // Init Batch and RenderContext (reads the real window size and the canvas)
     r.InitRenderContext(*m_eConfig);
     // Debug UI (F1): optional, the game runs without it if it fails.
@@ -135,6 +139,9 @@ namespace ENG
     const Vector2 windowed = r.GetWindowedSize();
     this->m_eConfig->m_viewWidth  = static_cast<unsigned int>(windowed.x);
     this->m_eConfig->m_viewHeight = static_cast<unsigned int>(windowed.y);
+    // Whole percents: the gain round-trip (0..1) would store 59.999996 for 60.
+    this->m_eConfig->m_musicVolume = std::round(m_eMusic.GetMasterVolume());
+    this->m_eConfig->m_sfxVolume   = std::round(m_eSFX.GetMasterVolume());
   }
 
   void Engine::OnDestroy(void)

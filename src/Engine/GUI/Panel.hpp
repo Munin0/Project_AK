@@ -120,6 +120,14 @@ namespace ENG
 
       /// @brief Number of children.
       size_t GetChildCount(void) const { return m_children.size(); }
+
+      /**
+       * @brief Returns a child by its position in the add order (tools: debug UI inspector).
+       *
+       * @param[in] index From 0 to GetChildCount() - 1.
+       * @return The child, or nullptr if @p index is out of range.
+       */
+      Widget* GetChildAt(size_t index) const { return index < m_children.size() ? m_children[index].get() : nullptr; }
       /// @}
 
       /// @name Layout

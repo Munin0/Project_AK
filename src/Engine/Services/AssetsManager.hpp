@@ -95,6 +95,15 @@ namespace ENG
        * @return The OpenGL texture ID of the TextureArray owned by the manager.
        */
       GLuint GetTextureArrayID() const { return m_textureArray.GetID(); }
+
+      /// @brief The texture array (tools: debug UI resources panel).
+      const TextureArray& GetTextureArray(void) const { return m_textureArray; }
+
+      /// @brief Loaded atlases by key (tools: debug UI resources panel).
+      const std::unordered_map<std::string, AtlasData>& GetAtlases(void) const { return m_atlases; }
+
+      /// @brief Loaded standalone textures by key (tools: debug UI resources panel).
+      const std::map<std::string, std::shared_ptr<RImage>, std::less<>>& GetTextures(void) const { return m_mapImages; }
       /**
        * @brief Releases every loaded asset.
        *

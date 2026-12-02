@@ -8,6 +8,8 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 // | -------------------------------
 
 namespace ENG
@@ -62,6 +64,33 @@ namespace ENG
        *         pointer becomes invalid after Clear().
        */
       Shader* Get(const std::string& idKey);
+
+      /**
+       * @brief Reads the shader's files again and recompiles it in place (Shader::Reload()).
+       *
+       * Pointers to the shader stay valid; on any error the old program is kept.
+       *
+       * @param[in] idKey Key the shader was loaded with.
+       * @return true if the shader was recompiled with the new sources.
+       */
+      bool Reload(const std::string& idKey);
+
+      /**
+       * @brief Reloads every shader (see Reload()).
+       * @return How many were recompiled.
+       */
+      int ReloadAll(void);
+
+      /// @brief Keys of the loaded shaders, sorted (tools: debug UI).
+      std::vector<std::string> GetKeys(void) const;
+
+      /**
+       * @brief Files a shader was loaded from.
+       *
+       * @param[in] idKey Key the shader was loaded with.
+       * @return { fragment, vertex } paths relative to shaders/, or empty strings if not loaded.
+       */
+      std::pair<std::string, std::string> GetFiles(const std::string& idKey) const;
       /**
        * @brief Selects a shader to draw with.
        *
@@ -71,5 +100,7 @@ namespace ENG
     private:
       /// @brief Stored shaders, indexed by key.
       std::unordered_map<std::string, std::unique_ptr<Shader>, StringHash, std::equal_to<>> m_shaders;
+      /// @brief Files of each shader, { fragment, vertex }, for Reload().
+      std::unordered_map<std::string, std::pair<std::string, std::string>, StringHash, std::equal_to<>> m_files;
   };
 }

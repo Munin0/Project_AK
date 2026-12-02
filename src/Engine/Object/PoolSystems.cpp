@@ -1,6 +1,7 @@
 // | -------------------------------
 #include "PoolSystems.hpp"
 // | -------------------------------
+#include "Engine/Debug/DebugView.hpp"
 #include "Engine/Inputs/Mouse.hpp"
 #include "Engine/Inputs/PollEvent.hpp"
 #include "Engine/Object/Object.hpp"
@@ -35,7 +36,7 @@ namespace ENG
           break;   // the queue is sorted by layer
 
         Object* obj = pool.Get(entry.m_id);
-        if (!obj || !obj->IsVisible())
+        if (!obj || !obj->IsVisible() || DebugView::IsLayerHidden(entry.m_layer))
           continue;
 
         b.SetCamera2D(entry.m_space == RenderSpace::World ? worldCamera : nullptr);

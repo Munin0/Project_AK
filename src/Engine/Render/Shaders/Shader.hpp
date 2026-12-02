@@ -61,6 +61,19 @@ namespace ENG
        *         glUseProgram().
        */
       GLuint GetProgram() const { return m_program; }
+
+      /**
+       * @brief Compiles new sources into this same Shader (hot reload).
+       *
+       * The object stays the same, so every pointer to it (IMaterial, Batch,
+       * render queue) keeps working. If the new sources fail to compile or
+       * link, the previous program and sources are kept (the error is logged).
+       *
+       * @param[in] frag GLSL source of the fragment shader.
+       * @param[in] vert GLSL source of the vertex shader.
+       * @return true if the new program replaced the old one.
+       */
+      bool Reload(const std::string& frag, const std::string& vert);
       /**
        * @brief Returns the location of the view-projection uniform.
        *
@@ -72,7 +85,7 @@ namespace ENG
       /**
        * @brief Compiles the vertex and fragment shaders and links the program.
        *
-       * Private because it is only meant to be called from the constructor.
+       * Private: called by the constructor and by Reload().
        *
        * For each non-empty source it creates, compiles and attaches the
        * shader to the program, then links the program. Every step is

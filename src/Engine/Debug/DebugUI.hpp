@@ -12,10 +12,15 @@
 #include <vector>
 // | -------------------------------
 
+struct ImDrawList;
+struct ImVec2;
+
 namespace ENG
 {
   class Object;
+  class Panel;
   class Scene;
+  class Widget;
 
   /**
    * @brief Debug UI of the engine (Dear ImGui), outside the game.
@@ -23,6 +28,15 @@ namespace ENG
    * It is not part of the game UI: it is not a Widget, it does not live in a
    * pool and it is drawn after the whole frame, on top of everything, in
    * window pixels (not in the UI canvas). F1 shows / hides it.
+   *
+   * Two modes:
+   * - Overlay (F1): the panels over the game, which fills the window; the
+   *   central part of the dock space is see-through.
+   * - Editor (F2): Unity-like; the game is drawn offscreen (Render::SetGameView)
+   *   and shown in the "Game" panel in the middle, with the panels around it.
+   *   The mouse over the Game panel goes to the game (relative to the view).
+   * Each mode has its own windows and layout (editor windows are named
+   * "Panel##Editor"), both kept in imgui.ini.
    *
    * Only built with AK_DEBUG_UI (CMake option ENABLE_DEBUG_UI, Debug and
    * RelWithDebInfo builds); otherwise every function is empty, so the Engine
@@ -37,6 +51,12 @@ namespace ENG
    * config/imgui.ini with the window layout):
    * - Performance: FPS, frame-time and CPU-time graphs, fixed steps per
    *   frame, what the Batch sent to the GPU, window / canvas sizes.
+   * - Debug draw: overlays on top of the game (collision grid of the maps
+   *   drawn this frame, bounding boxes, widget rectangles, the selected
+   *   object, clip rectangles) and the visibility of each draw layer (see
+   *   DebugView).
+   * - Resources: the TextureArray layers (preview), the atlases and their
+   *   regions, the standalone textures, and the shaders with hot reload.
    * - Console: the Logger messages (from the start of the program), with
    *   level and text filters.
    * - Scene: current scene and change to another, the objects of its pool
@@ -92,10 +112,28 @@ namespace ENG
       /// @brief Builds the panels and draws ImGui on top of the frame. Nothing if hidden.
       void Render(void);
 
-      /// @brief Shows or hides the debug UI (F1 does the same).
+      /// @brief How the debug UI is shown.
+      enum class Mode
+      {
+        Hidden,    ///< Not shown: the game alone.
+        Overlay,   ///< F1: panels over the game.
+        Editor     ///< F2: the game in the "Game" panel, panels around it.
+      };
+
+      /**
+       * @brief Changes the mode (F1 / F2 do the same).
+       *
+       * @param[in] mode New mode; Editor turns the offscreen game view on.
+       */
+      void SetMode(Mode mode);
+
+      /// @brief The current mode.
+      Mode GetMode(void) const { return m_mode; }
+
+      /// @brief Shows (Overlay) or hides the debug UI.
       void SetVisible(bool visible);
 
-      /// @brief Whether the debug UI is shown.
+      /// @brief Whether the debug UI is shown (any mode).
       bool IsVisible(void) const { return m_visible; }
 
     private:
@@ -117,6 +155,66 @@ namespace ENG
       /// @brief Inspector panel: the object selected in the Scene panel.
       void DrawInspectorPanel(void);
 
+      /// @brief Debug draw panel: overlay toggles and the draw layers.
+      void DrawDebugDrawPanel(void);
+
+      /**
+       * @brief Draws the enabled overlays over the game image.
+       *
+       * @param[in] list   Where to draw: the background list (Overlay) or the Game panel's (Editor).
+       * @param[in] origin Top-left of the game image, in ImGui coordinates.
+       * @param[in] size   Size of the game image.
+       */
+      void DrawOverlays(ImDrawList* list, const ImVec2& origin, const ImVec2& size);
+
+      /// @brief Game panel (Editor mode): the offscreen game view, input goes to the game over it.
+      void DrawGamePanel(void);
+
+      /**
+       * @brief Window name of a panel in the current mode ("Name" or "Name##Editor").
+       *
+       * @param[in] name Panel name as shown.
+       * @return The ImGui window name.
+       */
+      std::string Title(const char* name) const;
+
+      /**
+       * @brief The selected object: a pool object, or a child of one of its Panels.
+       *
+       * Drops the selection if the object (or the child) no longer exists.
+       *
+       * @return The object, or nullptr if nothing valid is selected.
+       */
+      Object* GetSelected(void);
+
+      /**
+       * @brief Selectable tree of a Panel's children (Inspector).
+       *
+       * @param[in] panel Panel whose children are listed.
+       */
+      void DrawChildTree(const Panel& panel);
+
+      /**
+       * @brief Game components of the object (ComponentSerializers), edited as JSON values.
+       *
+       * @param[in,out] obj Object shown in the Inspector.
+       */
+      void DrawGameComponents(Object& obj);
+
+      /// @brief Resources panel: texture array, atlases, textures, shaders.
+      void DrawResourcesPanel(void);
+
+      /**
+       * @brief Copies a TextureArray layer into m_previewTexture (only when needed).
+       *
+       * A layer of a 2D array cannot be shown by ImGui (it samples 2D
+       * textures), so it is copied on the GPU with glCopyImageSubData.
+       *
+       * @param[in] layer Layer to show.
+       * @param[in] force Copy even if that layer was already copied.
+       */
+      void UpdatePreview(int layer, bool force);
+
       /// @brief Console panel: the Logger messages.
       void DrawConsolePanel(void);
 
@@ -124,8 +222,9 @@ namespace ENG
       void PullLog(void);
 
       /**
-       * @brief Docks the panels the first time (no imgui.ini yet): Performance
-       *        and Scene on the left, Inspector on the right, Console at the bottom.
+       * @brief Docks the panels as the first time (no imgui.ini yet, or View ->
+       *        Reset layout): Performance + Debug draw and Scene on the left,
+       *        Inspector on the right, Console + Resources at the bottom.
        *
        * @param[in] dockspaceId Dock space over the window.
        */
@@ -141,7 +240,11 @@ namespace ENG
       bool        m_initialized = false;  ///< Init() succeeded.
       bool        m_visible     = false;  ///< Shown (F1).
       bool        m_frameBegun  = false;  ///< BeginFrame() started an ImGui frame that Render() must end.
-      bool        m_layoutDone  = false;  ///< The default layout was checked (BuildDefaultLayout()).
+      Mode        m_mode        = Mode::Hidden;    ///< Current mode (F1 / F2).
+      bool        m_layoutDone[2] = {false, false};  ///< Default layout checked: [0] Overlay, [1] Editor.
+      bool        m_gameHovered = false;  ///< The mouse is over the game image (Editor): not captured.
+      bool        m_gameFitCanvas = true; ///< Game panel keeps the canvas aspect (bars around it).
+      bool        m_resetLayout = false;  ///< View -> Reset layout: rebuild it at the start of the next frame.
 
       // | Settings (kept in imgui.ini)
       bool  m_showDemo        = false;    ///< ImGui demo window.
@@ -149,6 +252,13 @@ namespace ENG
       bool  m_showScene       = true;     ///< Scene panel.
       bool  m_showInspector   = true;     ///< Inspector panel.
       bool  m_showConsole     = true;     ///< Console panel.
+      bool  m_showDebugDraw   = true;     ///< Debug draw panel.
+      bool  m_showResources   = false;    ///< Resources panel.
+      bool  m_drawGrid        = false;    ///< Overlay: solid cells of the collision grids.
+      bool  m_drawBoxes       = false;    ///< Overlay: IBoundingBox of the objects.
+      bool  m_drawWidgets     = false;    ///< Overlay: rectangles of the widgets.
+      bool  m_drawSelected    = true;     ///< Overlay: outline of the selected object.
+      bool  m_drawClips       = false;    ///< Overlay: clip rectangles (Panel scissors).
       bool  m_logInfo         = true;     ///< Console shows INFO.
       bool  m_logDebug        = true;     ///< Console shows DEBUG.
       bool  m_logError        = true;     ///< Console shows ERROR / FATAL.
@@ -158,6 +268,14 @@ namespace ENG
       std::array<float, FRAME_SAMPLES> m_frameTimes{};  ///< Real frame times in ms (ring buffer).
       std::array<float, FRAME_SAMPLES> m_workTimes{};   ///< CPU work of each frame in ms (same slots).
       int                              m_frameIndex = 0;  ///< Next slot of both buffers.
+
+      // | Resources
+      unsigned int m_previewTexture = 0;    ///< GL 2D texture with a copy of one TextureArray layer.
+      int          m_previewLayer   = 0;    ///< Layer chosen in the panel.
+      int          m_previewCopied  = -1;   ///< Layer currently in m_previewTexture (-1: none).
+      int          m_previewUsed    = 0;    ///< Used layers when it was copied (new uploads refresh it).
+      float        m_previewZoom    = 0.25f;  ///< Preview size relative to the layer.
+      std::string  m_selectedAtlas;         ///< Atlas whose regions are listed.
 
       // | Console
       static constexpr std::size_t CONSOLE_SIZE = 5000;   ///< Messages kept by the console.
@@ -170,6 +288,7 @@ namespace ENG
       // | Scene / Inspector
       const Scene* m_selectedScene = nullptr;   ///< Scene the selection belongs to (reset on change).
       ObjectID     m_selectedId    = NULL_ID;   ///< Object selected in the Scene panel.
+      Widget*      m_selectedChild = nullptr;   ///< Child of a Panel of m_selectedId (checked before use).
       int          m_sceneChoice   = 0;         ///< Index in the scene combo.
       char         m_filter[64]    = {};        ///< Name filter of the object list.
   };

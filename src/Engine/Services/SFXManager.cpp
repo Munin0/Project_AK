@@ -63,6 +63,13 @@ namespace ENG
     return it->second.m_volume * 100.0f;
   }
 
+  void SFXManager::SetMasterVolume(float volume)
+  {
+    m_masterVolume = std::clamp(volume, 0.0f, 100.0f) * 0.01f;
+    if (m_mixer && !MIX_SetMixerGain(m_mixer, m_masterVolume))
+      LOG_ERROR(std::string(" | << MIX_SetMixerGain failed: ") + SDL_GetError());
+  }
+
   void SFXManager::SetVolume(const std::string& key, float volume)
   {
     auto it = m_sfx.find(key);

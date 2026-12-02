@@ -128,6 +128,25 @@ namespace ENG
     return true;
   }
 
+  bool Shader::Reload(const std::string& frag, const std::string& vert)
+  {
+    // CompileShader() overwrites m_program: keep the old one until the new one links.
+    const GLuint      oldProgram = m_program;
+    const std::string oldVert    = m_vert;
+    const std::string oldFrag    = m_frag;
+    m_vert = vert;
+    m_frag = frag;
+    if (CompileShader())
+    {
+      glDeleteProgram(oldProgram);
+      return true;
+    }
+    m_program = oldProgram;
+    m_vert    = oldVert;
+    m_frag    = oldFrag;
+    return false;
+  }
+
   void Shader::ToString(void) const
   {
     LOG_INFO("Program: " + std::to_string(this->m_program) + " Vertex: " + this->m_vert + " Fragment: " + this->m_frag);

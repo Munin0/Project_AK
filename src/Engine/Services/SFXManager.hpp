@@ -95,6 +95,20 @@ namespace ENG
        */
       float GetVolume(const std::string& key) const;
       /**
+       * @brief Sets the master volume: scales every sound effects track of this manager.
+       *
+       * Applied on the manager's mixer, so it multiplies the per-key volume
+       * (SetVolume()) instead of replacing it. Kept in eng.json by the Engine.
+       *
+       * @param[in] volume Volume in percent, clamped to 0..100.
+       */
+      void SetMasterVolume(float volume);
+      /**
+       * @brief Returns the master volume.
+       * @return The master volume in percent (0..100).
+       */
+      float GetMasterVolume(void) const { return m_masterVolume * 100.0f; }
+      /**
        * @brief Tells whether a sound effect is loaded.
        *
        * @param[in] key Key to look for.
@@ -146,6 +160,7 @@ namespace ENG
     private:
       /// @brief SDL_mixer mixer used to play the sound effects. nullptr until Init() is called.
       MIX_Mixer* m_mixer = nullptr;
+      float      m_masterVolume = 1.0f;   ///< Master volume (gain 0..1) of the mixer.
       /// @brief Loaded sound effects, indexed by key.
       std::unordered_map<std::string, SFXPool, StringHash, std::equal_to<>> m_sfx;
   };

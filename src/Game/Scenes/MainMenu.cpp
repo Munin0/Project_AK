@@ -21,6 +21,8 @@
 #include "Engine/Render/Layers.hpp"
 #include "Engine/Render/Render.hpp"
 #include "Engine/Services/FontManager.hpp"
+#include "Engine/Services/MusicManager.hpp"
+#include "Engine/Services/SFXManager.hpp"
 #include "Engine/Services/Services.hpp"
 #include "Engine/Text/Font/Font.hpp"
 #include "Engine/Utils/Log.hpp"
@@ -31,6 +33,7 @@
 #include "SDL3/SDL_mouse.h"
 // | ------------------------------------ |
 #include <any>
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -152,7 +155,7 @@ namespace APP
     auto* version = static_cast<ENG::Label*>(
       m_pool.Get(m_pool.Add(std::make_unique<ENG::Label>("Version", ENG::Vector2{240.0f, 40.0f}))));
     version->SetFont(*font);
-    version->SetText("Alpha 0.07b");
+    version->SetText("Alpha 0.07c");
     version->SetFontSize(24);
     version->SetColorText(ENG::Color::Black);
     version->SetTextAlign(ENG::AlignText::TEXT_ALIGN_DOWNR);
@@ -232,21 +235,24 @@ namespace APP
     fullscreen->SetOnChange([](bool on) { ENG::Render::Get().SetFullscreen(on); });
     fullscreen->SetAnchor(ENG::Anchor::TopLeft, {0.0f, 80.0f});
 
-    // Volumes (Label + Slider). The callbacks keep the Label: both are children
-    // of the same panel, so the Label lives as long as the Slider.
-    auto addVolume = [&](const std::string& name, const std::string& text, float y)
+    // Volumes (Label + Slider): each one starts from the manager's master volume
+    // and changes it while dragging (the Engine keeps it in eng.json). The callbacks
+    // keep the Label: both are children of the same panel, so it lives as long as the Slider.
+    using SetVolume = std::function<void(float)>;
+    auto addVolume = [&](const std::string& name, const std::string& text, float y, float volume,
+                         SetVolume setVolume)
     {
       auto* label = panel->AddChild(std::make_unique<ENG::Label>(name + "Label", ENG::Vector2{contentW, 36.0f}));
       label->SetFont(font);
       label->SetFontSize(28);
-      label->SetText(text + ": 80");
+      label->SetText(text + ": " + std::to_string(static_cast<int>(volume)));
       label->SetTextAlign(ENG::AlignText::TEXT_ALIGN_UPL);
       label->SetAnchor(ENG::Anchor::TopLeft, {0.0f, y});
       MakeTextOnly(*label);
 
       auto* slider = panel->AddChild(std::make_unique<ENG::Slider>(name, ENG::Vector2{contentW, 28.0f}, 0.0f, 100.0f));
       slider->SetStep(5.0f);
-      slider->SetValue(80.0f);
+      slider->SetValue(volume);
       ENG::WidgetStyle trackStyle   = ButtonStyle();   // hover / outline colors of the menu
       trackStyle.m_background       = ENG::Color(0.7f, 0.7f, 0.7f, 1.0f);
       trackStyle.m_backgroundHover  = trackStyle.m_background;
@@ -254,13 +260,18 @@ namespace APP
       trackStyle.m_outlineThickness = 1.0f;
       slider->SetStyle(trackStyle);
       slider->SetAnchor(ENG::Anchor::TopLeft, {0.0f, y + 44.0f});
-      slider->SetOnChange([label, text](float value)
+      slider->SetOnChange([label, text, setVolume = std::move(setVolume)](float value)
       {
         label->SetText(text + ": " + std::to_string(static_cast<int>(value)));
+        setVolume(value);
       });
     };
-    addVolume("Music", "Música", 150.0f);
-    addVolume("Effects", "Efectos", 240.0f);
+    auto& music = ENG::Services::Music();
+    auto& sfx   = ENG::Services::SFX();
+    addVolume("Music", "Música", 150.0f, music.GetMasterVolume(),
+              [&music](float v) { music.SetMasterVolume(v); });
+    addVolume("Effects", "Efectos", 240.0f, sfx.GetMasterVolume(),
+              [&sfx](float v) { sfx.SetMasterVolume(v); });
 
     // Close
     auto* close = panel->AddChild(std::make_unique<ENG::Button>("OptionsClose", BUTTON_SIZE));

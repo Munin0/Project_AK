@@ -6,6 +6,22 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.07c
+
+`Alpha 0.07c | change > .gitignore: local files (docs/, valgrindTest.sh, Doxyfile, Guia.docx, lsan_suppressions.txt) are never committed.`
+
+`Alpha 0.07c | feature > Master volume: MusicManager / SFXManager::SetMasterVolume / GetMasterVolume (gain of each manager's mixer, multiplies the per-key volume). Kept in eng.json ("audio": music, sfx) by the Engine; the options sliders "Música" / "Efectos" now change it.`
+
+`Alpha 0.07c | feature > Debug UI "Debug draw" panel: overlays over the game (collision grid of the maps drawn this frame, IBoundingBox of the objects, widget rectangles, clip rectangles, selected object) and per-layer visibility for tile maps and objects, active only while F1 is open. ENG::DebugView notes what the frame drew (SceneMap::Render, Batch scissor) and answers IsLayerHidden (constexpr false in Release).`
+
+`Alpha 0.07c | feature > Debug UI "Resources" panel: TextureArray layer preview (copied to a 2D texture with glCopyImageSubData) with the selected atlas regions outlined, atlas list, standalone textures, and shader hot reload. Shader::Reload recompiles in place (pointers stay valid, old program kept on failure); ShaderManager::Reload / ReloadAll / GetKeys / GetFiles; AssetsManager::GetTextureArray / GetAtlases / GetTextures.`
+
+`Alpha 0.07c | feature > Debug UI editor mode (F2, Unity-like): the game is drawn offscreen and shown in a "Game" panel in the middle (canvas aspect by default), with the panels around it; F1 keeps the overlay mode. Each mode has its own windows and layout (dock spaces kept alive), saved in imgui.ini. Render::SetGameView / SetGameViewRect / GetGameViewTexture / WindowToScreen: with the game view on, the screen size, cameras, canvas, clip rectangles and GetMousePosition() follow the view, so scenes need no change.`
+
+`Alpha 0.07c | feature > Debug UI: View -> Reset layout reopens the default panels and docks them as on the first run (Resources docks as a tab next to Console when opened).`
+
+`Alpha 0.07c | feature > Debug UI Inspector: children of a Panel can be selected (tree, Parent button; Panel::GetChildAt) and game components registered in ComponentSerializers are shown and edited through their JSON. SceneMap::GetTileMaps.`
+
 ## Alpha 0.07b
 
 `Alpha 0.07b | change > Error policy: engine loaders no longer throw. Path::ReadFileString / ReadFile return std::optional; RImage::LoadImage, AssetsManager::Load and ShaderManager::Load return bool and store nothing on failure; LOG_FATAL only for unrecoverable errors (missing default shader, executable path).`

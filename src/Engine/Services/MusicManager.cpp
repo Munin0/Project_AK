@@ -97,6 +97,13 @@ namespace ENG
     return it->second.volume * 100.0f;
   }
 
+  void MusicManager::SetMasterVolume(float volume)
+  {
+    m_masterVolume = std::clamp(volume, 0.0f, 100.0f) * 0.01f;
+    if (m_mixer && !MIX_SetMixerGain(m_mixer, m_masterVolume))
+      LOG_ERROR(std::string(" | << MIX_SetMixerGain failed: ") + SDL_GetError());
+  }
+
   void MusicManager::SetVolume(const std::string& key, float volume)
   {
     auto it = m_music.find(key);

@@ -1,6 +1,7 @@
 // | ------------------------------------ |
 #include "Batch.hpp"
 // | ------------------------------------ |
+#include "Engine/Debug/DebugView.hpp"
 #include "Engine/Render/Camera/Camera2D.hpp"
 #include "Engine/Render/Image/AtlasData.hpp"
 #include "Engine/Render/Render.hpp"
@@ -242,6 +243,7 @@ namespace ENG
     const GLint h = std::max(0, static_cast<GLint>(std::ceil(maxY)) - y);
     glEnable(GL_SCISSOR_TEST);
     glScissor(x, y, w, h);
+    DebugView::NoteClipRect(x, y, w, h);   // debug overlay; nothing in Release
   }
 
   void Batch::SetMaterial(Shader* material)

@@ -5,3 +5,10 @@ build-valgrind/
 # Generated output
 logs/
 Doxygen/
+
+# Local files (never committed)
+docs/
+valgrindTest.sh
+Doxyfile
+Guia.docx
+lsan_suppressions.txt
