@@ -8,6 +8,7 @@
 #include "Engine/Services/Services.hpp"
 #include "Engine/Render/Color/Color.hpp"
 #include "Engine/Inputs/PollEvent.hpp"
+#include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
 #include "SDL3/SDL_error.h"
 #include "SDL3_mixer/SDL_mixer.h"
@@ -25,14 +26,17 @@ namespace ENG
   bool Engine::OnInit(void)
   {  
     auto& r = Render::Get();
-    if(r.InitWindowSDLContext(this->m_eConfig->m_title, this->m_eConfig->m_viewWidth, this->m_eConfig->m_viewHeight) == 0)
+    if(r.InitWindowSDLContext(*m_eConfig) == 0)
     {
-      LOG_INFO(" | << SDL InitWindows Context Error :" + static_cast<std::string>(SDL_GetError()));
+      LOG_FATAL(" | << SDL InitWindows Context Error :" + static_cast<std::string>(SDL_GetError()));
       return false;
     }
     if(!r.InitGLContext())
-      LOG_INFO(" | << OpenGL Context NOT created succesfully" + static_cast<std::string>(SDL_GetError()));
-    LOG_INFO(" | << SDL InitWindows Context created succesfully" + static_cast<std::string>(SDL_GetError()));
+    {
+      LOG_FATAL(" | << OpenGL Context NOT created succesfully" + static_cast<std::string>(SDL_GetError()));
+      return false;
+    }
+    LOG_INFO(" | << SDL InitWindows Context created succesfully");
     LOG_INFO(" | << OpenGL Context created succesfully");
     LOG_INFO(" | << PollEvent Engine created succesfully");
     PollEvent::Get().ClearPollEvent();
@@ -43,6 +47,7 @@ namespace ENG
     if(!MIX_Init())
     {
       LOG_FATAL(" | << SDL_Mixer not could Init");
+      return false;
     }
     LOG_INFO(" | << SDL_Mixer created succesfully");
 
@@ -64,9 +69,7 @@ namespace ENG
     LOG_INFO(" | << WorldSaver created Succesfully");
     LOG_INFO(" | << ClockManager created Succesfully");
     LOG_INFO(" | << CSVManager created Succesfully");
-    // Init Game resources for batching
-    r.SetScreenSize(this->m_eConfig->m_viewWidth, this->m_eConfig->m_viewHeight);
-    // Init Batcher and RenderContext
+    // Init Batch and RenderContext (reads the real window size and the canvas)
     r.InitRenderContext(*m_eConfig);
     // Init Game app
     m_game->OnInit();
@@ -79,32 +82,36 @@ namespace ENG
 
     // Create DeltaTime
     auto& clock = Services::Clock();
+    // Create Render 
+    auto& r = Render::Get();
+    auto& p = PollEvent::Get();
     while (m_game->IsRunning())
     {
       clock.Tick();
       auto dt = clock.GetDT();
       PollEvent::Get().ProcessPollEvents();
 
-      m_game->OnUpdateFixed(dt);
-
+      // Inputs first, so the fixed steps of this frame already see this frame's input.
       m_game->OnInputs(dt);
+
+      // Fixed step: 0..N times per frame, as much as the clock has accumulated.
+      while (clock.StepFixed())
+        m_game->OnUpdateFixed(ClockManager::FIXED_DT);
+
       m_game->OnUpdate(dt);
-      auto& r = Render::Get();
 
       // Update Render
       r.UpdateRender();
       // Start Rendering
       r.StartDraw();
       {
-        ENG::Render::Get().RenderColor(ENG::Color::Gray); 
+        ENG::Render::Get().Clear(ENG::Color::Gray); 
         m_game->OnRender(dt);
       }
       r.EndDraw();
       // Clear Render
-      r.ClearRender();
-       
-      PollEvent::Get().ResetPollEvent();
-
+      r.Present();
+      p.ResetPollEvent();
     }
     LOG_INFO(" | << Application next to close, waiting...");
 
@@ -117,8 +124,11 @@ namespace ENG
     // Get information for the Engine config
     auto& r = Render::Get();
     this->m_eConfig->m_eFullscreen = r.GetFullscreen();
-    this->m_eConfig->m_viewWidth = r.GetScreenSize().x;
-    this->m_eConfig->m_viewHeight = r.GetScreenSize().y;
+    // Windowed size, not the current one: leaving in fullscreen must not
+    // store the monitor size as the window size.
+    const Vector2 windowed = r.GetWindowedSize();
+    this->m_eConfig->m_viewWidth  = static_cast<unsigned int>(windowed.x);
+    this->m_eConfig->m_viewHeight = static_cast<unsigned int>(windowed.y);
   }
 
   void Engine::OnDestroy(void)

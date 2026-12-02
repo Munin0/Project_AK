@@ -33,8 +33,10 @@ namespace ENG
        *                  (rapidcsv's column name index). Defaults to 0.
        * @param[in] rowID Index of the column that contains the row labels
        *                  (rapidcsv's row name index). Defaults to 0.
+       * @return true if the document was loaded; false if the file could not
+       *         be read (logged) or a document already uses that key.
        */
-      void Load(const std::string& path, const std::string& key, int colID = 0, int rowID = 0);
+      bool Load(const std::string& path, const std::string& key, int colID = 0, int rowID = 0);
       /**
        * @brief Returns a text from a loaded CSV.
        *
@@ -42,7 +44,9 @@ namespace ENG
        * @param[in] dialog   Identifier of the dialog to read, matching a row
        *                     label of the CSV.
        * @param[in] key      Key the CSV document was loaded with.
-       * @return The text in the given language for the given dialog.
+       * @return The text in the given language for the given dialog, or
+       *         `"##ERROR##"` (and a logged error) if the document, the dialog
+       *         or the language does not exist.
        */
       std::string GetText(const std::string& language, const std::string& dialog, const std::string& key);
       /**
@@ -55,6 +59,8 @@ namespace ENG
        * @param[in] where    Row label where the range ends.
        * @param[in] key      Key the CSV document was loaded with.
        * @return The texts of the range, in the order they appear in the CSV.
+       *         Empty (and logged) if a label or the language does not exist,
+       *         or if `where` comes before `from`.
        */
       std::vector<std::string> GetRangeText(const std::string& language, const std::string& from, const std::string& where, const std::string& key);
       /**

@@ -1,6 +1,6 @@
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "GameScene.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Engine/Component/Component.hpp"
 #include "Engine/GUI/Label.hpp"
 #include "Engine/Inputs/PollEvent.hpp"
@@ -25,20 +25,20 @@
 #include "Engine/Text/Font/Font.hpp"
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/Vector2.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Game/Map/LayerRules.hpp"
 #include "Game/Map/Spawn.hpp"
 #include "Game/Systems/Systems.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Importers/Tiled/TiledLoader.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "SDL3/SDL_scancode.h"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
-/// | ------------------------------------ |
+// | ------------------------------------ |
 
 namespace
 {
@@ -80,6 +80,7 @@ namespace APP
     ENG::Object* player = m_pool.Get(m_playerId);
     player->AddComponent<ENG::IBoundingBox>(ENG::Vector2{PLAYER_SIZE, PLAYER_SIZE});
     player->SetLayer(LAYER_PLAYER);
+    player->SetEffectMode(2);
 
     // ###############################
     // Camera: follows the player (GameScene::Update)
@@ -123,6 +124,8 @@ namespace APP
     (void)dt;
     ENG::DispatchPointer(m_pool);   // UI first: a click it takes is not seen below
     auto& in = ENG::PollEvent::Get();
+    // Reset the direction of the Player
+    m_moveDir = {0.0f, 0.0f};
 
     // Dialog: E starts the test conversation, or advances the open one.
     if (in.IsKeyPress(SDL_SCANCODE_E))
@@ -134,7 +137,7 @@ namespace APP
     }
 
     if (in.IsKeyPress(SDL_SCANCODE_BACKSPACE))
-      ENG::Services::Scenes().SetPedingScene("MainMenu");
+      ENG::Services::Scenes().SetPendingScene("MainMenu");
 
     if (m_dialog.IsActive())
       return;   // no movement while talking
@@ -148,47 +151,54 @@ namespace APP
       m_showCollision = !m_showCollision;
   }
 
+  void GameScene::UpdateFixed(float dt)
+  {
+    for(auto& o : m_pool.GetAllIDs())
+    {
+      m_pool.Get(o)->UpdateRenderPosition();
+    }
+
+    // Player
+    if (ENG::Object* player = m_pool.Get(m_playerId))
+    {
+      System_MoveOnGrid(*player, m_moveDir, PLAYER_SPEED, m_map.GetCollision(), dt);
+    }
+  }
+
   void GameScene::Update(float dt)
   {
     // If the player was removed, Get() returns nullptr: the camera stays where it was.
     if (ENG::Object* player = m_pool.Get(m_playerId))
     {
-      System_MoveOnGrid(*player, m_moveDir, PLAYER_SPEED, m_map.GetCollision(), dt);
       if (m_camera)
-        m_camera->Follow(player->GetPosition(), dt);
+        m_camera->Follow(player->GetRenderPosition(), dt);
     }
-    m_moveDir = {0.0f, 0.0f};
 
     ENG::UpdateObjects(m_pool, dt);   // includes the dialog box (letter-by-letter effect)
   }
 
-  void GameScene::UpdateFixed(float dt)
-  {
-    (void)dt;
-  }
-
-  void GameScene::Render(ENG::Batcher& b)
+  void GameScene::Render(ENG::Batch& b)
   {
     m_map.Render(b, LAYER_GROUND, LAYER_PLAYER);   // behind the player
 
     ENG::RenderObjects(m_pool, b, LAYER_GROUND, LAYER_UI_BG);     // world objects
     if (const ENG::Object* player = m_pool.Get(m_playerId))
-      ENG::Drawer::DrawRectangle(player->GetPosition(), {PLAYER_SIZE, PLAYER_SIZE}, ENG::Color(0.2f, 0.6f, 1.0f, 1.0f));
+      ENG::Drawer::DrawRectangle(player->GetRenderPosition(), {PLAYER_SIZE, PLAYER_SIZE}, ENG::Color(0.2f, 0.6f, 1.0f, 1.0f));
 
     m_map.Render(b, LAYER_PLAYER, LAYER_MAX);      // in front of the player
 
     if (m_showCollision)
+    {
+      ENG::Drawer::DrawRectangleOutline(m_camera->GetRectCamera(), ENG::Color::Blue);
       ENG::DrawCollisionGrid(m_map.GetCollision());
+    }
 
     // UI last, so foreground tiles never cover it. Screen-space objects ignore
     // the camera; hidden ones (the dialog box when closed) are skipped.
     ENG::RenderObjects(m_pool, b, LAYER_UI_BG, LAYER_MAX);
   }
 
-  // | ====================================================== |
-  // | Own methods of the scene                               |
-  // | ====================================================== |
-
+  /// Own methods of the scene
   bool GameScene::LoadLevel()
   {
     if (!ENG::Services::Assets().LoadAtlas(ATLAS_PATH, ATLAS_KEY))
@@ -227,7 +237,10 @@ namespace APP
     // The collision footprint is the bottom of the box: put it on the spawn point.
     const ENG::Vector2 pos = {feet->x - PLAYER_SIZE * 0.5f, feet->y - PLAYER_SIZE + 1.0f};
     player->SetPosition(pos.x, pos.y);
-    player->SetPosition(pos.x, pos.y);  // twice: previous position = spawn too
+    // twice: previous position = spawn too
+    player->SetPosition(pos.x, pos.y);
+    // render position too 
+    player->UpdateRenderPosition();
     m_camera->SetPosition(pos);
   }
 
@@ -240,7 +253,7 @@ namespace APP
       return ENG::NULL_ID;
     }
 
-    const ENG::Vector2 screen = ENG::Render::Get().GetScreenSize();
+    const ENG::Vector2 screen = ENG::Render::Get().GetCanvasSize();
     const ENG::Vector2 size{screen.x - 2.0f * DIALOG_MARGIN, DIALOG_HEIGHT};
 
     const ENG::ObjectID id = m_pool.Add(std::make_unique<ENG::Label>("DialogBox", size));

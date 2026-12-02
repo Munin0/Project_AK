@@ -1,3 +1,7 @@
 # Build directories
 build/
 build-valgrind/
+
+# Generated output
+logs/
+Doxygen/

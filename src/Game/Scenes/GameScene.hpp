@@ -1,6 +1,6 @@
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #pragma once
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Engine/GUI/Label.hpp"
 #include "Engine/Layer/Scene.hpp"
 #include "Engine/Map/MapData.hpp"
@@ -8,12 +8,12 @@
 #include "Engine/Object/ObjectPool.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Utils/Vector2.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Game/Dialog/DialogRunner.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include <string>
 #include <vector>
-/// | ------------------------------------ |
+// | ------------------------------------ |
 
 namespace APP
 {
@@ -34,20 +34,16 @@ namespace APP
     public:
       GameScene(const std::string& id);
 
-      // | ====================================================== |
-      // | Scene interface                                        |
-      // | ====================================================== |
+      // | Scene interface
       void Init(void)               override;
       void Destroy(void)            override;
       void Inputs(float dt)         override;
       void Update(float dt)         override;
       void UpdateFixed(float dt)    override;
-      void Render(ENG::Batcher& b)  override;
+      void Render(ENG::Batch& b)  override;
 
     private:
-      // | ====================================================== |
-      // | Own methods of the scene                               |
-      // | ====================================================== |
+      // | Own methods of the scene
       /// @brief Loads the atlas and the map into the scene.
       bool LoadLevel();
 

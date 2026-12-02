@@ -1,10 +1,10 @@
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #pragma once
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "glm/ext/vector_float4.hpp"
 // | -------------------------------
 #include <cstdint>
-/// | ------------------------------------ |
+// | ------------------------------------ |
 
 namespace ENG
 {
@@ -50,12 +50,12 @@ namespace ENG
        *
        * Each value is converted to the [0.0, 1.0] range used by the class.
        *
-       * @param[in] _r Red component, from 0 to 255.
-       * @param[in] _g Green component, from 0 to 255.
-       * @param[in] _b Blue component, from 0 to 255.
-       * @param[in] _a Alpha (opacity) component, from 0 to 255. Defaults to 255.
+       * @param[in] r Red component, from 0 to 255.
+       * @param[in] g Green component, from 0 to 255.
+       * @param[in] b Blue component, from 0 to 255.
+       * @param[in] a Alpha (opacity) component, from 0 to 255. Defaults to 255.
        */
-      void From255(uint8_t _r, uint8_t _g, uint8_t _b, uint8_t _a = 255);
+      void From255(uint8_t r, uint8_t g, uint8_t b, uint8_t a = 255);
 
       /**
        * @brief Equality comparison.
@@ -85,14 +85,14 @@ namespace ENG
       /**
        * @brief Copy assignment.
        *
-       * @param[in] _color Color to copy from.
+       * @param[in] color Color to copy from.
        */
-      void operator=(const Color& _color)
+      void operator=(const Color& color)
       {
-        this->m_r = _color.m_r;
-        this->m_g = _color.m_g;
-        this->m_b = _color.m_b;
-        this->m_a = _color.m_a;
+        this->m_r = color.m_r;
+        this->m_g = color.m_g;
+        this->m_b = color.m_b;
+        this->m_a = color.m_a;
       }
 
     public:

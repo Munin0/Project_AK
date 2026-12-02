@@ -1,11 +1,11 @@
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #pragma once
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Engine/Layer/Scene.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include <string>
-/// | ------------------------------------ |
+// | ------------------------------------ |
 
 namespace APP
 {
@@ -27,7 +27,7 @@ namespace APP
       void Inputs(float dt)         override;
       void Update(float dt)         override;
       void UpdateFixed(float dt)    override;
-      void Render(ENG::Batcher& b)  override;
+      void Render(ENG::Batch& b)  override;
 
     private:
   };

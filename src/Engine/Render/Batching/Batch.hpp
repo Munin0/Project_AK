@@ -2,7 +2,6 @@
 #pragma once
 // | -------------------------------
 #include "Engine/Render/Camera/Camera2D.hpp"
-#include "Engine/Render/Color/Color.hpp"
 #include "Engine/Render/Image/AtlasData.hpp"
 #include "Engine/Render/Image/Image.hpp"
 #include "Engine/Render/Shaders/Vertex.hpp"
@@ -25,7 +24,7 @@ namespace ENG
   /**
    * @brief Batch renderer: groups many draw calls into a few GPU draw calls.
    *
-   * Batcher collects the quads, lines, circles, triangles, polygons, glyphs
+   * Batch collects the quads, lines, circles, triangles, polygons, glyphs
    * and sprites submitted during a frame into a single vertex/index buffer
    * and sends them to the GPU in one go (see Flush()). Drawing many small
    * shapes this way is much cheaper than issuing a draw call for each one.
@@ -42,11 +41,11 @@ namespace ENG
    * batcher.End();
    * @endcode
    *
-   * @note An OpenGL context must be current when using the Batcher. Init()
+   * @note An OpenGL context must be current when using the Batch. Init()
    *       must be called before drawing and Shutdown() before the context
    *       is destroyed.
    */
-  class Batcher
+  class Batch
   {
     public:
       /// @brief Maximum number of quads per batch.
@@ -96,7 +95,7 @@ namespace ENG
       /**
        * @brief Sets the camera used to build the view-projection matrix.
        *
-       * The camera is not owned by the Batcher and must outlive it.
+       * The camera is not owned by the Batch and must outlive it.
        *
        * @param[in] camera Camera to use.
        */
@@ -165,14 +164,12 @@ namespace ENG
       /**
        * @brief Draws the outline of a quad.
        *
-       * @param[in] x        X position of the quad.
-       * @param[in] y        Y position of the quad.
-       * @param[in] w        Width of the quad.
-       * @param[in] h        Height of the quad.
-       * @param[in] color    Color of the outline.
-       * @param[in] thicknes Thickness of the outline. Defaults to 1.0.
+       * @param[in] pos       Top-left corner of the quad.
+       * @param[in] size      Size of the quad: { width, height }.
+       * @param[in] color     Color of the outline.
+       * @param[in] thickness Thickness of the outline. Defaults to 1.0.
        */
-      void DrawQuadOutline(float x, float y, float w, float h, const Color& color, float thicknes = 1.0f);
+      void DrawQuadOutline(const glm::vec2& pos, const glm::vec2& size, const glm::vec4& color, float thickness = 1.0f);
 
       /**
        * @brief Draws a filled circle.
@@ -192,7 +189,7 @@ namespace ENG
        * @param[in] outcolor  Color of the outline.
        * @param[in] thickness Thickness of the outline. Defaults to 1.0.
        */
-      void DrawCircleOutline(const glm::vec2& center, float radius, const glm::vec4& outcolor, float thickness = 1.0f);
+      void DrawCircleOutline(const glm::vec2& center, float radius, const glm::vec4& outcolor, float thickness = 1.0f, uint32_t segments = 32);
 
       /**
        * @brief Draws a filled triangle.
@@ -225,9 +222,9 @@ namespace ENG
       /**
        * @brief Sets the shader (material) used to draw.
        *
-       * @param[in] _Material Shader to draw with.
+       * @param[in] material Shader to draw with.
        */
-      void SetMaterial(Shader* _Material);
+      void SetMaterial(Shader* material);
 
     private:
       /**
@@ -256,50 +253,53 @@ namespace ENG
       void UpdateFrameData(const glm::mat4& viewProj);
 
       /// @brief Shader currently used to draw.
-      Shader* shader;
+      Shader* m_shader = nullptr;
 
       /// @brief Default shader of the batcher. nullptr until created.
-      Shader* m_DefaultShader = nullptr;
+      Shader* m_defaultShader = nullptr;
+
+      /// @brief Camera used to build the view-projection matrix. Not owned.
+      Camera2D* m_camera = nullptr;
 
       /// @brief Projection matrix.
       glm::mat4 m_proj;
 
       /// @brief OpenGL vertex array, vertex buffer and index buffer of the batch.
-      GLuint m_VAO, m_VBO, m_EBO;
+      GLuint m_vao, m_vbo, m_ebo;
 
       /// @brief OpenGL ID of the white texture (slot 0). 0 until created.
-      GLuint m_WhiteTexture = 0;
+      GLuint m_whiteTexture = 0;
 
       /// @brief OpenGL ID of the TextureArray. 0 until set.
-      GLuint m_ArrayTextureID = 0;
+      GLuint m_arrayTextureID = 0;
 
       /// @brief OpenGL uniform buffer with the per-frame data. 0 until created.
-      GLuint m_FrameUBO = 0;
+      GLuint m_frameUBO = 0;
 
       /// @brief Start of the CPU-side vertex buffer of the batch.
-      Vertex*     m_VertexBufferBase  = nullptr;
+      Vertex*     m_vertexBufferBase  = nullptr;
 
       /// @brief Next free position in the CPU-side vertex buffer.
-      Vertex*     m_VertexBufferPtr   = nullptr;
+      Vertex*     m_vertexBufferPtr   = nullptr;
 
       /// @brief Start of the CPU-side index buffer of the batch.
-      uint32_t*   m_IndexBufferBase   = nullptr;
+      uint32_t*   m_indexBufferBase   = nullptr;
 
       /// @brief Next free position in the CPU-side index buffer.
-      uint32_t*   m_IndexBufferPtr    = nullptr;
+      uint32_t*   m_indexBufferPtr    = nullptr;
 
       /// @brief Number of indices in the current batch.
-      uint32_t m_IndexCount       = 0;
+      uint32_t m_indexCount       = 0;
 
       /// @brief Number of vertices in the current batch.
-      uint32_t m_VertexCount      = 0;
+      uint32_t m_vertexCount      = 0;
 
       /// @brief OpenGL texture IDs bound to each texture slot of the batch.
-      std::array<GLuint, MAX_TEXTURES> m_TextureSlots = {};
+      std::array<GLuint, MAX_TEXTURES> m_textureSlots = {};
 
       /// @brief Index of the next free texture slot. Starts at 1, because
       ///        slot 0 is the white texture.
-      uint32_t m_TextureSlotIndex = 1;
+      uint32_t m_textureSlotIndex = 1;
 
       /**
        * @brief Sends the current batch to the GPU and draws it.
@@ -351,8 +351,5 @@ namespace ENG
        *         (ready to be stored in Vertex::TexIndex).
        */
       float GetTextureIndex(const RImage& texture);
-
-      /// @brief Camera used to build the view-projection matrix. Not owned.
-      Camera2D* m_camera;
   };
 }

@@ -5,26 +5,26 @@
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Render/RenderSpace.hpp"
 #include "Engine/Render/Shaders/Shader.hpp"
-#include "Engine/Services/WorldSaver.hpp"
 #include "Engine/Utils/Vector2.hpp"
 #include "Engine/Component/Component.hpp"
 // | -------------------------------
-#include <glm/detail/qualifier.hpp>
-// | -------------------------------
 #include <cstdint>
 #include <string>
-#include <sys/types.h>
 #include <type_traits>
 // | -------------------------------
 
 namespace ENG
 {
+  // Only used by reference/value in Save()/Load() declarations: the full type
+  // (and nlohmann/json.hpp) lives in WorldSaver.hpp, included by Object.cpp.
+  struct ObjectState;
+
   /**
    * @brief Base class of every object in the game world.
    *
    * An Object has a name, a layer, a transform, stats, a list of bounding
    * boxes and a set of components (sprite, animator, material, etc.). It
-   * can be updated every frame, drawn through the Batcher, and saved to /
+   * can be updated every frame, drawn through the Batch, and saved to /
    * loaded from an ObjectState.
    *
    * Derived classes (for example Text, GLine or GRectangle) customize the
@@ -43,21 +43,21 @@ namespace ENG
       /**
        * @brief Creates an object.
        *
-       * @param[in] _name Name of the object.
+       * @param[in] name Name of the object.
        */
-      explicit Object(const std::string& _name);
+      explicit Object(const std::string& name);
 
       /// @brief Virtual destructor, so derived objects are destroyed correctly.
       virtual ~Object() = default;
 
       /**
-       * @brief Submits the object to the Batcher for rendering.
+       * @brief Submits the object to the Batch for rendering.
        *
        * Derived classes override it to draw themselves.
        *
-       * @param[in,out] b Batcher that collects the draw data of this frame.
+       * @param[in,out] b Batch that collects the draw data of this frame.
        */
-      virtual void Draw(Batcher& b) const;
+      virtual void Draw(Batch& b) const;
 
       /**
        * @brief Updates the object once per frame.
@@ -84,8 +84,8 @@ namespace ENG
        *   Action();
        * @endcode
        *
-       * @param[in] mouse Mouse position in this object's RenderSpace: screen
-       *                  pixels for Screen objects, world units (through the
+       * @param[in] mouse Mouse position in this object's RenderSpace: canvas
+       *                  units for Screen objects, world units (through the
        *                  active camera) for World objects.
        *
        * @warning Do not add or remove objects of the pool from here.
@@ -106,11 +106,11 @@ namespace ENG
       template<typename T, typename... Args>
       T& AddComponent(Args&&... args)
       {
-        T& component = components.Emplace<T>(std::forward<Args>(args)...);
+        T& component = m_components.Emplace<T>(std::forward<Args>(args)...);
         if constexpr (std::is_same_v<T, IBoundingBox>)
         {
-          /// Centra la caja en el sprite (si ya existe): asi una caja mas
-          /// pequena que el frame queda en el centro en vez de en la esquina.
+          // Centra la caja en el sprite (si ya existe): asi una caja mas
+          // pequena que el frame queda en el centro en vez de en la esquina.
           if (auto* sprite = GetComponent<ISprite>())
           {
             const Vector2 frame{(float)sprite->GetWidth(), (float)sprite->GetHeight()};
@@ -134,7 +134,7 @@ namespace ENG
       T* GetComponent() const
       {
         static_assert(std::is_base_of_v<IComponent, T>);
-        return components.Get<T>();
+        return m_components.Get<T>();
       }
 
       /**
@@ -147,33 +147,24 @@ namespace ENG
       bool HasComponent() const
       {
         static_assert(std::is_base_of_v<IComponent, T>);
-        return components.Has<T>();
-      }
-
-      /**
-       * @brief Returns the number of objects created.
-       * @return Value of the internal object counter.
-       */
-      static int GetCountObj()
-      {
-        return s_countObject;
+        return m_components.Has<T>();
       }
 
       /**
        * @brief Sets the name of the object.
        *
-       * @param[in] _name New name.
+       * @param[in] name New name.
        */
-      void SetName(const std::string& _name)
+      void SetName(const std::string& name)
       {
-        this->m_name = _name;
+        this->m_name = name;
       }
 
       /**
        * @brief Returns the name of the object.
        * @return The name of the object.
        */
-      const std::string& GetName(void)
+      const std::string& GetName(void) const
       {
         return this->m_name;
       }
@@ -182,16 +173,16 @@ namespace ENG
        * @brief Returns the transform of the object.
        * @return Reference to the transform (position, velocity, etc.).
        */
-      ITransform& GetTransform(void)
+      const ITransform& GetTransform(void)
       {
-        return this->m_transform;
+        return m_transform;
       }
 
       /**
        * @brief Tells whether the object is alive.
        * @return true if the health points are greater than 0, false otherwise.
        */
-      const bool IsAlive(void)
+      bool IsAlive(void) const
       {
         return m_alive;
       }
@@ -202,7 +193,7 @@ namespace ENG
        */
       const ComponentStorage& GetListComponents(void)
       {
-        return components;
+        return m_components;
       }
 
       /**
@@ -216,15 +207,56 @@ namespace ENG
       /**
        * @brief Sets the position of the object.
        *
-       * @param[in] new_pos New position.
+       * @param[in] newPos New position.
        */
-      void SetPosition(const Vector2& new_pos);
+      void SetPosition(const Vector2& newPos);
 
       /**
        * @brief Returns the position of the object.
        * @return The current position.
        */
       const Vector2& GetPosition(void) const;
+
+      /**
+       * @brief Stores the current position as the previous render position.
+       *
+       * Call it at the start of every fixed step (Scene::UpdateFixed) for the
+       * objects of the pool, and right after placing an object at once (spawn,
+       * map change), so it is not drawn sliding from where it was.
+       */
+      void UpdateRenderPosition(void);
+
+      /**
+       * @brief Returns the position to draw the object at.
+       *
+       * Interpolated between the position stored by UpdateRenderPosition() and
+       * the current one, with ClockManager::GetFixedAlpha(). Only for objects
+       * moved in UpdateFixed; logic and collisions use GetPosition().
+       *
+       * @return The interpolated position.
+       */
+      Vector2 GetRenderPosition(void) const;
+
+      /**
+       * @brief Sets the direction of the object.
+       *
+       * Keeps the previous direction in ITransform::m_prevDirection, like
+       * SetPosition() does with the position.
+       *
+       * @param[in] direction New direction.
+       */
+      void SetDirection(const Vector2& direction)
+      {
+        m_transform.m_prevDirection = m_transform.m_direction;
+        m_transform.m_direction = direction;
+      }
+
+      /**
+       * @brief Sets the velocity of the object.
+       *
+       * @param[in] velocity New velocity (X, Y).
+       */
+      void SetVelocity(const Vector2& velocity) { m_transform.m_velocity = velocity; }
 
       void SetTag(const std::string& tag)
       {
@@ -245,9 +277,11 @@ namespace ENG
       /**
        * @brief Sets the layer of the object.
        *
-       * @param[in] _layer New layer.
+       * @param[in] layer New layer.
        */
-      void SetLayer(uint8_t _layer) { m_layer = _layer;}
+      void SetLayer(uint8_t layer) { m_layer = layer;}
+
+      // bool ChangeOnLayer(void) const { return m_layer != m_lastLayer;}
 
       /**
        * @brief Returns the layer of the object.
@@ -259,7 +293,7 @@ namespace ENG
        * @brief Sets whether the object moves with the camera or stays fixed on screen.
        *
        * World (default): world coordinates, affected by the scene Camera2D.
-       * Screen: screen pixels, the camera is ignored (HUD, menus, dialog boxes).
+       * Screen: UI canvas units (Render::GetCanvasSize()), the camera is ignored (HUD, menus, dialog boxes).
        *
        * @note Like SetLayer(), call it before the object is first drawn, or call
        *       ObjectPool::InvalidateQueue() after changing it.
@@ -327,6 +361,12 @@ namespace ENG
        */
       virtual void Load(const ObjectState& state);
 
+      //
+      void SetEffectMode(int effectMode)
+      {
+        this->m_effectMode = effectMode;
+      }
+
     private:
 #ifndef NDEBUG
       /// @brief Debug only: logs (once per type) the components of the object
@@ -334,27 +374,30 @@ namespace ENG
       ///        not saved by Save(). See ComponentSerializers.
       void WarnUnsavedComponents() const;
 #endif
-
-      /// @brief Counter of the objects created.
-      static int s_countObject;
-
     protected:
       /// @brief Layer the object belongs to.
-      uint8_t m_layer;
+      uint8_t m_layer = 0;
       /// @brief World (moves with the camera) or Screen (fixed on screen).
       RenderSpace m_renderSpace = RenderSpace::World;
+      Vector2 m_renderPrevPosition = {0.0f, 0.0f};  ///< Position at the start of the last fixed step (see GetRenderPosition()).
+
       /// @brief Whether the object is drawn (it is updated anyway).
       bool m_visible = true;
+
+      /// @brief Whether the object is drawn (it is updated anyway).
       bool m_alive = false;
 
       /// @brief Name of the object.
-      std::string m_name;
-      std::string m_tag;
+      std::string m_name = "";
+      std::string m_tag = "";
+
+      /// @brief Effect mode
+      int m_effectMode = 0;
 
       /// @brief Transform of the object (position, velocity, etc.).
       ITransform m_transform;
 
       /// @brief Components attached to the object.
-      ComponentStorage components;
+      ComponentStorage m_components;
   };
 }

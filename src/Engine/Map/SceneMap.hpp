@@ -88,11 +88,11 @@ namespace ENG
        * RenderObjects(pool, b, min, max), so both can be interleaved. Uses the
        * batcher's active camera.
        *
-       * @param[in,out] b        Batcher that collects the draw data of this frame.
+       * @param[in,out] b        Batch that collects the draw data of this frame.
        * @param[in]     minLayer First layer to draw (included).
        * @param[in]     maxLayer Layer where the range ends (excluded).
        */
-      void Render(Batcher& b, uint8_t minLayer, uint8_t maxLayer) const;
+      void Render(Batch& b, uint8_t minLayer, uint8_t maxLayer) const;
 
       /// @brief Solid cells of the loaded map. Empty (0 x 0) if none.
       const CollisionGrid& GetCollision(void) const { return m_collision; }

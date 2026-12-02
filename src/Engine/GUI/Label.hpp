@@ -1,12 +1,11 @@
-/// | -------------------------------
+// | -------------------------------
 #pragma once
 // | -------------------------------
 #include "Engine/Component/Component.hpp"
 #include "Engine/GUI/TextReveal.hpp"
-#include "Engine/Object/Object.hpp"
+#include "Engine/GUI/Widget.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Render/Color/Color.hpp"
-#include "Engine/Render/Image/AtlasData.hpp"
 #include "Engine/Text/Font/Font.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
@@ -28,50 +27,43 @@ namespace ENG
   };
 
   /**
-   * @brief UI label: a text drawn inside a rectangle.
+   * @brief UI label: a Widget that shows a text.
    *
-   * A Label is an Object that draws a rectangle (with a background color
-   * and, optionally, a texture) and a text inside it. The text can be
-   * aligned to a corner or to the center of the label and moved with an
-   * offset.
+   * The background and outline come from Widget (SetBackgroundColor(),
+   * SetTexture(), SetStyle()). The text is aligned to a corner or to the
+   * center, moved with an offset, and can appear letter by letter
+   * (StartReveal()). The alignment is kept and recomputed whenever the
+   * position, size, text, font or offset change, so the order of the setters
+   * does not matter. A label never takes clicks.
    *
    * Usage:
    * @code
-   * ENG::Label title("title", {300.0f, 40.0f});
-   * title.SetText("Score: 0");
-   * title.SetTextAlign(ENG::AlignText::TEXT_ALIGN_CENTER);
+   * auto title = std::make_unique<ENG::Label>("title", ENG::Vector2{300.0f, 40.0f});
+   * title->SetFont(*font);
+   * title->SetText("Score: 0");
+   * title->SetTextAlign(ENG::AlignText::TEXT_ALIGN_CENTER);
+   * title->SetPosition({10.0f, 10.0f});   // any order
+   * m_pool.Add(std::move(title));
    * @endcode
    */
-  class Label : public Object
+  class Label : public Widget
   {
     public:
       /**
        * @brief Creates a label.
        *
        * @param[in] name       Name of the label.
-       * @param[in] dimention  Size of the label: { width, height }.
+       * @param[in] size  Size of the label: { width, height }.
        */
-      Label(const std::string& name, const Vector2& dimention);
+      Label(const std::string& name, const Vector2& size);
 
       /// @brief Default destructor.
-      ~Label() override {};
+      ~Label() override = default;
 
       /**
-       * @brief Submits the label to the Batcher for rendering.
+       * @brief Sets the text of the label, shown whole.
        *
-       * @param[in,out] b Batcher that collects the draw data of this frame.
-       */
-      void Draw(Batcher& b) const override;
-
-      /**
-       * @brief Updates the label once per frame.
-       *
-       * @param[in] dt Time elapsed since the previous frame, in seconds.
-       */
-      void Update(float dt) override;
-
-      /**
-       * @brief Sets the text of the label.
+       * Cancels a reveal effect in progress.
        *
        * @param[in] text New text.
        */
@@ -99,41 +91,30 @@ namespace ENG
       void SetFontSize(float size);
 
       /**
-       * @brief Sets an offset applied to the position of the text.
+       * @brief Sets an offset for the text, from the aligned corner inwards.
        *
-       * @param[in] offset Offset from the aligned position of the text.
+       * @param[in] offset Offset: { x, y }.
        */
       void SetOffset(const Vector2& offset);
 
       /**
-       * @brief Sets the background color of the label.
+       * @brief Sets where the text goes inside the label.
        *
-       * @param[in] bgColor New background color.
-       */
-      void SetBackgroundColor(const Color& bgColor);
-
-      /**
-       * @brief Sets a texture for the background of the label.
-       *
-       * @param[in] key      Key of the atlas that contains the texture.
-       * @param[in] textName Name of the texture (tile) inside the atlas.
-       */
-      void SetTexture(const std::string& key, const std::string& textName);
-
-      /**
-       * @brief Sets where the text is placed inside the label.
+       * Kept and recomputed when the label moves or the text changes.
+       * Defaults to TEXT_ALIGN_UPL.
        *
        * @param[in] position Alignment of the text.
        */
       void SetTextAlign(AlignText position);
 
       /**
-       * @brief Sets the text and reveals it little by little (typewriter effect).
+       * @brief Shows @p text letter by letter (typewriter effect).
        *
-       * The effect advances in Update(). SetText() shows a text at once.
+       * The effect advances in Update(). Alignment and measures use the whole
+       * text, so it does not move while appearing.
        *
-       * @param[in] text           UTF-8 text.
-       * @param[in] charsPerSecond Speed of the effect. <= 0 shows it at once.
+       * @param[in] text           Text to reveal (UTF-8).
+       * @param[in] charsPerSecond Speed of the effect (<= 0: shows it whole).
        */
       void StartReveal(const std::string& text, float charsPerSecond);
 
@@ -143,35 +124,31 @@ namespace ENG
       /// @brief Whether the whole text is visible (true when there is no effect running).
       bool IsRevealDone(void) const;
 
+    protected:
+      /// @brief Advances the reveal effect.
+      void UpdateWidget(float dt) override;
+
+      /// @brief Draws the visible part of the text at its aligned position.
+      void DrawContent(Batch& b) const override;
+
+      /// @brief Recomputes the text position from the alignment.
+      void OnLayoutChanged(void) override;
+
     private:
-      /// @brief Text of the label.
+      /// @brief Text of the label (font, size and the whole text).
       IText m_text;
 
       /// @brief Color of the text.
       IColor m_colorText;
 
-      /// @brief Position where the text is drawn.
+      /// @brief Position where the text is drawn (computed by OnLayoutChanged()).
       Vector2 m_fontPosition;
-
-      /// @brief Bounding box of the label, stored in the object's list of
-      ///        boxes. Not owned.
-      IBoundingBox* m_box = nullptr;
-
-      /// @brief Background color.
-      IColor m_bgColor;
-
-      /// @brief Outline color.
-      IColor m_outlineColor;
-
-      /// @brief Atlas of the label's texture. Not owned. nullptr if the
-      ///        label has no texture.
-      const AtlasData* m_sprite = nullptr;
-
-      /// @brief UV rectangle of the label's texture inside the atlas.
-      UVRect m_textureRect;
 
       /// @brief Offset applied to the position of the text.
       Vector2 m_offset;
+
+      /// @brief Alignment of the text.
+      AlignText m_align = AlignText::TEXT_ALIGN_UPL;
 
       /// @brief Visible part of the text (all of it unless StartReveal() is running).
       TextReveal m_reveal;

@@ -35,11 +35,21 @@ namespace ENG
        */
       Shader(const std::string& frag, const std::string& vert);
       /**
-       * @brief Default destructor.
+       * @brief Deletes the OpenGL program (glDeleteProgram).
        *
-       * @note It does not delete the OpenGL program (glDeleteProgram).
+       * Deleting program 0 (a shader that failed to compile) is a no-op.
        */
-      ~Shader() = default;
+      ~Shader()
+      {
+        glDeleteProgram(this->m_program);
+      }
+
+      /*
+       * @brief 
+       */
+      Shader(const Shader&) = delete;
+      void operator=(const Shader&) = delete;
+
       /**
        * @brief Outputs a textual description of the shader.
        */
@@ -66,108 +76,26 @@ namespace ENG
        *
        * For each non-empty source it creates, compiles and attaches the
        * shader to the program, then links the program. Every step is
-       * reported through the log. The intermediate shader objects are
-       * deleted once the program is linked, and the internal shader counter
-       * is incremented on success.
+       * reported through the log, and errors include the full GL info log.
+       * The intermediate shader objects are always deleted. On failure the
+       * program is deleted too and m_program is left at 0. The internal
+       * shader counter is incremented on success.
        *
        * @return true if the program was compiled and linked successfully,
        *         false otherwise.
-       *
-       * @warning It is declared as returning GLuint, but it only returns
-       *          true (1) or false (0).
        */
-      GLuint CompileShader(void)
-      {
-        LOG_INFO(" | -- SHADER COMPILATION [" + std::to_string(this->s_countShaders) + "]");
-        GLint success;
-        const char* _VertCompile = m_vert.c_str();
-        const char* _FragCompile = m_frag.c_str();
-        char infoLog[256];
-        m_program = glCreateProgram();
-
-        if(!m_vert.empty())
-        {
-          m_vertex = glCreateShader(GL_VERTEX_SHADER);
-          glShaderSource(m_vertex, 1, &_VertCompile, NULL);
-          glCompileShader(m_vertex);
-
-          // CheckErrors
-          glGetShaderiv(m_vertex, GL_COMPILE_STATUS, &success);
-          if(!success)
-          {
-            glGetShaderInfoLog(m_vertex, 256, NULL, infoLog);
-            LOG_INFO(" |    >> Error with -Vertex- Shader: " + static_cast<std::string>(infoLog));
-            glDeleteShader(m_vertex);
-            glDeleteProgram(m_program);
-            return false;
-          }
-          LOG_INFO(" |    >> Vertex Shader compile successfully");
-
-          // Link to Program
-          glAttachShader(m_program,m_vertex);
-        }
-        else {
-          LOG_INFO(" |    >> Vertex is Empty");
-        }
-
-        if(!m_frag.empty())
-        {
-          m_fragment = glCreateShader(GL_FRAGMENT_SHADER);
-          glShaderSource(m_fragment, 1, &_FragCompile, NULL);
-          glCompileShader(m_fragment);
-
-          // CheckErrors
-          glGetShaderiv(m_fragment,GL_COMPILE_STATUS, &success);
-          if(!success)
-          {
-            glGetShaderInfoLog(m_fragment, 256, NULL, infoLog);
-            LOG_INFO(" |    >> Error with -Fragment- Shader: " + static_cast<std::string>(infoLog));
-            glDeleteShader(m_fragment);
-            if(!m_vert.empty())
-              glDeleteShader(m_vertex);
-
-            glDeleteProgram(m_program);
-            return false;
-          }
-          LOG_INFO(" |    >> Fragment Shader compile successfully");
-
-          // Link to program
-          glAttachShader(m_program, m_fragment);
-        }
-        else {
-          LOG_INFO(" |    >> Fragment is Empty");
-        }
-
-        glLinkProgram(m_program);
-        glGetProgramiv(m_program, GL_LINK_STATUS, &success);
-
-        if(!success)
-        {
-          glGetProgramInfoLog(m_program, 256, NULL, infoLog);
-          LOG_INFO(" |    >> Error with -Program- link: " + static_cast<std::string>(infoLog));
-          return false;
-        }
-        LOG_INFO(" |    >> Program linked successfully");
-
-        if(!m_vert.empty())
-          glDeleteShader(m_vertex);
-        if(!m_frag.empty())
-          glDeleteShader(m_fragment);
-
-        s_countShaders ++;
-        return true;
-      }
+      bool CompileShader(void);
       /// @brief Number of shader programs compiled and linked successfully so far. Shared by all instances.
       static int s_countShaders;
       /// @brief OpenGL program handle.
-      GLuint          m_program;
+      GLuint          m_program = 0;
       /// @brief Location of the view-projection uniform in the program.
-      GLint           m_locViewProjection;
+      GLint           m_locViewProjection = -1;
       /// @brief GLSL source code of the vertex shader.
       std::string     m_vert;
       /// @brief GLSL source code of the fragment shader.
       std::string     m_frag;
       /// @brief Temporary OpenGL handles of the vertex and fragment shaders (vertex, fragment); only used while compiling.
-      GLuint          m_vertex, m_fragment;
+      GLuint          m_vertex = 0, m_fragment = 0;
   };
 }

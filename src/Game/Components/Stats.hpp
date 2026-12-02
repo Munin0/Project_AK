@@ -24,7 +24,7 @@ namespace APP
       /// @brief Current health points.
       uint8_t m_hp     = 0;
       /// @brief Maximum health points.
-      uint8_t m_hp_max = 0;
+      uint8_t m_hpMax = 0;
       /// @brief Strength.
       uint8_t m_str    = 0;
       /// @brief Defense.
@@ -33,6 +33,6 @@ namespace APP
       uint8_t m_agi    = 0;
 
       /// @brief JSON conversion; missing keys keep their default value.
-      NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(IStats, m_hp, m_hp_max, m_str, m_def, m_agi)
+      NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(IStats, m_hp, m_hpMax, m_str, m_def, m_agi)
   };
 }

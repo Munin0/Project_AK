@@ -73,8 +73,12 @@ namespace ENG
        * @brief Called at a fixed time step to update the game logic.
        *
        * Meant for logic that needs a constant time step, such as physics.
+       * The engine calls it after the inputs and before the variable update,
+       * 0..N times per frame (ClockManager::FIXED_DT of accumulated time each), so
+       * a frame can have no fixed step at all: input read in Inputs must be
+       * kept until a fixed step consumes it.
        *
-       * @param[in] dt Duration of the fixed time step, in seconds.
+       * @param[in] dt Duration of the fixed time step (ClockManager::FIXED_DT), in seconds.
        */
       virtual void OnUpdateFixed(float dt){(void)dt;};
 

@@ -86,13 +86,12 @@ namespace ENG
     return tm;
   }
 
-  void TileMap::Render(Batcher& b) const
+  void TileMap::Render(Batch& b) const
   {
     if (m_cells.empty() || m_atlasLayer < 0)
       return;
 
-    // View in world space, as { left, top, right, bottom } (same convention
-    // as Camera2D::GetRectCamera(): w/h hold the right/bottom edges).
+    // Visible area in world space: { x, y } = top-left corner, { w, h } = size.
     Rectangle view;
     if (const Camera2D* cam = b.GetCamera2D())
     {
@@ -100,8 +99,7 @@ namespace ENG
     }
     else
     {
-      const auto screen = Render::Get().GetScreenSize();
-      view = Rectangle{.x = 0.0f, .y = 0.0f, .w = screen.x, .h = screen.y};
+      view = Render::Get().GetCanvasView();   // no camera: canvas units
     }
 
     if (m_orientation == TileOrientation::Isometric)
@@ -110,7 +108,7 @@ namespace ENG
       RenderOrthogonal(b, view);
   }
 
-  void TileMap::RenderOrthogonal(Batcher& b, const Rectangle& view) const
+  void TileMap::RenderOrthogonal(Batch& b, const Rectangle& view) const
   {
     const glm::vec2 cell   = m_tileSize * m_scale;
     const glm::vec2 origin = glm::vec2{m_position.x, m_position.y} + m_offset * m_scale;
@@ -118,9 +116,9 @@ namespace ENG
       return;
 
     const int colStart = std::max(static_cast<int>(std::floor((view.x - origin.x) / cell.x)), 0);
-    const int colEnd   = std::min(static_cast<int>(std::ceil((view.w - origin.x) / cell.x)), m_width);
+    const int colEnd   = std::min(static_cast<int>(std::ceil((view.x + view.w - origin.x) / cell.x)), m_width);
     const int rowStart = std::max(static_cast<int>(std::floor((view.y - origin.y) / cell.y)), 0);
-    const int rowEnd   = std::min(static_cast<int>(std::ceil((view.h - origin.y) / cell.y)), m_height);
+    const int rowEnd   = std::min(static_cast<int>(std::ceil((view.y + view.h - origin.y) / cell.y)), m_height);
 
     for (int row = rowStart; row < rowEnd; row++)
     {
@@ -138,7 +136,7 @@ namespace ENG
     }
   }
 
-  void TileMap::RenderIsometric(Batcher& b, const Rectangle& view) const
+  void TileMap::RenderIsometric(Batch& b, const Rectangle& view) const
   {
     const glm::vec2 halfCell = m_tileSize * m_scale * 0.5f;
     const glm::vec2 origin   = glm::vec2{m_position.x, m_position.y} + m_offset * m_scale;
@@ -153,9 +151,11 @@ namespace ENG
               (local.y / halfCell.y - local.x / halfCell.x) * 0.5f};
     };
 
+    const float right  = view.x + view.w;
+    const float bottom = view.y + view.h;
     const glm::vec2 corners[4] = {
-      screenToGrid({view.x, view.y}), screenToGrid({view.w, view.y}),
-      screenToGrid({view.x, view.h}), screenToGrid({view.w, view.h}),
+      screenToGrid({view.x, view.y}), screenToGrid({right, view.y}),
+      screenToGrid({view.x, bottom}), screenToGrid({right, bottom}),
     };
 
     float minCol = corners[0].x, maxCol = corners[0].x;

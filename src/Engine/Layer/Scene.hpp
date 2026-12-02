@@ -38,7 +38,7 @@ namespace ENG
    *   public:
    *     void Inputs(float dt) override        { ENG::DispatchPointer(m_pool); }
    *     void Update(float dt) override        { ENG::UpdateObjects(m_pool, dt); }
-   *     void Render(ENG::Batcher& b) override { ENG::RenderObjects(m_pool, b); }
+   *     void Render(ENG::Batch& b) override { ENG::RenderObjects(m_pool, b); }
    * };
    * @endcode
    */
@@ -81,8 +81,12 @@ namespace ENG
        * @brief Called at a fixed time step to update the scene.
        *
        * Meant for logic that needs a constant time step, such as physics.
+       * The engine calls it after the inputs and before the variable update,
+       * 0..N times per frame (ClockManager::FIXED_DT of accumulated time each), so
+       * a frame can have no fixed step at all: input read in Inputs must be
+       * kept until a fixed step consumes it.
        *
-       * @param[in] dt Duration of the fixed time step, in seconds.
+       * @param[in] dt Duration of the fixed time step (ClockManager::FIXED_DT), in seconds.
        */
       virtual void UpdateFixed(float dt){(void)dt;};
 
@@ -91,9 +95,9 @@ namespace ENG
        *
        * Every scene must implement it.
        *
-       * @param[in,out] b Batcher that collects the draw data of this frame.
+       * @param[in,out] b Batch that collects the draw data of this frame.
        */
-      virtual void Render(ENG::Batcher& b) = 0;
+      virtual void Render(ENG::Batch& b) = 0;
 
       /**
        * @brief Returns the ID of the scene.

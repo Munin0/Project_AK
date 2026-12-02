@@ -1,11 +1,10 @@
-/// | -------------------------------
+// | -------------------------------
 #pragma once
 // | -------------------------------
 #include "Engine/Component/Component.hpp"
-#include "Engine/Object/Object.hpp"
+#include "Engine/GUI/Widget.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Render/Color/Color.hpp"
-#include "Engine/Render/Image/AtlasData.hpp"
 #include "Engine/Text/Font/Font.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
@@ -17,9 +16,12 @@
 namespace ENG
 {
   /**
-   * @brief UI text box: a rectangle where the user types a text.
+   * @brief UI text box: a Widget where the user types a text.
    *
-   * - Focus: clicking the box (OnPointer()) gives it the focus and consumes the
+   * Background, outline (m_outlineFocused while focused), texture and the
+   * disabled look come from Widget. Disabling it drops the focus.
+   *
+   * - Focus: clicking the box gives it the focus and consumes the
    *   click; any other click, even one taken by another object, removes it.
    *   Enter and Escape remove it too.
    * - Typing: while focused, the box owns the text input of PollEvent
@@ -52,7 +54,7 @@ namespace ENG
    * // Inputs(): ENG::DispatchPointer(m_pool);   Update(): ENG::UpdateObjects(m_pool, dt);
    * @endcode
    */
-  class TextBox : public Object
+  class TextBox : public Widget
   {
     public:
       /// @brief Function called when Enter is pressed; receives the typed text.
@@ -66,55 +68,12 @@ namespace ENG
        *
        * @param[in] name        Name of the text box.
        * @param[in] placeholder Hint shown while the box is empty (e.g. "Enter name").
-       * @param[in] dimention   Size of the text box: { width, height }.
+       * @param[in] size   Size of the text box: { width, height }.
        */
-      TextBox(const std::string& name, const std::string& placeholder, const Vector2& dimention);
+      TextBox(const std::string& name, const std::string& placeholder, const Vector2& size);
 
       /// @brief Releases the text input if the box still has the focus.
       ~TextBox() override;
-      /// @}
-
-      /// @name Inheritance of Object
-      /// @{
-
-      /**
-       * @brief Submits the text box to the Batcher for rendering.
-       *
-       * @param[in,out] b Batcher that collects the draw data of this frame.
-       */
-      void Draw(Batcher& b) const override;
-
-      /**
-       * @brief Updates the layout and, while focused, applies the typed text and keys.
-       *
-       * @param[in] dt Time elapsed since the previous frame, in seconds.
-       */
-      void Update(float dt) override;
-
-      /**
-       * @brief Takes the focus when clicked, and loses it on a click elsewhere.
-       *
-       * @param[in] mouse Mouse position in the text box's RenderSpace.
-       */
-      void OnPointer(const Vector2& mouse) override;
-      /// @}
-
-      /// @name Transform and dimension
-      /// @{
-
-      /**
-       * @brief Sets the position of the text box.
-       *
-       * @param[in] position New position.
-       */
-      void SetPosition(const Vector2& position);
-
-      /**
-       * @brief Sets the size of the text box.
-       *
-       * @param[in] dimension New size: { width, height }.
-       */
-      void SetDimension(const Vector2& dimension);
       /// @}
 
       /// @name Text
@@ -196,24 +155,6 @@ namespace ENG
       void SetPlaceholderColor(const Color& color);
       /// @}
 
-      /// @name Rectangle colors
-      /// @{
-
-      /**
-       * @brief Sets the background color of the rectangle.
-       *
-       * @param[in] color New background color.
-       */
-      void SetBackgroundColor(const Color& color);
-
-      /**
-       * @brief Sets the outline color of the rectangle.
-       *
-       * @param[in] color New outline color.
-       */
-      void SetOutlineColor(const Color& color);
-      /// @}
-
       /// @name Focus and extra configuration
       /// @{
 
@@ -227,13 +168,32 @@ namespace ENG
       /**
        * @brief Gives or removes the focus from code (same as clicking it / elsewhere).
        *
-       * @param[in] _ true to focus the box, false to unfocus it.
+       * @param[in] focused true to focus the box, false to unfocus it.
        */
-      void SetInteraction(bool _);
+      void SetInteraction(bool focused);
 
       /// @brief Whether the text box has the focus (it is receiving text).
       bool IsFocused(void) const { return m_isPressed; }
       /// @}
+
+    protected:
+      /// @brief While focused: applies the typed text and the editing keys.
+      void UpdateWidget(float dt) override;
+
+      /// @brief Takes the focus when clicked, and loses it on a click elsewhere.
+      void OnPointerWidget(const Vector2& mouse) override;
+
+      /// @brief Draws the placeholder, or the text with its selection and caret.
+      void DrawContent(Batch& b) const override;
+
+      /// @brief Recomputes where the text is drawn (position, size or font changed).
+      void OnLayoutChanged(void) override;
+
+      /// @brief Disabled: drops the focus.
+      void OnEnabledChanged(bool enabled) override;
+
+      /// @brief Focused state for Widget::GetState().
+      bool IsFocusedWidget(void) const override { return m_isPressed; }
 
     private:
       /// @brief Takes the focus and the text input of PollEvent.
@@ -300,34 +260,8 @@ namespace ENG
       /// @brief Color of the selection highlight.
       IColor m_selectionColor;
 
-      /// @brief Background color.
-      IColor m_bgColor;
-
-      /// @brief Outline color.
-      IColor m_outlineColor;
-
-      /// @brief Bounding box of the text box, stored in the object's list of
-      ///        boxes. Not owned. nullptr until created.
-      IBoundingBox* m_box = nullptr;
-
-      /// @brief Atlas of the text box's texture. Not owned. nullptr if the
-      ///        text box has no texture.
-      const AtlasData* m_sprite = nullptr;
-
-      /// @brief UV rectangle of the text box's texture inside the atlas.
-      UVRect m_textureRect{};
-
-      /// @brief Whether the text box has a texture.
-      bool m_hasTexture = false;
-
       /// @brief Whether the text box has the focus. Set by Focus()/Unfocus().
       bool m_isPressed = false;
-
-      /// @brief Whether the mouse is over the text box. Updated by OnPointer().
-      bool m_hover = false;
-
-      /// @brief Whether the text position is up to date (recomputed in Update()).
-      bool m_ConfigComplete = false;
 
       /// @brief Maximum number of characters. 0 = no limit.
       size_t m_maxLength = 128;

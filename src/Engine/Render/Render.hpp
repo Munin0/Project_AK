@@ -4,11 +4,13 @@
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Render/Color/Color.hpp"
 #include "Engine/Utils/Config.hpp"
+#include "Engine/Utils/RawGeometry.hpp"
 #include "Engine/Utils/Vector2.hpp"
+// | -------------------------------
+#include <glm/ext/matrix_float4x4.hpp>
 // | -------------------------------
 #include "SDL3/SDL_video.h"
 // | -------------------------------
-#include <string>
 // | -------------------------------
 
 namespace ENG
@@ -17,8 +19,18 @@ namespace ENG
    * @brief Rendering and window manager of the engine.
    *
    * Render is a singleton that owns the SDL window, the OpenGL context and
-   * the Batcher used to draw. It also handles the screen size and the
+   * the Batch used to draw. It also handles the screen size and the
    * fullscreen state.
+   *
+   * Two sizes coexist:
+   * - Screen size (GetScreenSize()): the real window size in logical pixels,
+   *   read every frame. The world camera and the viewport follow it.
+   * - Canvas size (GetCanvasSize()): the fixed reference resolution of
+   *   RenderSpace::Screen (from `"canvas"` in eng.json, 1920x1080 by default).
+   *   UI is laid out in canvas units; the canvas is scaled uniformly to fit the
+   *   window and centered, so menus keep their place and proportions at any
+   *   window size. If the aspect ratio differs, the canvas leaves margins on two
+   *   sides (no bars are drawn: the world still fills the whole window).
    *
    * Access the instance through Render::Get() and release it with
    * Render::Destroy() during engine shutdown.
@@ -49,7 +61,7 @@ namespace ENG
        * @param[in] h     Height of the window, in pixels.
        * @return Result code of the initialization.
        */
-      int InitWindowSDLContext(std::string title, int w, int h);
+      int InitWindowSDLContext(const EngineConfig& config);
       /**
        * @brief Initializes the render context from the engine configuration.
        *
@@ -73,9 +85,9 @@ namespace ENG
       /// @name Frame control
       /// @{
       /**
-       * @brief Clears the screen for the next frame.
+       * @brief Present to the Screen the frame to render.
        */
-      void ClearRender(void) const;
+      void Present(void) const;
       /**
        * @brief Presents the rendered frame on the window.
        */
@@ -117,6 +129,17 @@ namespace ENG
        */
       Vector2 GetScreenSize(void) const;
       /**
+       * @brief Returns the size of the window in windowed mode.
+       *
+       * It is the last size the window had while not in fullscreen (or the one
+       * from the configuration if it never left fullscreen). This is what should
+       * be saved, so leaving the game in fullscreen does not store the size of
+       * the monitor as the window size.
+       *
+       * @return { width, height }, in logical pixels.
+       */
+      Vector2 GetWindowedSize(void) const;
+      /**
        * @brief Tells whether the window is in fullscreen mode.
        *
        * @return true if the window is in fullscreen mode, false otherwise.
@@ -125,25 +148,65 @@ namespace ENG
       /**
        * @brief Enables or disables fullscreen mode.
        *
-       * @param[in] _ true to enable fullscreen, false to return to windowed mode.
+       * @param[in] fullscreen true to enable fullscreen, false to return to windowed mode.
        */
-      void SetFullscreen(bool _);
+      void SetFullscreen(bool fullscreen);
       /**
        * @brief Switches between fullscreen and windowed mode.
        */
       void ToggleFullscreen(void);
       /// @}
 
-      /// @name Batcher
+      /// @name UI canvas (RenderSpace::Screen)
       /// @{
       /**
-       * @brief Returns the Batcher used to submit draw calls.
+       * @brief Returns the size of the UI canvas (reference resolution).
        *
-       * @return Reference to the Batcher owned by Render.
+       * Screen-space objects are positioned in these units, whatever the real
+       * window size is. Lay out menus and HUD with this, not GetScreenSize().
+       *
+       * @return { width, height }, in canvas units.
        */
-      Batcher& GetBatcher(void);
+      Vector2 GetCanvasSize(void) const;
       /**
-       * @brief Destroys the Batcher and releases its resources.
+       * @brief Returns the scale from canvas units to window pixels.
+       * @return min(windowW / canvasW, windowH / canvasH).
+       */
+      float GetCanvasScale(void) const;
+      /**
+       * @brief Returns the part of the canvas space that the window shows.
+       *
+       * The canvas rectangle is (0, 0, canvasW, canvasH); when the aspect ratio
+       * of the window is different, the window also shows some space around it
+       * (negative x / y or beyond canvasW / canvasH).
+       *
+       * @return Visible rectangle, in canvas units (x/y = top-left corner).
+       */
+      Rectangle GetCanvasView(void) const;
+      /**
+       * @brief Projection matrix of Screen space (canvas units -> clip space).
+       * @return Orthographic projection of GetCanvasView(), Y down.
+       */
+      glm::mat4 GetCanvasProjection(void) const;
+      /**
+       * @brief Converts a window position (e.g. the mouse) to canvas units.
+       *
+       * @param[in] windowPos Position in window logical pixels.
+       * @return The same point in canvas units.
+       */
+      Vector2 WindowToCanvas(const Vector2& windowPos) const;
+      /// @}
+
+      /// @name Batch
+      /// @{
+      /**
+       * @brief Returns the Batch used to submit draw calls.
+       *
+       * @return Reference to the Batch owned by Render.
+       */
+      Batch& GetBatcher(void);
+      /**
+       * @brief Destroys the Batch and releases its resources.
        */
       void DestroyBatch(void);
       /// @}
@@ -153,15 +216,28 @@ namespace ENG
        *
        * @param[in] c Color to use.
        */
-      void RenderColor(const Color& c);
+      void Clear(const Color& c);
     protected:
       /// @brief Screen width (wW) and height (wH), in pixels.
-      float m_windowsWidth, m_windowsHeight;
+      float m_windowsWidth = 0.0f, m_windowsHeight = 0.0f;
     private:
+      /// @brief Reads the real window size and recomputes the canvas transform.
+      void UpdateWindowSize(void);
+      /// @brief Recomputes m_canvasScale / m_canvasOffset from the window size.
+      void UpdateCanvas(void);
+
+      /// @brief Last window size while not in fullscreen, in logical pixels.
+      Vector2           m_windowedSize{0.0f, 0.0f};
+      /// @brief Reference resolution of Screen space.
+      Vector2           m_canvasSize{1920.0f, 1080.0f};
+      /// @brief Canvas units -> window pixels.
+      float             m_canvasScale = 1.0f;
+      /// @brief Window position of the canvas origin, in logical pixels.
+      Vector2           m_canvasOffset{0.0f, 0.0f};
       /// @brief Whether the window is currently in fullscreen mode.
-      bool              m_fullscreen;
-      /// @brief Batcher used to submit and render draw calls.
-      Batcher           m_batch;
+      bool              m_fullscreen = false;
+      /// @brief Batch used to submit and render draw calls.
+      Batch           m_batch;
       /// @brief SDL window. nullptr until the window is created.
       SDL_Window*       m_window = nullptr;
       /// @brief OpenGL context of the window. nullptr until it is created.
@@ -169,7 +245,7 @@ namespace ENG
       /// @brief Pointer to the display IDs reported by SDL.
       SDL_DisplayID*    m_displayId = 0;
       /// @brief Display mode of the display the window is shown on.
-      const SDL_DisplayMode* m_display;
+      const SDL_DisplayMode* m_display = nullptr;
     private:
       /// @brief Private constructor; the instance is managed through Get() and Destroy().
       explicit Render() = default;

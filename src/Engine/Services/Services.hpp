@@ -1,20 +1,21 @@
 // | -------------------------------
 #pragma once
 // | -------------------------------
-#include "AssetsManager.hpp"
-// | -------------------------------
-#include "Engine/Services/CSVManager.hpp"
-#include "Engine/Services/ClockManager.hpp"
-#include "Engine/Services/FontManager.hpp"
-#include "Engine/Services/MusicManager.hpp"
-#include "Engine/Services/SFXManager.hpp"
-#include "Engine/Services/ScenesManager.hpp"
-#include "Engine/Services/ShaderManager.hpp"
-#include "Engine/Services/WorldSaver.hpp"
-// | -------------------------------
 
 namespace ENG
 {
+  // Services only stores pointers, so the managers are forward-declared: a
+  // file that uses a manager includes that manager's own header.
+  class AssetsManager;
+  class CSVManager;
+  class ClockManager;
+  class FontManager;
+  class MusicManager;
+  class SFXManager;
+  class ScenesManager;
+  class ShaderManager;
+  class WorldSaver;
+
   /**
    * @brief Global access point to the engine's managers (service locator).
    *
@@ -39,7 +40,11 @@ namespace ENG
    *
    * @note The `Provide*` functions of the assets, sound effects, music and
    *       clock managers also call Init() on the manager they receive
-   *       (unless it is nullptr). The other managers are stored as they are.
+   *       (unless it is nullptr); they are defined in Services.cpp. The
+   *       other managers are stored as they are.
+   *
+   * @note The managers are only forward-declared here: include the header
+   *       of each manager you use (e.g. "Engine/Services/AssetsManager.hpp").
    */
   class Services
   {
@@ -52,15 +57,10 @@ namespace ENG
       /**
        * @brief Registers the assets manager and initializes it.
        *
-       * @param[in] _ Manager to register. Passing nullptr unregisters it
+       * @param[in] manager Manager to register. Passing nullptr unregisters it
        *              (no initialization is done).
        */
-      static void ProvideAssets(AssetsManager* _)
-      {
-        m_assets = _;
-        if(m_assets)
-          m_assets->Init();
-      }
+      static void ProvideAssets(AssetsManager* manager);
       /**
        * @brief Returns the fonts manager.
        * @return Reference to the registered FontManager.
@@ -69,9 +69,9 @@ namespace ENG
       /**
        * @brief Registers the fonts manager.
        *
-       * @param[in] _ Manager to register. Passing nullptr unregisters it.
+       * @param[in] manager Manager to register. Passing nullptr unregisters it.
        */
-      static void ProvideFonts(FontManager* _) {m_fonts = _;}
+      static void ProvideFonts(FontManager* manager) {m_fonts = manager;}
       /**
        * @brief Returns the scenes manager.
        * @return Reference to the registered ScenesManager.
@@ -80,9 +80,9 @@ namespace ENG
       /**
        * @brief Registers the scenes manager.
        *
-       * @param[in] _ Manager to register. Passing nullptr unregisters it.
+       * @param[in] manager Manager to register. Passing nullptr unregisters it.
        */
-      static void ProvideScenes(ScenesManager* _) {m_scenes = _; }
+      static void ProvideScenes(ScenesManager* manager) {m_scenes = manager; }
       /**
        * @brief Returns the shaders manager.
        * @return Reference to the registered ShaderManager.
@@ -91,9 +91,9 @@ namespace ENG
       /**
        * @brief Registers the shaders manager.
        *
-       * @param[in] _ Manager to register. Passing nullptr unregisters it.
+       * @param[in] manager Manager to register. Passing nullptr unregisters it.
        */
-      static void ProvideShaders(ShaderManager* _) {m_shaders = _;}
+      static void ProvideShaders(ShaderManager* manager) {m_shaders = manager;}
       /**
        * @brief Returns the sound effects manager.
        * @return Reference to the registered SFXManager.
@@ -102,15 +102,10 @@ namespace ENG
       /**
        * @brief Registers the sound effects manager and initializes it.
        *
-       * @param[in] _ Manager to register. Passing nullptr unregisters it
+       * @param[in] manager Manager to register. Passing nullptr unregisters it
        *              (no initialization is done).
        */
-      static void ProvideSFX(SFXManager* _)
-      {
-        m_sfx = _;
-        if(m_sfx)
-          m_sfx->Init();
-      }
+      static void ProvideSFX(SFXManager* manager);
       /**
        * @brief Returns the music manager.
        * @return Reference to the registered MusicManager.
@@ -119,15 +114,10 @@ namespace ENG
       /**
        * @brief Registers the music manager and initializes it.
        *
-       * @param[in] _ Manager to register. Passing nullptr unregisters it
+       * @param[in] manager Manager to register. Passing nullptr unregisters it
        *              (no initialization is done).
        */
-      static void ProvideMusic(MusicManager* _)
-      {
-        m_music = _;
-        if(m_music)
-          m_music->Init();
-      }
+      static void ProvideMusic(MusicManager* manager);
       /**
        * @brief Returns the world saver.
        * @return Reference to the registered WorldSaver.
@@ -136,11 +126,11 @@ namespace ENG
       /**
        * @brief Registers the world saver.
        *
-       * @param[in] _ World saver to register. Passing nullptr unregisters it.
+       * @param[in] saver World saver to register. Passing nullptr unregisters it.
        */
-      static void ProvideWorldSaver(WorldSaver* _)
+      static void ProvideWorldSaver(WorldSaver* saver)
       {
-        m_wSaver = _;
+        m_wSaver = saver;
       }
       /**
        * @brief Returns the clock manager.
@@ -150,15 +140,10 @@ namespace ENG
       /**
        * @brief Registers the clock manager and initializes it.
        *
-       * @param[in] _ Manager to register. Passing nullptr unregisters it
+       * @param[in] manager Manager to register. Passing nullptr unregisters it
        *              (no initialization is done).
        */
-      static void ProvideClock(ClockManager* _)
-      {
-        m_clock = _;
-        if(m_clock)
-            m_clock->Init();
-      }
+      static void ProvideClock(ClockManager* manager);
       /**
        * @brief Returns the CSV manager.
        * @return Reference to the registered CSVManager.
@@ -167,11 +152,11 @@ namespace ENG
       /**
        * @brief Registers the CSV manager.
        *
-       * @param[in] _ Manager to register. Passing nullptr unregisters it.
+       * @param[in] manager Manager to register. Passing nullptr unregisters it.
        */
-      static void ProvideCSVManager(CSVManager* _)
+      static void ProvideCSVManager(CSVManager* manager)
       {
-        m_csv = _;
+        m_csv = manager;
       }
     private:
       /// @brief Registered assets manager. Not owned. nullptr until provided.

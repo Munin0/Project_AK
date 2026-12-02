@@ -102,10 +102,10 @@ namespace ENG
       data.m_name        = j.value("name", std::string{});
       data.m_texturePath = j.at("texture").get<std::string>();
 
-      //! "tileSize", only for square cells
-      //! Irregular like GUI, not need this 3 options
-      //! If the JSON doesnt have 'tileSize' | 'tileWidth' | 'tileHeight', they are going to be zero.
-      //! Because, the atlas cells are defined by pixels.
+      // "tileSize", only for square cells
+      // Irregular like GUI, not need this 3 options
+      // If the JSON doesnt have 'tileSize' | 'tileWidth' | 'tileHeight', they are going to be zero.
+      // Because, the atlas cells are defined by pixels.
       const int ts    = j.value("tileSize", 0);
       data.m_tileWidth  = j.value("tileWidth",  ts);
       data.m_tileHeight = j.value("tileHeight", ts);

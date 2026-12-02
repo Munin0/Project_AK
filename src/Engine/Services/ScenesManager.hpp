@@ -21,12 +21,12 @@ namespace ENG
    *
    * Scene changes are deferred, so a scene never destroys itself in the
    * middle of its own Update():
-   * 1. Any code requests a change with SetPedingScene("<id>").
+   * 1. Any code requests a change with SetPendingScene("<id>").
    * 2. On the next update, the GameLayer applies it with ChangeScene().
    *    Only if it succeeds does the GameLayer destroy the old scene and
    *    initialize the new one:
    * @code
-   * if (scenes.HasPedingScene())
+   * if (scenes.HasPendingScene())
    * {
    *   ENG::Scene* old = scenes.GetCurrent();
    *   if (scenes.ChangeScene())          // validates the ID and clears the request
@@ -55,11 +55,11 @@ namespace ENG
        * The manager takes ownership of the scene and stores it under its ID.
        * The first scene added becomes the current scene (the starting scene).
        * If a scene with the same ID already exists, an error is logged and
-       * @p _ is discarded.
+       * @p scene is discarded.
        *
-       * @param[in] _ Scene to store. Ownership is transferred to the manager.
+       * @param[in] scene Scene to store. Ownership is transferred to the manager.
        */
-      void AddScene(std::unique_ptr<Scene> _);
+      void AddScene(std::unique_ptr<Scene> scene);
 
       /**
        * @brief Returns the current scene.
@@ -72,10 +72,10 @@ namespace ENG
       /**
        * @brief Returns the ID of the requested scene.
        *
-       * @return The ID passed to SetPedingScene(), or an empty string if there
+       * @return The ID passed to SetPendingScene(), or an empty string if there
        *         is no pending change (ChangeScene() clears it).
        */
-      const std::string& GetPedingScene(void);
+      const std::string& GetPendingScene(void);
 
       /**
        * @brief Applies the pending scene change.
@@ -107,21 +107,21 @@ namespace ENG
        *
        * @param[in] id ID of the scene to change to.
        */
-      void SetPedingScene(const std::string& id);
+      void SetPendingScene(const std::string& id);
 
       /**
        * @brief Whether a scene change is waiting to be applied.
        *
-       * @return true from SetPedingScene() until the next ChangeScene().
+       * @return true from SetPendingScene() until the next ChangeScene().
        */
-      bool HasPedingScene(void) const;
+      bool HasPendingScene(void) const;
 
       /**
        * @brief Removes a scene from the manager for good.
        *
        * Calls Destroy() on the scene and deletes it. Use it for scenes you will
        * not go back to (splash, credits, a finished level) or to rebuild one
-       * from its constructor (DestroyScene() + AddScene() + SetPedingScene()).
+       * from its constructor (DestroyScene() + AddScene() + SetPendingScene()).
        * If the pending change points to this scene, the request is cancelled.
        *
        * Destroy() is called even if the scene was already destroyed (the scene
@@ -156,11 +156,11 @@ namespace ENG
 
     private:
       /// @brief Current scene. nullptr if there is none. Owned by m_scenesMap.
-      Scene* m_s_current = nullptr;
-      /// @brief ID of the scene requested by SetPedingScene(). Empty if none.
-      std::string m_peding = "";
+      Scene* m_sceneCurrent = nullptr;
+      /// @brief ID of the scene requested by SetPendingScene(). Empty if none.
+      std::string m_pending = "";
       /// @brief Whether a scene change is waiting to be applied by ChangeScene().
-      bool m_hasPeding = false;
+      bool m_hasPending = false;
       /// @brief Scenes owned by the manager, indexed by ID.
       std::unordered_map<std::string, std::unique_ptr<Scene>, StringHash, std::equal_to<>> m_scenesMap;
   };

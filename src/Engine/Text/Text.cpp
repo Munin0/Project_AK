@@ -1,6 +1,6 @@
-/// | -------------------------------
+// | -------------------------------
 #include "Text.hpp"
-/// | -------------------------------
+// | -------------------------------
 #include "Engine/Component/Component.hpp"
 #include "Engine/Object/Object.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
@@ -8,9 +8,9 @@
 #include "Engine/Text/Font/Font.hpp"
 #include "Engine/Text/TextAPI.hpp"
 #include "Engine/Utils/Vector2.hpp"
-/// | -------------------------------
+// | -------------------------------
 #include <string>
-/// | -------------------------------
+// | -------------------------------
 
 namespace ENG
 {
@@ -22,12 +22,22 @@ namespace ENG
     this->SetPosition(position);
   }
 
-  void Text::Draw(Batcher& b) const
+  void Text::Draw(Batch& b) const
   {
     (void)b;
     const IText* t = TextData();
     if(!t || !t->GetFont())
       return;
+
+    if(HasComponent<IMaterial>())
+    {
+      auto m = GetComponent<IMaterial>();
+      b.SetMaterial(m->GetShader());
+    }
+    else
+    {
+      b.SetMaterial(nullptr);
+    }
 
     Color color = Color::White;
     if(const auto* c = GetComponent<IColor>())
@@ -55,8 +65,8 @@ namespace ENG
 
   void Text::SetFont(Font* font)
   {
-    if(auto* t = TextData())
-      t->SetFont(font);
+    if(auto* t = TextData(); t && font)
+      t->SetFont(font->GetName());
   }
 
   std::string Text::GetText() const

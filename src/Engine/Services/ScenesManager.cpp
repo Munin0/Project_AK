@@ -13,17 +13,17 @@
 
 namespace ENG
 {
-  void ScenesManager::AddScene(std::unique_ptr<Scene> _)
+  void ScenesManager::AddScene(std::unique_ptr<Scene> scene)
   {
-    auto id =_->GetSceneID();
+    auto id =scene->GetSceneID();
     if(m_scenesMap.contains(id))
     {
       LOG_ERROR(" | << Scene already in the Manager");
       return;
     }
-    m_scenesMap.emplace(id,std::move(_));
+    m_scenesMap.emplace(id,std::move(scene));
     if(m_scenesMap.size() == 1)
-      m_s_current = m_scenesMap[id].get();
+      m_sceneCurrent = m_scenesMap[id].get();
   }
 
   bool ScenesManager::DestroyScene(const std::string& id)
@@ -35,16 +35,16 @@ namespace ENG
       return false;
     }
 
-    if (it->second.get() == m_s_current)
+    if (it->second.get() == m_sceneCurrent)
     {
       LOG_ERROR(" | << DestroyScene: can't destroy the current scene [ " + id + " ]");
       return false;
     }
 
-    if (m_hasPeding && m_peding == id)
+    if (m_hasPending && m_pending == id)
     {
-      m_peding.clear();
-      m_hasPeding = false;
+      m_pending.clear();
+      m_hasPending = false;
     }
 
     it->second->Destroy();
@@ -54,49 +54,49 @@ namespace ENG
 
   Scene* ScenesManager::GetCurrent()
   {    
-    assert(m_s_current != nullptr && "ScenesManager: No active scene");
-    return m_s_current;
+    assert(m_sceneCurrent != nullptr && "ScenesManager: No active scene");
+    return m_sceneCurrent;
   }
 
   bool ScenesManager::ChangeScene(void)
   { 
-    if(!m_hasPeding)
+    if(!m_hasPending)
     {
         LOG_ERROR(" | << ChangeScene called with no pending scene");
         return false;
     }
 
-    auto it = m_scenesMap.find(m_peding);
+    auto it = m_scenesMap.find(m_pending);
     if(it == m_scenesMap.end())
     {
-      LOG_ERROR(" | << Scene is not in the Manager: ID[" + m_peding +"]");
-      m_peding.clear();
-      m_hasPeding = false;
+      LOG_ERROR(" | << Scene is not in the Manager: ID[" + m_pending +"]");
+      m_pending.clear();
+      m_hasPending = false;
       return false;
     }
 
     Render::Get().GetBatcher().SetCamera2D(nullptr);
-    m_s_current = it->second.get();
-    m_peding.clear();
-    m_hasPeding = false;
+    m_sceneCurrent = it->second.get();
+    m_pending.clear();
+    m_hasPending = false;
     return true;
   }
 
-  const std::string& ScenesManager::GetPedingScene(void)
+  const std::string& ScenesManager::GetPendingScene(void)
   {
-    return this->m_peding;
+    return this->m_pending;
   }
 
-  void ScenesManager::SetPedingScene(const std::string& id)
+  void ScenesManager::SetPendingScene(const std::string& id)
   {
-    if(id == m_peding)
+    if(id == m_pending)
     {
-      LOG_INFO(" | << SetPedingScene: [ "+id+" ] equal to [ " + m_peding + " ].");
+      LOG_INFO(" | << SetPendingScene: [ "+id+" ] equal to [ " + m_pending + " ].");
       return;
     }
-    m_peding.clear();
-    m_peding = id;
-    m_hasPeding = true;
+    m_pending.clear();
+    m_pending = id;
+    m_hasPending = true;
   }
 
   bool ScenesManager::GetCheckScene(const std::string& id)
@@ -104,8 +104,8 @@ namespace ENG
     return m_scenesMap.contains(id);
   }
 
-  bool ScenesManager::HasPedingScene(void) const
+  bool ScenesManager::HasPendingScene(void) const
   {
-    return m_hasPeding; 
+    return m_hasPending; 
   }
 }

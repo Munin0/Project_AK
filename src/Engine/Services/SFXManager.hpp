@@ -30,8 +30,8 @@ namespace ENG
     MIX_Audio* m_audio;
     /// @brief Tracks that can play the sound effect simultaneously.
     std::vector<MIX_Track*> m_tracksPool;
-    /// @brief Volume of the sound effect. 1.0 is the original volume.
-    float m_volume;
+    /// @brief SDL_mixer gain of the sound effect (0..1). 1.0 is the original volume.
+    float m_volume = 1.0f;
     /// @brief Maximum number of tracks the pool can hold.
     ///        Defaults to MAX_TRACKS_MEMORY.
     size_t m_maxTracksMemory = MAX_TRACKS_MEMORY;
@@ -81,14 +81,17 @@ namespace ENG
        * @brief Sets the volume of a sound effect.
        *
        * @param[in] key    Key the sound effect was loaded with.
-       * @param[in] volume New volume. 1.0 is the original volume.
+       * @param[in] volume New volume in percent, clamped to 0..100.
+       *                   100 is the original volume of the file. Also
+       *                   applied to the tracks already in the pool.
        */
       void SetVolume(const std::string& key, float volume);
       /**
        * @brief Returns the volume of a sound effect.
        *
        * @param[in] key Key the sound effect was loaded with.
-       * @return The current volume of the sound effect. 1.0 is the original volume.
+       * @return The current volume in percent (0..100), or -1 if the key
+       *         is not loaded.
        */
       float GetVolume(const std::string& key) const;
       /**
@@ -98,6 +101,16 @@ namespace ENG
        * @return true if a sound effect was loaded with that key, false otherwise.
        */
       bool IsSFXLoaded(const std::string& key);
+      /**
+       * @brief Unloads one sound effect and frees its audio data.
+       *
+       * Stops and destroys every track of its pool and calls
+       * MIX_DestroyAudio(). Load it again with LoadSFX() to play it.
+       *
+       * @param[in] key Key the sound effect was loaded with.
+       * @return true if the sound effect was loaded and has been removed.
+       */
+      bool UnloadSFX(const std::string& key);
       /**
        * @brief Releases the loaded sound effects.
        *

@@ -126,7 +126,8 @@ namespace ENG
        * @brief Tells whether a key is being held down.
        *
        * @param[in] key Scancode of the key.
-       * @return true while the key is held down.
+       * @return true while the key is held down, including the frame it went
+       *         down (when IsKeyPress is also true).
        *         Always false while the text input is active.
        */
       bool IsKeyDown(SDL_Scancode key);
@@ -324,7 +325,7 @@ namespace ENG
 
     private:
       /// @brief Pointer to the global PollEvent instance. nullptr while no instance exists.
-      static inline PollEvent* _pollEvent = nullptr;
+      static inline PollEvent* m_pollEvent = nullptr;
 
       /// @brief Keys held down in the current frame.
       std::unordered_set<SDL_Scancode> m_keyMap;

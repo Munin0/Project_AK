@@ -1,18 +1,19 @@
-/// | -------------------------------
+// | -------------------------------
 #include "Font.hpp"
-/// | -------------------------------
+// | -------------------------------
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/Path.hpp"
 #include "Engine/Services/Services.hpp"
-/// | -------------------------------
+#include "Engine/Services/AssetsManager.hpp"
+// | -------------------------------
 #include "nlohmann/json_fwd.hpp"
-#include <exception>
 #include <nlohmann/json.hpp>
-/// | -------------------------------
+// | -------------------------------
+#include <exception>
 #include <fstream>
 #include <filesystem>
 #include <string>
-/// | -------------------------------
+// | -------------------------------
 
 namespace ENG
 {

@@ -100,19 +100,19 @@ namespace ENG
     {
       for (int i = 0; i < ranges[r].numChars; ++i)
       {
-        const auto& pc_char = packedCharsPerRange[r][i];
+        const auto& pcChar = packedCharsPerRange[r][i];
 
         Glyph glyph;
         glyph.codepoint = ranges[r].firstCodepoint + i;
-        glyph.u0 = pc_char.x0 / static_cast<float>(m_bitmapWidth);
-        glyph.v0 = pc_char.y0 / static_cast<float>(m_bitmapHeight);
-        glyph.u1 = pc_char.x1 / static_cast<float>(m_bitmapWidth);
-        glyph.v1 = pc_char.y1 / static_cast<float>(m_bitmapHeight);
-        glyph.xoff     = pc_char.xoff;
-        glyph.yoff     = pc_char.yoff;
-        glyph.xoff2    = pc_char.xoff2;
-        glyph.yoff2    = pc_char.yoff2;
-        glyph.xadvance = pc_char.xadvance;
+        glyph.u0 = pcChar.x0 / static_cast<float>(m_bitmapWidth);
+        glyph.v0 = pcChar.y0 / static_cast<float>(m_bitmapHeight);
+        glyph.u1 = pcChar.x1 / static_cast<float>(m_bitmapWidth);
+        glyph.v1 = pcChar.y1 / static_cast<float>(m_bitmapHeight);
+        glyph.xoff     = pcChar.xoff;
+        glyph.yoff     = pcChar.yoff;
+        glyph.xoff2    = pcChar.xoff2;
+        glyph.yoff2    = pcChar.yoff2;
+        glyph.xadvance = pcChar.xadvance;
 
         m_glyphs.push_back(glyph);
       }
@@ -137,7 +137,7 @@ namespace ENG
 
     std::filesystem::create_directories(outputDir);
 
-    /// Saved like a PNG on grayscale
+    // Saved like a PNG on grayscale
     std::filesystem::path pngPath = outputDir / (fontName + ".png");
 
     int strideInBytes = m_bitmapWidth;

@@ -1,9 +1,10 @@
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "MainMenu.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Engine/GUI/Button.hpp"
 #include "Engine/GUI/Label.hpp"
 #include "Engine/GUI/TextBox.hpp"
+#include "Engine/GUI/Widget.hpp"
 #include "Engine/Inputs/Mouse.hpp"
 #include "Engine/Inputs/PollEvent.hpp"
 #include "Engine/Layer/Scene.hpp"
@@ -11,6 +12,7 @@
 #include "Engine/Object/ObjectPool.hpp"
 #include "Engine/Object/PoolSystems.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
+#include "Engine/Render/Batching/Drawer.hpp"
 #include "Engine/Render/Color/Color.hpp"
 #include "Engine/Render/Layers.hpp"
 #include "Engine/Render/Render.hpp"
@@ -19,16 +21,16 @@
 #include "Engine/Text/Font/Font.hpp"
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/Vector2.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Game/Systems/Functions.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "SDL3/SDL_mouse.h"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include <any>
 #include <memory>
 #include <string>
 #include <utility>
-/// | ------------------------------------ |
+// | ------------------------------------ |
 
 namespace
 {
@@ -49,7 +51,8 @@ namespace APP
       return;
 
 
-    const ENG::Vector2 screen = ENG::Render::Get().GetScreenSize();
+    // UI is laid out in canvas units (fixed reference size), not window pixels.
+    const ENG::Vector2 screen = ENG::Render::Get().GetCanvasSize();
     const float        cx     = screen.x * 0.5f;
     ENG::Font*         font   = ENG::Services::Fonts().GetFont("CabinItalic");
     if (!font)
@@ -105,6 +108,17 @@ namespace APP
       button->SetFunction(std::move(callback));
       button->SetData(std::move(data));
       button->SetLayer(LAYER_UI);
+      button->SetBackgroundColor(ENG::Color::White);
+
+      ENG::WidgetStyle style;
+      style.m_drawBackground = true;
+      style.m_background = ENG::Color::White;
+      style.m_backgroundHover = ENG::Color::Yellow;
+      style.m_outline = ENG::Color::Red;
+      style.m_outlineFocused = ENG::Color::Green;
+      style.m_outlineThickness = 3.f;
+
+      button->SetStyle(style);
     };
 
     addButton("PlayButton", "Jugar", buttonsY, ChangeSceneButton, std::string("GameScene"));
@@ -136,8 +150,10 @@ namespace APP
     (void)dt;
   }
 
-  void MainMenu::Render(ENG::Batcher& b)
+  void MainMenu::Render(ENG::Batch& b)
   {
     ENG::RenderObjects(m_pool, b);
+
+    ENG::Drawer::DrawCircle({100.f,100.f}, 80.f, ENG::Color::Blue, 64);
   }
 }
