@@ -1,6 +1,6 @@
 # Project_AK
 
-**Alpha 0.07c**
+**Alpha 0.07d**
 
 A 2D game engine built from scratch in **C++20**, with **OpenGL 4.6 Core (DSA)** rendering and window, input and audio through **SDL3**.
 
@@ -17,6 +17,8 @@ The main systems are in place. The road to **v1** is not about missing features 
 - **Draw order** (`RenderEntry`): objects are sorted by layer, then render space, then shader. The queue is cached and only rebuilt when objects are added or removed. Layer convention in `Render/Layers.hpp` (ground, collision, world, player, top, fx, UI).
 - **World and screen space** (`RenderSpace`): each object is drawn either with the camera (`World`) or fixed on screen (`Screen`: HUD, menus), in the same scene.
 - **UI canvas**: `Screen` objects are laid out on a fixed reference resolution (`"canvas"` in `config/eng.json`, 1920x1080 by default) that is scaled uniformly and centered in the window, so the UI keeps its place when the window is resized or leaves fullscreen. The world camera follows the real window size.
+- **Clipping**: `Batch::PushClipRect`/`PopClipRect` (a stack of `glScissor` rectangles in world or canvas units), used by UI panels.
+- **Offscreen game view**: `Render::SetGameView` draws the frame into a texture instead of the window; cameras, canvas, clipping and the mouse follow the view, so scenes don't change (used by the debug UI editor mode).
 - **Camera** (`Camera2D`): position, zoom, smooth `Follow(position, dt)`, `ScreenToWorld`. A scene has a main camera and can switch to others.
 - **Text**: fonts baked with `stb_truetype` (`BakerFont`) and drawn through the batcher by `TextAPI`. Text is **UTF-8** (accents, ñ, ¿¡), decoded to codepoints (`Text/Utf8.hpp`).
 
@@ -37,39 +39,54 @@ The main systems are in place. The road to **v1** is not about missing features 
 - Tile layers and objects are interleaved by layer range (background tiles, objects, foreground tiles, UI).
 
 ### Input and UI
-- **`PollEvent`**: keyboard, mouse (buttons, wheel) and Press/Down/Release queries per frame.
+- **`PollEvent`**: keyboard, mouse (buttons, wheel) and Press/Down/Release queries per frame. Input that the debug UI takes is hidden from the game.
   - **Click consumption**: an object that takes a click claims it until release, so objects below and the world don't see it.
   - **Text input**: SDL-composed UTF-8 text (keyboard layout, accents), editing keys with OS repeat and modifiers; the keyboard is captured while typing.
 - **Widgets** (`GUI/`), living in the scene pool like any object. All derive from `Widget`: one rectangle (click area = what is drawn), states (normal, hover, pressed, focused, disabled), a `WidgetStyle` (colors per state or an atlas texture) and automatic re-layout when they move or resize:
   - `Button`: detects and consumes its own click, runs a callback.
   - `TextBox`: focus, placeholder, caret with ←/→/Home/End, Backspace/Delete by character, Ctrl+A select all, horizontal scroll, max length, submit callback on Enter.
   - `Label`: text with alignment (kept when it moves or the text changes) and a letter-by-letter reveal (`TextReveal`).
+  - `Checkbox`: box with a check mark and a label, change callback.
+  - `Slider`: horizontal, range and step, keeps dragging outside the widget, change callback.
+  - `Panel`: owns child widgets (found by name), padding, clips them to its area, hides/disables them with it, and takes the clicks on its empty area.
+- **Layout**: `Widget::SetAnchor` places a widget against its parent panel or, for screen widgets, against the real window edges (outside the 16:9 canvas too), and keeps it there on every resize.
+- **Overlapping widgets**: the pointer is dispatched top layer first, and only the top widget under the mouse shows hover or gets the click.
 
 ### Physics
 - Free collision functions (`Physics/Collision.hpp`): AABB, circle, point/rectangle, and object vs. `CollisionGrid` for tile maps.
 
 ### Services and utilities
-- **Service locator** (`Services`): `AssetsManager` (images into a GPU `TextureArray` + atlas JSON with animations and tiles), `FontManager`, `ShaderManager`, `ScenesManager`, `MusicManager` and `SFXManager` (SDL3_mixer, pooled overlapping effects), `ClockManager` (delta time clamped to 0.05 s, total time, FPS), `CSVManager` (rapidcsv; used for dialog texts, one column per language), `WorldSaver`.
+- **Service locator** (`Services`): `AssetsManager` (images into a GPU `TextureArray` + atlas JSON with animations and tiles), `FontManager`, `ShaderManager`, `ScenesManager`, `MusicManager` and `SFXManager` (SDL3_mixer, pooled overlapping effects, a master volume each kept in `eng.json`), `ClockManager` (delta time clamped to 0.05 s, fixed 1/60 s step with interpolation alpha, total time, FPS, CPU time of the frame), `CSVManager` (rapidcsv; used for dialog texts, one column per language), `WorldSaver`.
 - **Application layer** (`GameLayer`): the only seam between the engine and a game.
-- **Utilities**: `Vector2`, `Log` (`LOG_INFO`/`LOG_DEBUG`/`LOG_ERROR`/`LOG_FATAL`), `Path` (everything relative to the executable), interpolation, Bézier.
+- **Utilities**: `Vector2`, `Log` (`LOG_INFO`/`LOG_DEBUG`/`LOG_ERROR`/`LOG_FATAL`, with an in-memory history), `Path` (everything relative to the executable), interpolation, Bézier.
+- **Error policy**: loaders don't throw; a recoverable failure returns `bool`/`std::optional` and is logged where it happens, and only unrecoverable ones (no window, no default shader) are fatal.
+
+### Debug tools
+- **Debug UI** (Dear ImGui, docking), only in Debug and RelWithDebInfo builds (`ENABLE_DEBUG_UI`); Release builds none of it.
+  - **F1**: panels over the game. **F2**: editor mode, Unity-like: the game in a "Game" panel in the middle, panels around it. Each mode keeps its own layout (`config/imgui.ini`); *View → Reset layout* restores it.
+  - **Performance**: FPS, frame-time and CPU-time graphs, fixed steps, draw calls / vertices / triangles of the batch.
+  - **Scene**: change or restart scenes, the pool of the current scene with a name filter.
+  - **Inspector**: edit the selected object (position, layer, space, visibility, native components, widget state and anchor, panel children, game components through their JSON).
+  - **Debug draw**: collision grid, bounding boxes, widget and clip rectangles, the selected object, and per-layer visibility.
+  - **Resources**: texture array layers and atlas regions, textures, and shader hot reload.
+  - **Console**: the log messages with level and text filters.
 
 ### Sample game (`src/Game`)
-- **MainMenu**: title, name `TextBox`, "Jugar" and "Salir" buttons.
+- **MainMenu**: title, name `TextBox`, "Jugar", "Opciones" and "Salir" buttons; an options panel (fullscreen checkbox, music and effects volume sliders) and a version label anchored to the window corner.
 - **GameScene**: an isometric Tiled map with collisions, a player that moves on the grid, a following camera, a dialog box (E) fed from `assets/Dialogs/dialog.csv`, and a collision debug view (G).
 
 ---
 
 ## Where it's headed
 
-The next milestone is a small but **complete game** (menu plus a couple of levels) that exercises the systems together; it is the gate before v1. Open work is tracked in [`docs/Diagnostico.md`](./docs/Diagnostico.md), what is already fixed in [`docs/Historial.md`](./docs/Historial.md) and planned features in [`docs/Ideas.md`](./docs/Ideas.md) (all in Spanish):
+The next milestone is a small but **complete game** (menu plus a couple of levels) that exercises the systems together; it is the gate before v1. Planned work:
 
-- A real fixed time step for `UpdateFixed`, pause, and UI anchors to the real window edges (outside the 16:9 canvas).
-- Robustness: a non-copyable `Shader`, a consistent error-handling policy, and correct `Interpolation` formulas.
-- Enforcing the movement rule (a read-only `GetTransform()`, always move through `SetPosition`).
+- Pause (update the world by layer range or an active flag) and a time panel in the debug UI (pause, time scale, step one frame).
+- Physics with solids and triggers, and an event queue; triggers placed in Tiled.
 - Gamepad support (the `PollEvent` gamepad queries are still stubs) and remappable input.
 - Clipboard and mouse selection in `TextBox`.
-- Tests for the GL-free parts (`ObjectPool`, collisions, `CollisionGrid`, UTF-8, serialization, importer) and a Debug job in CI with sanitizers.
-- Later: more map tooling, editor/inspection tools, asset hot-reload.
+- Stable save keys and resource handles.
+- Tests for the GL-free parts (`ObjectPool`, collisions, `CollisionGrid`, UTF-8, serialization, importer), a Debug job in CI with sanitizers and warnings, and explicit source lists in CMake.
 
 ---
 
@@ -87,6 +104,7 @@ The next milestone is a small but **complete game** (menu plus a couple of level
 | Math | GLM (fetched via `FetchContent`) |
 | JSON / CBOR | nlohmann_json (fetched via `FetchContent`) |
 | Maps | Tiled (JSON export), read by `IMP::TiledLoader` |
+| Debug UI | Dear ImGui `v1.93.1-docking` (fetched via `FetchContent`; Debug / RelWithDebInfo only) |
 | Build system | CMake 3.25+ (Ninja Multi-Config) |
 
 ---
@@ -96,16 +114,16 @@ The next milestone is a small but **complete game** (menu plus a couple of level
 ```
 Project_AK/
 ├── assets/              # Game resources: Atlas/, Font/, Map/ (Tiled), Dialogs/ (CSV), Music/, SFX/...
-├── config/              # eng.json: window title, size, UI canvas, fullscreen.
-├── docs/                # Spanish: Diagnostico.md (open issues and roadmap), Historial.md (resolved issues).
+├── config/              # eng.json: window title, size, UI canvas, fullscreen, audio volumes.
 ├── external/glad/       # Vendored OpenGL loader.
 ├── shaders/             # GLSL shaders.
 ├── src/
 │   ├── Main/            # Entry point (main.cpp): reads config, runs the Engine with the Game.
 │   ├── Engine/          # The engine.
 │   │   ├── Component/   # Components, ComponentStorage, ComponentSerializers.
+│   │   ├── Debug/       # Debug UI (Dear ImGui, F1 / F2) and DebugView (what the frame drew).
 │   │   ├── Extern/      # Vendored headers (stb, rapidcsv).
-│   │   ├── GUI/         # Widget (base), Button, Label, TextBox, TextReveal.
+│   │   ├── GUI/         # Widget (base), Button, Label, TextBox, Checkbox, Slider, Panel, TextReveal.
 │   │   ├── Inputs/      # PollEvent, Mouse.
 │   │   ├── Layer/       # GameLayer and Scene (base interfaces).
 │   │   ├── Map/         # MapData, SceneMap, TileMap, CollisionGrid, MapLayerRules.
@@ -120,9 +138,7 @@ Project_AK/
 │   └── Game/            # Sample game: Game (GameLayer), Scenes, Components, Map, Dialog, Systems.
 ├── CMakeLists.txt       # Root CMake: options, dependencies (FetchContent), post-build copy.
 ├── CHANGELOG.md         # Version history.
-├── CLAUDE.md            # Architecture notes for contributors and AI tools.
-├── runner.sh            # Configure (if needed), build a config (default Debug) and run, logging to logs/.
-└── valgrindTest.sh      # Separate build without sanitizers, run under Valgrind.
+└── runner.sh            # Configure (if needed), build a config (default Debug) and run, logging to logs/.
 ```
 
 ---
@@ -136,7 +152,7 @@ Project_AK/
 - A C++20 compiler
 - A GPU driver with OpenGL 4.6
 
-SDL3, SDL3_mixer, GLM and nlohmann_json are downloaded and built automatically via `FetchContent`.
+SDL3, SDL3_mixer, GLM, nlohmann_json and Dear ImGui are downloaded and built automatically via `FetchContent` (ImGui only with `ENABLE_DEBUG_UI=ON`, the default).
 
 Per platform:
 
@@ -172,7 +188,7 @@ Or use the script (Linux, macOS, or Git Bash on Windows), which configures if ne
 
 Notes:
 - **Debug builds use ASan/UBSan** (`ENABLE_SANITIZERS=ON`). They are slower: judge smoothness and performance in Release or RelWithDebInfo.
-- **Valgrind**: `./valgrindTest.sh` uses a separate `build-valgrind/` tree without sanitizers.
+- **Debug UI**: F1 / F2 in Debug and RelWithDebInfo; configure with `-DENABLE_DEBUG_UI=OFF` to leave it out.
 - The build copies `assets/`, `shaders/` and `config/` next to the executable; paths are resolved relative to it.
 - Sources are collected with `GLOB_RECURSE`: after adding or removing a `.cpp`, re-run the CMake configure step.
 - CI (GitHub Actions) builds Release on Ubuntu (GCC, Clang) and Windows (MSVC).

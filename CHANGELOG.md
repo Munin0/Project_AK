@@ -6,9 +6,15 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.07d
+
+`Alpha 0.07d | change > README: current state updated (Checkbox, Slider, Panel, anchors, clipping, offscreen game view, master volume, fixed step, error policy, debug tools F1 / F2), roadmap without the finished items, Dear ImGui in the tech stack and build notes; references to files that are not in the repository removed.`
+
+`Alpha 0.07d | change > THIRD_PARTY_NOTICES: Dear ImGui (MIT), used by the debug UI in Debug / RelWithDebInfo builds.`
+
 ## Alpha 0.07c
 
-`Alpha 0.07c | change > .gitignore: local files (docs/, valgrindTest.sh, Doxyfile, Guia.docx, lsan_suppressions.txt) are never committed.`
+`Alpha 0.07c | change > .gitignore: local working files are never committed.`
 
 `Alpha 0.07c | feature > Master volume: MusicManager / SFXManager::SetMasterVolume / GetMasterVolume (gain of each manager's mixer, multiplies the per-key volume). Kept in eng.json ("audio": music, sfx) by the Engine; the options sliders "Música" / "Efectos" now change it.`
 
@@ -149,8 +155,6 @@ Compact record of engine changes and versions.
 `Alpha 0.06 | change > ObjectPool::Clear no longer resets the ID counter: an ObjectID kept from before a Clear cannot point to a new object.`
 
 `Alpha 0.06 | change > runner.sh takes the build type: ./runner.sh [Debug|Release|RelWithDebInfo] (default Debug, case-insensitive); logs go to logs/run_<Config>_<timestamp>.log.`
-
-`Alpha 0.06 | change > docs: Diagnostico.md now lists only open issues; resolved ones moved to docs/Historial.md.`
 
 ---
 
