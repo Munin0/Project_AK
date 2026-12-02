@@ -2,12 +2,16 @@
 #include "MainMenu.hpp"
 // | ------------------------------------ |
 #include "Engine/GUI/Button.hpp"
+#include "Engine/GUI/Checkbox.hpp"
 #include "Engine/GUI/Label.hpp"
+#include "Engine/GUI/Panel.hpp"
+#include "Engine/GUI/Slider.hpp"
 #include "Engine/GUI/TextBox.hpp"
 #include "Engine/GUI/Widget.hpp"
 #include "Engine/Inputs/Mouse.hpp"
 #include "Engine/Inputs/PollEvent.hpp"
 #include "Engine/Layer/Scene.hpp"
+#include "Engine/Object/Object.hpp"
 #include "Engine/Physics/Collision.hpp"
 #include "Engine/Object/ObjectPool.hpp"
 #include "Engine/Object/PoolSystems.hpp"
@@ -36,6 +40,32 @@ namespace
 {
   const ENG::Vector2     BUTTON_SIZE{220.0f, 60.0f};
   constexpr float        BUTTON_GAP = 20.0f;
+
+  const ENG::Vector2     OPTIONS_SIZE{600.0f, 460.0f};
+  constexpr float        OPTIONS_PADDING = 30.0f;
+
+  /// @brief Style of the menu buttons (also used by the options Panel).
+  ENG::WidgetStyle ButtonStyle(void)
+  {
+    ENG::WidgetStyle style;
+    style.m_drawBackground   = true;
+    style.m_background       = ENG::Color::White;
+    style.m_backgroundHover  = ENG::Color::Yellow;
+    style.m_outline          = ENG::Color::Red;
+    style.m_outlineFocused   = ENG::Color::Green;
+    style.m_outlineThickness = 3.f;
+    return style;
+  }
+
+  /// @brief Style of a Label that is only text (no background, the pointer goes through).
+  void MakeTextOnly(ENG::Label& label)
+  {
+    ENG::WidgetStyle style   = label.GetStyle();
+    style.m_drawBackground   = false;
+    style.m_outlineThickness = 0.0f;
+    label.SetStyle(style);
+    label.SetBlocksPointer(false);
+  }
 }
 
 namespace APP
@@ -108,21 +138,31 @@ namespace APP
       button->SetFunction(std::move(callback));
       button->SetData(std::move(data));
       button->SetLayer(LAYER_UI);
-      button->SetBackgroundColor(ENG::Color::White);
-
-      ENG::WidgetStyle style;
-      style.m_drawBackground = true;
-      style.m_background = ENG::Color::White;
-      style.m_backgroundHover = ENG::Color::Yellow;
-      style.m_outline = ENG::Color::Red;
-      style.m_outlineFocused = ENG::Color::Green;
-      style.m_outlineThickness = 3.f;
-
-      button->SetStyle(style);
+      button->SetStyle(ButtonStyle());
     };
 
+    const float buttonStep = BUTTON_SIZE.y + BUTTON_GAP;
     addButton("PlayButton", "Jugar", buttonsY, ChangeSceneButton, std::string("GameScene"));
-    addButton("QuitButton", "Salir", buttonsY + BUTTON_SIZE.y + BUTTON_GAP, QuitGameButton, {});
+    addButton("OptionsButton", "Opciones", buttonsY + buttonStep, [this](std::any) { ShowOptions(true); }, {});
+    addButton("QuitButton", "Salir", buttonsY + 2.0f * buttonStep, QuitGameButton, {});
+
+    // ###############################
+    // Version (anchored to the real window corner, not to the 16:9 canvas)
+    // ###############################
+    auto* version = static_cast<ENG::Label*>(
+      m_pool.Get(m_pool.Add(std::make_unique<ENG::Label>("Version", ENG::Vector2{240.0f, 40.0f}))));
+    version->SetFont(*font);
+    version->SetText("Alpha 0.07");
+    version->SetFontSize(24);
+    version->SetColorText(ENG::Color::Black);
+    version->SetTextAlign(ENG::AlignText::TEXT_ALIGN_DOWNR);
+    version->SetAnchor(ENG::Anchor::BottomRight, {-20.0f, -20.0f});
+    MakeTextOnly(*version);
+
+    // ###############################
+    // Options (Panel, hidden until "Opciones")
+    // ###############################
+    m_optionsId = CreateOptionsPanel(*font);
 
     m_isInit = true;
   }
@@ -130,7 +170,8 @@ namespace APP
   void MainMenu::Destroy(void)
   {
     m_pool.Clear();
-    m_isInit  = false;
+    m_optionsId = ENG::NULL_ID;
+    m_isInit    = false;
   }
 
   void MainMenu::Inputs(float dt)
@@ -155,5 +196,88 @@ namespace APP
     ENG::RenderObjects(m_pool, b);
 
     ENG::Drawer::DrawCircle({100.f,100.f}, 80.f, ENG::Color::Blue, 64);
+  }
+
+  /// Own methods of the scene
+  
+  ENG::ObjectID MainMenu::CreateOptionsPanel(ENG::Font& font)
+  {
+    const ENG::ObjectID id = m_pool.Add(std::make_unique<ENG::Panel>("Options", OPTIONS_SIZE));
+    auto* panel = static_cast<ENG::Panel*>(m_pool.Get(id));
+    panel->SetAnchor(ENG::Anchor::Center);   // centered on the window, whatever its size
+    panel->SetPadding(OPTIONS_PADDING);
+    panel->SetBackgroundColor(ENG::Color(0.92f, 0.92f, 0.95f, 1.0f));
+    panel->SetOutlineColor(ENG::Color::Black);
+    panel->SetLayer(LAYER_UI + 1);           // above the menu: it covers the buttons below
+    panel->SetVisible(false);
+
+    const float contentW = OPTIONS_SIZE.x - 2.0f * OPTIONS_PADDING;
+
+    // Title
+    auto* title = panel->AddChild(std::make_unique<ENG::Label>("OptionsTitle", ENG::Vector2{contentW, 50.0f}));
+    title->SetFont(font);
+    title->SetText("Opciones");
+    title->SetFontSize(40);
+    title->SetTextAlign(ENG::AlignText::TEXT_ALIGN_CENTER);
+    title->SetAnchor(ENG::Anchor::Top);
+    MakeTextOnly(*title);
+
+    // Fullscreen (Checkbox)
+    auto* fullscreen = panel->AddChild(std::make_unique<ENG::Checkbox>("Fullscreen", ENG::Vector2{contentW, 40.0f}));
+    fullscreen->SetFont(font);
+    fullscreen->SetText("Pantalla completa");
+    fullscreen->SetTextSize(28);
+    fullscreen->SetStyle(ButtonStyle());
+    fullscreen->SetChecked(ENG::Render::Get().GetFullscreen());
+    fullscreen->SetOnChange([](bool on) { ENG::Render::Get().SetFullscreen(on); });
+    fullscreen->SetAnchor(ENG::Anchor::TopLeft, {0.0f, 80.0f});
+
+    // Volumes (Label + Slider). The callbacks keep the Label: both are children
+    // of the same panel, so the Label lives as long as the Slider.
+    auto addVolume = [&](const std::string& name, const std::string& text, float y)
+    {
+      auto* label = panel->AddChild(std::make_unique<ENG::Label>(name + "Label", ENG::Vector2{contentW, 36.0f}));
+      label->SetFont(font);
+      label->SetFontSize(28);
+      label->SetText(text + ": 80");
+      label->SetTextAlign(ENG::AlignText::TEXT_ALIGN_UPL);
+      label->SetAnchor(ENG::Anchor::TopLeft, {0.0f, y});
+      MakeTextOnly(*label);
+
+      auto* slider = panel->AddChild(std::make_unique<ENG::Slider>(name, ENG::Vector2{contentW, 28.0f}, 0.0f, 100.0f));
+      slider->SetStep(5.0f);
+      slider->SetValue(80.0f);
+      ENG::WidgetStyle trackStyle   = ButtonStyle();   // hover / outline colors of the menu
+      trackStyle.m_background       = ENG::Color(0.7f, 0.7f, 0.7f, 1.0f);
+      trackStyle.m_backgroundHover  = trackStyle.m_background;
+      trackStyle.m_outline          = ENG::Color::Black;
+      trackStyle.m_outlineThickness = 1.0f;
+      slider->SetStyle(trackStyle);
+      slider->SetAnchor(ENG::Anchor::TopLeft, {0.0f, y + 44.0f});
+      slider->SetOnChange([label, text](float value)
+      {
+        label->SetText(text + ": " + std::to_string(static_cast<int>(value)));
+      });
+    };
+    addVolume("Music", "Música", 150.0f);
+    addVolume("Effects", "Efectos", 240.0f);
+
+    // Close
+    auto* close = panel->AddChild(std::make_unique<ENG::Button>("OptionsClose", BUTTON_SIZE));
+    close->SetFont(font);
+    close->SetText("Cerrar");
+    close->SetTextSize(28);
+    close->SetTextColor(ENG::Color::Black);
+    close->SetStyle(ButtonStyle());
+    close->SetFunction([this](std::any) { ShowOptions(false); });
+    close->SetAnchor(ENG::Anchor::Bottom);
+
+    return id;
+  }
+
+  void MainMenu::ShowOptions(bool show)
+  {
+    if (ENG::Object* panel = m_pool.Get(m_optionsId))
+      panel->SetVisible(show);
   }
 }

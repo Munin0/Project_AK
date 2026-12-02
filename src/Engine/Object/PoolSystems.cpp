@@ -63,12 +63,16 @@ namespace ENG
     // Copy of the order: Sort() returns a cached queue that would be rebuilt
     // if a callback changed the pool while we walk it.
     const std::vector<RenderEntry> queue = pool.Sort();
+    bool covered = false;   // an object above already covers the pointer
     for (auto it = queue.rbegin(); it != queue.rend(); ++it)   // top layer first
     {
       Object* obj = pool.Get(it->m_id);
       if (!obj || !obj->IsVisible())
         continue;
-      obj->OnPointer(it->m_space == RenderSpace::World ? worldMouse : screenMouse);
+      const Vector2& mouse = it->m_space == RenderSpace::World ? worldMouse : screenMouse;
+      obj->OnPointer(mouse, covered);
+      if (!covered && obj->CoversPointer(mouse))
+        covered = true;
     }
   }
 

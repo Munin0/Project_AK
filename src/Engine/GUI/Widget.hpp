@@ -14,6 +14,30 @@
 
 namespace ENG
 {
+  class Panel;
+
+  /**
+   * @brief Point of the reference rectangle a Widget is attached to (SetAnchor()).
+   *
+   * The reference is the parent Panel (its content area) or, for a widget in
+   * the pool, the visible part of the canvas (Render::GetCanvasView(): the
+   * real window edges). None = no anchor: the widget stays where SetPosition()
+   * put it.
+   */
+  enum class Anchor
+  {
+    None,         ///< Free position (SetPosition()). Default.
+    TopLeft,      ///< Top-left corner.
+    Top,          ///< Center of the top edge.
+    TopRight,     ///< Top-right corner.
+    Left,         ///< Center of the left edge.
+    Center,       ///< Center.
+    Right,        ///< Center of the right edge.
+    BottomLeft,   ///< Bottom-left corner.
+    Bottom,       ///< Center of the bottom edge.
+    BottomRight   ///< Bottom-right corner.
+  };
+
   /**
    * @brief Look of a Widget: background and outline colors per state.
    *
@@ -46,10 +70,15 @@ namespace ENG
    *   are detected and OnLayoutChanged() is called before the next update.
    * - State: Normal, Hover, Pressed, Focused, Disabled (GetState()).
    * - Style: background/outline colors per state, or an atlas texture.
+   * - Layout: an optional Anchor (SetAnchor()) that keeps it attached to a
+   *   corner, an edge or the center of its parent Panel or of the window.
+   * - Parent: a widget added to a Panel (Panel::AddChild()) is owned, updated,
+   *   drawn and given the pointer by the Panel; it is hidden / disabled with it.
    *
    * It is a template: Widget decides *when* and the derived class *what*.
    * - Update() (final):    layout check, then UpdateWidget(dt).
-   * - OnPointer() (final): hover, skip if disabled, then OnPointerWidget(mouse).
+   * - OnPointer() (final): hover (only if nothing above covers the pointer),
+   *                        skip if disabled, then OnPointerWidget(mouse).
    * - Draw() (final):      background/outline for the state, then DrawContent(b).
    *
    * @code
@@ -81,8 +110,11 @@ namespace ENG
       /// @name Object hooks (fixed order; derived classes use the *Widget hooks)
       /// @{
       void Update(float dt) final;
-      void OnPointer(const Vector2& mouse) final;
+      void OnPointer(const Vector2& mouse, bool covered) final;
       void Draw(Batch& b) const final;
+
+      /// @brief Covers its rectangle (if SetBlocksPointer(true)), so the widgets below get no hover.
+      bool CoversPointer(const Vector2& mouse) const override;
       /// @}
 
       /// @name Geometry
@@ -100,6 +132,48 @@ namespace ENG
 
       /// @brief Rectangle of the widget: { x, y, w, h } (position and size).
       Rectangle GetRect(void) const;
+
+      /// @brief Area where the children of the widget are anchored (Panel: minus the padding).
+      virtual Rectangle GetContentRect(void) const { return GetRect(); }
+      /// @}
+
+      /// @name Layout
+      /// @{
+
+      /**
+       * @brief Attaches the widget to a point of its parent Panel or of the window.
+       *
+       * The point of the widget given by @p anchor is placed on the same point
+       * of the reference (e.g. BottomRight: its bottom-right corner on the
+       * window's bottom-right corner), then moved by @p offset (x right, y down;
+       * use negative values to move it inwards from the right / bottom).
+       * It is kept: when the window, the parent or the size change, the widget
+       * is placed again. While anchored, SetPosition() is overwritten: move it
+       * with SetAnchorOffset().
+       *
+       * The reference is the parent Panel's content area; without a parent, the
+       * visible canvas (Render::GetCanvasView(), the real window edges) for a
+       * Screen widget. A World widget without a parent ignores the anchor.
+       *
+       * @param[in] anchor Point to attach to (Anchor::None = free position again).
+       * @param[in] offset Distance from that point, in canvas units (or the parent's units).
+       */
+      void SetAnchor(Anchor anchor = Anchor::None, const Vector2& offset = {0.0f, 0.0f});
+
+      /// @brief Changes only the distance to the anchor point (see SetAnchor()).
+      void SetAnchorOffset(const Vector2& offset);
+
+      /// @brief Current anchor (Anchor::None if it has a free position).
+      Anchor GetAnchor(void) const { return m_anchor; }
+
+      /// @brief Distance to the anchor point.
+      const Vector2& GetAnchorOffset(void) const { return m_anchorOffset; }
+
+      /// @brief Panel that owns the widget, or nullptr if it lives in the pool.
+      Panel* GetParent(void) const { return m_parent; }
+
+      /// @brief Whether the widget is drawn: visible, and so is every parent.
+      bool IsShown(void) const;
       /// @}
 
       /// @name State
@@ -109,18 +183,36 @@ namespace ENG
        * @brief Enables or disables the widget.
        *
        * A disabled widget does not get the mouse (no hover, no clicks) and is
-       * drawn with the disabled background. Derived classes react in
-       * OnEnabledChanged() (e.g. a TextBox drops the focus).
+       * drawn with the disabled background. Disabling a Panel disables its
+       * children too (each keeps its own setting for when the Panel is enabled
+       * again). Derived classes react in OnEnabledChanged() (e.g. a TextBox
+       * drops the focus).
        *
        * @param[in] enabled false to disable it.
        */
       void SetEnabled(bool enabled);
 
-      /// @brief Whether the widget is enabled.
-      bool IsEnabled(void) const { return m_enabled; }
+      /// @brief Whether the widget is enabled: SetEnabled(true) and so is every parent.
+      bool IsEnabled(void) const;
 
-      /// @brief Whether the mouse is over the widget (always false if disabled or hidden).
+      /// @brief Whether the mouse is over the widget and nothing above covers it
+      ///        (always false if disabled or hidden).
       bool IsHover(void) const { return m_hover; }
+
+      /**
+       * @brief Whether the widget hides the pointer from what is below it.
+       *
+       * true by default: over its rectangle, the objects below get no hover
+       * (and clicks are taken by the top one). Set it to false for decoration
+       * placed on top of other widgets (a text over a button), so the pointer
+       * goes through.
+       *
+       * @param[in] blocks false to let the pointer go through.
+       */
+      void SetBlocksPointer(bool blocks) { m_blocksPointer = blocks; }
+
+      /// @brief Whether the widget hides the pointer from what is below it.
+      bool BlocksPointer(void) const { return m_blocksPointer; }
 
       /// @brief Current state (Disabled > Focused > Pressed > Hover > Normal).
       State GetState(void) const;
@@ -163,7 +255,8 @@ namespace ENG
       virtual void UpdateWidget(float dt) { (void)dt; }
 
       /// @brief Mouse logic of the widget; called only when visible and enabled.
-      ///        IsHover() is already up to date. Consume the clicks you take.
+      ///        IsHover() is already up to date (false if something above covers
+      ///        the pointer). Consume the clicks you take.
       virtual void OnPointerWidget(const Vector2& mouse) { (void)mouse; }
 
       /// @brief Draws what is inside the widget (text, caret, check mark...).
@@ -179,6 +272,13 @@ namespace ENG
       /// @brief Whether the widget has the focus (TextBox). Used by GetState().
       virtual bool IsFocusedWidget(void) const { return false; }
 
+      /// @brief Where the background and outline are drawn. The whole rectangle by
+      ///        default; a Checkbox uses only its box, a Slider its track.
+      virtual Rectangle GetBackgroundRect(void) const { return GetRect(); }
+
+      /// @brief Whether an object above covered the pointer at the last OnPointer().
+      bool IsPointerCovered(void) const { return m_pointerCovered; }
+
       /// @brief Asks for OnLayoutChanged() before the next update (text, font, alignment changed).
       void MarkLayoutDirty(void) { m_layoutDirty = true; }
 
@@ -189,20 +289,34 @@ namespace ENG
       Color StateTint(const Color& color) const;
 
     private:
-      /// @brief Calls OnLayoutChanged() if the position, size or a layout setting changed.
+      friend class Panel;   // sets m_parent and passes its enabled state down
+
+      /// @brief Applies the anchor, then calls OnLayoutChanged() if the position,
+      ///        size or a layout setting changed.
       void RefreshLayout(void);
+
+      /// @brief Moves the widget to its anchor point (nothing if Anchor::None).
+      void ApplyAnchor(void);
+
+      /// @brief The parent Panel was enabled / disabled (Panel::OnEnabledChanged()).
+      void NotifyParentEnabled(bool enabled);
 
       /// @brief Background and outline for the current state.
       void DrawBackground(Batch& b) const;
 
-      WidgetStyle      m_style;                 ///< Colors per state.
-      const AtlasData* m_texture = nullptr;     ///< Background tile atlas. Not owned. nullptr = colors.
-      UVRect           m_textureRect{};         ///< UVs of the background tile.
-      Vector2          m_lastPosition{0, 0};    ///< Position at the last layout.
-      Vector2          m_lastSize{0, 0};        ///< Size at the last layout.
-      bool             m_layoutDirty = true;    ///< OnLayoutChanged() pending.
-      bool             m_enabled     = true;    ///< SetEnabled().
-      bool             m_hover       = false;   ///< Mouse over it (from OnPointer).
-      bool             m_pressed     = false;   ///< SetPressed().
+      WidgetStyle      m_style;                    ///< Colors per state.
+      const AtlasData* m_texture = nullptr;        ///< Background tile atlas. Not owned. nullptr = colors.
+      UVRect           m_textureRect{};            ///< UVs of the background tile.
+      Panel*           m_parent  = nullptr;        ///< Owner Panel (outlives the widget). nullptr = in the pool.
+      Anchor           m_anchor  = Anchor::None;   ///< SetAnchor().
+      Vector2          m_anchorOffset{0, 0};       ///< Distance to the anchor point.
+      Vector2          m_lastPosition{0, 0};       ///< Position at the last layout.
+      Vector2          m_lastSize{0, 0};           ///< Size at the last layout.
+      bool             m_layoutDirty    = true;    ///< OnLayoutChanged() pending.
+      bool             m_enabled        = true;    ///< SetEnabled() (own setting, without the parents).
+      bool             m_hover          = false;   ///< Mouse over it and not covered (from OnPointer).
+      bool             m_pointerCovered = false;   ///< Last OnPointer(): an object above covered the pointer.
+      bool             m_blocksPointer  = true;    ///< SetBlocksPointer().
+      bool             m_pressed        = false;   ///< SetPressed().
   };
 }

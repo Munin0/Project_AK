@@ -107,6 +107,28 @@ namespace ENG
        */
       Camera2D* GetCamera2D() const;
 
+      /**
+       * @brief Starts clipping: what is drawn next only shows inside @p rect.
+       *
+       * The rectangle is in the units of what is being drawn (canvas units in
+       * Screen space, world units with a camera), like the draw calls, and is
+       * converted to window pixels (glScissor) when the batch is flushed.
+       * Clips nest: the new one is intersected with the current one. Every
+       * push needs its PopClipRect(); End() drops any left open.
+       * It flushes (like SetCamera2D()), so keep the clipped draws together:
+       * @code
+       * b.PushClipRect({rect.x, rect.y, rect.w, rect.h});
+       * DrawChildren(b);
+       * b.PopClipRect();
+       * @endcode
+       *
+       * @param[in] rect Visible area: { x, y, width, height }.
+       */
+      void PushClipRect(const glm::vec4& rect);
+
+      /// @brief Ends the last PushClipRect(): back to the previous clip (or none).
+      void PopClipRect();
+
     public:
       // Internal drawing API, normally used through Drawer and the Object classes.
 
@@ -263,6 +285,17 @@ namespace ENG
 
       /// @brief Projection matrix.
       glm::mat4 m_proj;
+
+      /// @brief Open clip rectangles ({ x, y, w, h }, already intersected). Empty = no clip.
+      std::vector<glm::vec4> m_clipStack;
+
+      /**
+       * @brief Sets glScissor to the top of m_clipStack, or disables it if empty.
+       *
+       * @param[in] proj Projection of the batch being flushed (converts the
+       *                 clip to window pixels).
+       */
+      void ApplyClip(const glm::mat4& proj) const;
 
       /// @brief OpenGL vertex array, vertex buffer and index buffer of the batch.
       GLuint m_vao, m_vbo, m_ebo;

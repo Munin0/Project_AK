@@ -44,6 +44,10 @@ namespace ENG
    * Screen objects (Render::WindowToCanvas), converted with the batcher's
    * active camera for World objects (as they are drawn).
    *
+   * Hover: once an object says it covers the pointer (Object::CoversPointer(),
+   * e.g. a Widget under the mouse), every object below gets `covered = true`,
+   * so two overlapping widgets never show hover at the same time.
+   *
    * It does not consume anything itself: an object takes a click with
    * PollEvent::ConsumeMouseButtonPress(), and from then on the objects below
    * and the world no longer see it. Call it at the start of the scene's

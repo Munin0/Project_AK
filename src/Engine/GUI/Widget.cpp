@@ -3,12 +3,14 @@
 // | -------------------------------
 #include "Engine/Component/Component.hpp"
 #include "Engine/Object/Object.hpp"
+#include "Engine/GUI/Panel.hpp"
 #include "Engine/Physics/Collision.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Render/Batching/Drawer.hpp"
 #include "Engine/Render/Color/Color.hpp"
 #include "Engine/Render/Image/AtlasData.hpp"
 #include "Engine/Render/Layers.hpp"
+#include "Engine/Render/Render.hpp"
 #include "Engine/Render/RenderSpace.hpp"
 #include "Engine/Services/AssetsManager.hpp"
 #include "Engine/Services/Services.hpp"
@@ -28,11 +30,59 @@ namespace ENG
     SetRenderSpace(RenderSpace::Screen);
   }
 
+  namespace
+  {
+    /// @brief Where the anchor sits in the reference, per axis: 0 = start, 0.5 = center, 1 = end.
+    Vector2 AnchorFactor(Anchor anchor)
+    {
+      switch (anchor)
+      {
+        case Anchor::TopLeft:     return {0.0f, 0.0f};
+        case Anchor::Top:         return {0.5f, 0.0f};
+        case Anchor::TopRight:    return {1.0f, 0.0f};
+        case Anchor::Left:        return {0.0f, 0.5f};
+        case Anchor::Center:      return {0.5f, 0.5f};
+        case Anchor::Right:       return {1.0f, 0.5f};
+        case Anchor::BottomLeft:  return {0.0f, 1.0f};
+        case Anchor::Bottom:      return {0.5f, 1.0f};
+        case Anchor::BottomRight: return {1.0f, 1.0f};
+        case Anchor::None:        break;
+      }
+      return {0.0f, 0.0f};
+    }
+  }
+
   // | ====================================================== |
   // | Object hooks                                           |
   // | ====================================================== |
+  void Widget::ApplyAnchor(void)
+  {
+    if (m_anchor == Anchor::None)
+      return;
+
+    // Reference: the parent's content area, or the visible canvas (window edges).
+    Rectangle reference;
+    if (m_parent)
+      reference = m_parent->GetContentRect();
+    else if (GetRenderSpace() == RenderSpace::Screen)
+      reference = Render::Get().GetCanvasView();
+    else
+      return;   // a World widget in the pool has nothing to attach to
+
+    // The same point of the widget goes on the anchor point of the reference.
+    const Vector2 factor = AnchorFactor(m_anchor);
+    const Vector2 size   = GetSize();
+    const Vector2 target = {reference.x + (reference.w - size.x) * factor.x + m_anchorOffset.x,
+                            reference.y + (reference.h - size.y) * factor.y + m_anchorOffset.y};
+    if (target != GetPosition())
+      SetPosition(target);
+  }
+
   void Widget::RefreshLayout(void)
   {
+    // Parents refresh before their children (Panel), so the reference is up to date.
+    ApplyAnchor();
+
     // Detect any change of position or size (SetPosition, SetSize, the transform...).
     const Vector2 position = GetPosition();
     const Vector2 size     = GetSize();
@@ -49,17 +99,26 @@ namespace ENG
   {
     RefreshLayout();
 
-    if (!IsVisible())
-      m_hover = false;   // DispatchPointer skips hidden objects: do not keep a stale hover
+    if (!IsShown())
+      m_hover = false;   // hidden (or its Panel is): nobody gives it the pointer, do not keep a stale hover
 
     UpdateWidget(dt);
   }
 
-  void Widget::OnPointer(const Vector2& mouse)
+  void Widget::OnPointer(const Vector2& mouse, bool covered)
   {
-    m_hover = m_enabled && CollisionPointRect(mouse, GetRect());
-    if (m_enabled)
+    RefreshLayout();   // the pointer comes before Update(): use the current rectangle
+    // Only the top widget under the mouse is in hover: covered = one above took it.
+    const bool enabled = IsEnabled();
+    m_pointerCovered   = covered;
+    m_hover            = enabled && !covered && CollisionPointRect(mouse, GetRect());
+    if (enabled)
       OnPointerWidget(mouse);
+  }
+
+  bool Widget::CoversPointer(const Vector2& mouse) const
+  {
+    return m_blocksPointer && CollisionPointRect(mouse, GetRect());
   }
 
   void Widget::Draw(Batch& b) const
@@ -104,13 +163,54 @@ namespace ENG
   }
 
   // | ====================================================== |
+  // | Layout                                                 |
+  // | ====================================================== |
+  void Widget::SetAnchor(Anchor anchor, const Vector2& offset)
+  {
+    m_anchor       = anchor;
+    m_anchorOffset = offset;
+    MarkLayoutDirty();
+  }
+
+  void Widget::SetAnchorOffset(const Vector2& offset)
+  {
+    m_anchorOffset = offset;
+    MarkLayoutDirty();
+  }
+
+  bool Widget::IsShown(void) const
+  {
+    return IsVisible() && (!m_parent || m_parent->IsShown());
+  }
+
+  // | ====================================================== |
   // | State                                                  |
   // | ====================================================== |
+  bool Widget::IsEnabled(void) const
+  {
+    return m_enabled && (!m_parent || m_parent->IsEnabled());
+  }
+
   void Widget::SetEnabled(bool enabled)
   {
-    if (m_enabled == enabled)
+    // Only the effective state matters: enabling a child of a disabled Panel changes nothing yet.
+    const bool wasEnabled = IsEnabled();
+    m_enabled             = enabled;
+    const bool isEnabled  = IsEnabled();
+    if (wasEnabled == isEnabled)
       return;
-    m_enabled = enabled;
+    if (!isEnabled)
+    {
+      m_hover   = false;
+      m_pressed = false;
+    }
+    OnEnabledChanged(isEnabled);
+  }
+
+  void Widget::NotifyParentEnabled(bool enabled)
+  {
+    if (!m_enabled)
+      return;   // disabled by its own setting: the parent changes nothing
     if (!enabled)
     {
       m_hover   = false;
@@ -121,7 +221,7 @@ namespace ENG
 
   Widget::State Widget::GetState(void) const
   {
-    if (!m_enabled)        return State::Disabled;
+    if (!IsEnabled())      return State::Disabled;
     if (IsFocusedWidget()) return State::Focused;
     if (m_pressed)         return State::Pressed;
     if (m_hover)           return State::Hover;
@@ -130,7 +230,7 @@ namespace ENG
 
   Color Widget::StateTint(const Color& color) const
   {
-    if (m_enabled)
+    if (IsEnabled())
       return color;
     return Color(color.m_r, color.m_g, color.m_b, color.m_a * 0.5f);
   }
@@ -160,7 +260,7 @@ namespace ENG
 
   void Widget::DrawBackground(Batch& b) const
   {
-    const Rectangle rect  = GetRect();
+    const Rectangle rect  = GetBackgroundRect();
     const State     state = GetState();
 
     if (m_texture)
