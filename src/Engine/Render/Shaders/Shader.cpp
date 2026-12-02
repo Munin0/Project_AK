@@ -64,7 +64,7 @@ namespace ENG
   {
     bool result = this->CompileShader();
     if(result)
-      LOG_INFO(" |    >> Shader program created succesfully");
+      LOG_INFO(" |    >> Shader program created successfully");
     else
       LOG_ERROR(" |    >> Shader program NOT created");
   }

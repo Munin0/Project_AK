@@ -33,16 +33,11 @@ namespace APP
 
   void Game::OnInit(void)
   {
-    LOG_INFO(" | << Game application Init Succesfully");
+    LOG_INFO(" | << Game application Init Successfully");
 
     // Game components saved / loaded by the engine
     ENG::ComponentSerializers::Register<IStats>("stats");
     
-    // Baking fonts
-    // ENG::BakerFont baker("Font/TTF/Roboto.ttf");
-    // baker.Bake( {ENG::Language::English, ENG::Language::Spanish} );
-    // baker.SaveToDisk("assets/Font/","Roboto");
-
     // Load All Fonts
     ENG::Services::Fonts().LoadFont(std::make_unique<ENG::Font>("PottaOne"));
     ENG::Services::Fonts().LoadFont(std::make_unique<ENG::Font>("Cabin"));
@@ -57,7 +52,7 @@ namespace APP
     // Adding Scenes (the first one added is the starting scene)
     ENG::Services::Scenes().AddScene(std::make_unique<MainMenu>("MainMenu"));
     ENG::Services::Scenes().AddScene(std::make_unique<GameScene>("GameScene"));
-    // Start firts scene
+    // Start first scene
     ENG::Services::Scenes().GetCurrent()->Init();
   }
 
@@ -81,7 +76,7 @@ namespace APP
     {
       m_gameRunning = !m_gameRunning;
     }
-    if(pollEvent.IsKeyPress(SDL_SCANCODE_F1))
+    if(pollEvent.IsKeyPress(SDL_SCANCODE_F10))
     {
       ENG::Render::Get().ToggleFullscreen();
     }

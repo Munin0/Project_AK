@@ -48,8 +48,11 @@ namespace ENG
        * @param[in] vert  Vertex shader file to load.
        * @param[in] idKey Key used to refer to this shader in the other
        *                  functions of the manager.
+       * @return true if the shader is available under @p idKey (loaded now or
+       *         before); false if a file is missing or it does not compile/link
+       *         (logged; nothing is stored, so Get() returns nullptr).
        */
-      void Load(const std::string& frag, const std::string& vert, const std::string& idKey);
+      bool Load(const std::string& frag, const std::string& vert, const std::string& idKey);
       /**
        * @brief Returns a stored shader by key.
        *

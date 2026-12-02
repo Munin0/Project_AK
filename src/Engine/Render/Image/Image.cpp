@@ -7,7 +7,6 @@
 #include "Engine/Extern/stb_image.h"
 // | -------------------------------
 #include <cstdint>
-#include <stdexcept>
 #include <string>
 // | -------------------------------
 
@@ -41,7 +40,7 @@ namespace ENG
     return *this;
   }
 
-  void RImage::LoadImage()
+  bool RImage::LoadImage()
   {
     Free();
 
@@ -51,13 +50,11 @@ namespace ENG
     unsigned char* pixels = stbi_load(this->m_path.c_str(), &m_width, &m_height, &channels, 0);
     if(!pixels)
     {
-      throw std::runtime_error("RImage: can't load this: " + this->m_path);
+      LOG_ERROR(" | << RImage: can't load " + this->m_path + " (" + stbi_failure_reason() + ")");
+      return false;
     }
-    else
-    {
-      LOG_INFO(" | << Image loaded successfully");
-      LOG_INFO(" | <<    ->"+m_path);
-    }
+    LOG_INFO(" | << Image loaded successfully");
+    LOG_INFO(" | <<    ->"+m_path);
 
     
     GLenum format = (channels == 4) ? GL_RGBA : (channels == 1 ? GL_RED : GL_RGB);
@@ -93,6 +90,7 @@ namespace ENG
 
     stbi_image_free(pixels);
     glBindTexture(GL_TEXTURE_2D,0);
+    return true;
   }
 
   void RImage::Free()

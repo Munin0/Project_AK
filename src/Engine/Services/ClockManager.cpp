@@ -59,6 +59,11 @@ namespace ENG
     }
   }
 
+  void ClockManager::EndFrameWork()
+  {
+    m_workTime = std::chrono::duration<float>(std::chrono::steady_clock::now() - m_actualFrame).count();
+  }
+
   float ClockManager::GetFPS() const
   {
     return m_fps;

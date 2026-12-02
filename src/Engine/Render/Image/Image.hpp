@@ -21,8 +21,7 @@ namespace ENG
    * Usage:
    * @code
    * ENG::RImage image("player.png", "player");
-   * image.LoadImage();
-   * if (image.IsValid())
+   * if (image.LoadImage())
    *   image.Bind(0);
    * @endcode
    *
@@ -73,8 +72,11 @@ namespace ENG
        * Reads the image at the path given at construction, uploads it to
        * the GPU and stores the texture ID and the image size. After a
        * successful load IsValid() returns true.
+       *
+       * @return false if the file cannot be read or decoded (logged with
+       *         LOG_ERROR); the RImage is left empty (IsValid() == false).
        */
-      void LoadImage(void);
+      bool LoadImage(void);
       /**
        * @brief Returns the size of the image.
        *

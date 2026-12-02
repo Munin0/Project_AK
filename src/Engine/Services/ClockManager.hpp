@@ -98,9 +98,46 @@ namespace ENG
        * @return Value from 0 (just after a fixed step) to 1 (the next one is due).
        */
       float GetFixedAlpha() const;
+
+      /**
+       * @brief Returns the real duration of the last frame, before MAX_DT clamps it.
+       *
+       * For profiling (the debug UI frame-time graph); logic uses GetDT().
+       *
+       * @return Time between the last two calls to Tick(), in seconds.
+       */
+      float GetRawDT() const { return m_rawDeltaTime; }
+
+      /**
+       * @brief Returns how many fixed steps StepFixed() handed out this frame.
+       *
+       * @return From 0 to MAX_FIXED_STEPS. Final once the StepFixed() loop is over.
+       */
+      int GetFixedSteps() const { return m_fixedSteps; }
+
+      /**
+       * @brief Marks the end of the frame's work, right before the buffer swap.
+       *
+       * Stores the time since Tick(): what the engine spent on the frame
+       * (inputs, fixed steps, update, render, debug UI) without the wait of
+       * the swap (V-Sync). Called by Engine::OnRun before Render::Present().
+       */
+      void EndFrameWork();
+
+      /**
+       * @brief Returns the CPU time of the last frame's work (see EndFrameWork()).
+       *
+       * For profiling: compared with GetRawDT() it tells how much of the
+       * frame is real work and how much is waiting for V-Sync.
+       *
+       * @return Time from Tick() to EndFrameWork(), in seconds.
+       */
+      float GetWorkTime() const { return m_workTime; }
     private:
       /// @brief Raw delta time of the last frame, before any adjustment.
       float m_rawDeltaTime;
+      /// @brief CPU time of the last frame's work, Tick() to EndFrameWork() (see GetWorkTime()).
+      float m_workTime = 0.0f;
       /// @brief Time point of the previous frame.
       std::chrono::steady_clock::time_point m_lastFrame;
       /// @brief Time point of the current frame.

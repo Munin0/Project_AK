@@ -11,7 +11,7 @@ namespace APP
     public:
       /// Explicit constructor, we dont need convertions
       Game();
-      /// Defatult destructor #Inheritance
+      /// Default destructor #Inheritance
       ~Game()override = default;
       /// Init all stuf for the game. #Inheritance
       void OnInit(void) override;

@@ -49,7 +49,7 @@ namespace ENG
        * @brief Tells whether the game is still running.
        *
        * The engine keeps running while this returns true. To quit the
-       * game, set the `gl_Done` member to true.
+       * game, set m_gameLayerDone to true (or override it, like APP::Game).
        *
        * @return true while the game is running, false once it is done.
        */
@@ -92,6 +92,6 @@ namespace ENG
     protected:
       /// @brief Set to true to tell the engine that the game is done and
       ///        must close. IsRunning() returns its opposite.
-      bool m_gameLayerDone;
+      bool m_gameLayerDone = false;
   };
 }

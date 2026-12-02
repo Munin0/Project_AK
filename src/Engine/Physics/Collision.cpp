@@ -24,9 +24,9 @@ namespace ENG
     IBoundingBox* box = object.GetComponent<ENG::IBoundingBox>();
     if (!box) return false;
 
-    // Para colisionar con el mapa se usa el frame completo del sprite (si lo
-    // hay) en vez de la caja: la caja puede ser mas pequena y estar centrada
-    // para el combate, pero los muros deben seguir bloqueando igual.
+    // Against the map, the whole sprite frame is used (if there is one) instead
+    // of the box: the box may be smaller and centered for combat, but walls must
+    // still block the same.
     Vector2 size   = box->GetSize();
     Vector2 boxPos = box->GetPosition();
     if (auto* sprite = object.GetComponent<ENG::ISprite>())

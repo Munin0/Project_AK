@@ -109,6 +109,10 @@ namespace ENG
       }
 
     protected:
+      // The debug UI reads and edits the pool (scene panel). Only it: game code
+      // reaches a scene's objects from inside the scene.
+      friend class DebugUI;
+
       /// @brief Objects of the scene. Owned by the scene.
       ObjectPool m_pool;
 

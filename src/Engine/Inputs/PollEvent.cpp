@@ -11,6 +11,7 @@
 // | -------------------------------
 #include <cassert>
 #include <string>
+#include <utility>
 #include <vector>
 // | -------------------------------
 
@@ -123,7 +124,16 @@ namespace ENG
 
   bool PollEvent::IsMouseButtonPressRaw(SDL_MouseButton button) const
   {
-    return m_mouseMap.contains(button) && !m_prevmouseMap.contains(button);
+    // A press taken by an external layer (debug UI) counts too: it is still a click elsewhere.
+    return (m_mouseMap.contains(button) && !m_prevmouseMap.contains(button)) ||
+           m_capturedPress.contains(button);
+  }
+
+  // | --------------------- External capture Part
+  void PollEvent::SetInputCapture(bool mouse, bool keyboard)
+  {
+    m_mouseCaptured    = mouse;
+    m_keyboardCaptured = keyboard;
   }
 
 
@@ -157,6 +167,7 @@ namespace ENG
     m_consumedPress.clear();
     m_consumedRelease.clear();
     m_claimedClick.clear();
+    m_capturedPress.clear();
     m_textInput.clear();
     m_typedKeys.clear();
   }
@@ -170,6 +181,7 @@ namespace ENG
     // until its button is up: this frame was its release, so the claim ends.
     m_consumedPress.clear();
     m_consumedRelease.clear();
+    m_capturedPress.clear();
     std::erase_if(m_claimedClick, [this](SDL_MouseButton b) { return !m_mouseMap.contains(b); });
 
     // Typed text and keys only belong to the frame they were typed in.
@@ -185,30 +197,42 @@ namespace ENG
     SDL_Event event;
     while(SDL_PollEvent(&event))
     {
+      // The external layer (debug UI) sees everything, even what the capture hides.
+      if (m_listener)
+        m_listener(event);
+
+      // Presses go to the game only if nobody outside it owns that device;
+      // releases always do, so nothing stays held when the capture changes.
       switch(event.type)
       {
         case SDL_EVENT_QUIT:
           s_statusApp = true;
           break;
         case SDL_EVENT_KEY_DOWN:
+          if (m_keyboardCaptured)
+            break;
           m_keyMap.insert(event.key.scancode);
           m_typedKeys.push_back({event.key.scancode, event.key.mod});   // repeats too (holding Backspace)
           break;
         case SDL_EVENT_TEXT_INPUT:
-          if (m_textOwner)
+          if (m_textOwner && !m_keyboardCaptured)
             m_textInput += event.text.text;            // UTF-8, already composed by SDL
           break;
         case SDL_EVENT_KEY_UP:
           m_keyMap.erase(event.key.scancode);
           break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
-          m_mouseMap[event.button.button] = event.button;
+          if (m_mouseCaptured)
+            m_capturedPress.insert(event.button.button);
+          else
+            m_mouseMap[event.button.button] = event.button;
           break;
         case SDL_EVENT_MOUSE_BUTTON_UP:
           m_mouseMap.erase(event.button.button);
           break;
         case SDL_EVENT_MOUSE_WHEEL:
-          m_wheel += (event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) ? -event.wheel.y : event.wheel.y;
+          if (!m_mouseCaptured)
+            m_wheel += (event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) ? -event.wheel.y : event.wheel.y;
           break;
       }
     }

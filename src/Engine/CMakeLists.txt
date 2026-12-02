@@ -1,4 +1,5 @@
 add_subdirectory(Component)
+add_subdirectory(Debug)
 add_subdirectory(Extern)
 add_subdirectory(Inputs)
 add_subdirectory(GUI)

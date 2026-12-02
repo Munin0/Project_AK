@@ -6,6 +6,7 @@
 #include "SDL3/SDL_scancode.h"
 #include "SDL3/SDL_stdinc.h"
 // | -------------------------------
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -290,6 +291,46 @@ namespace ENG
       float GetMouseWheel(void) const { return m_wheel; }
       /// @}
 
+      /// @name External capture (debug UI)
+      /// @{
+
+      /// @brief Function that sees every SDL event before PollEvent handles it.
+      using EventListener = std::function<void(const SDL_Event&)>;
+
+      /**
+       * @brief Sets a function that receives every SDL event of the frame.
+       *
+       * For a layer outside the game that needs the raw events, like the debug
+       * UI (ENG::DebugUI). It is called for each event, before PollEvent
+       * stores it, also for the events the capture hides from the game.
+       *
+       * @param[in] listener New listener; nullptr removes it.
+       */
+      void SetEventListener(EventListener listener) { m_listener = std::move(listener); }
+
+      /**
+       * @brief Tells PollEvent that an external layer owns the mouse and/or the keyboard.
+       *
+       * While the mouse is captured, new mouse presses and the wheel are not
+       * stored, so the game never sees them (IsMouseButtonPressRaw() still
+       * does, so a TextBox loses the focus), and DispatchPointer() gives every
+       * object `covered = true` (no hover under the debug UI). While the
+       * keyboard is captured, key presses and typed text are not stored.
+       * Releases are always stored, so nothing stays held. It applies to the
+       * events read from the next ProcessPollEvents() on.
+       *
+       * @param[in] mouse    true if the external layer wants the mouse.
+       * @param[in] keyboard true if the external layer wants the keyboard.
+       */
+      void SetInputCapture(bool mouse, bool keyboard);
+
+      /// @brief Whether an external layer owns the mouse (see SetInputCapture()).
+      bool IsMouseCaptured(void) const { return m_mouseCaptured; }
+
+      /// @brief Whether an external layer owns the keyboard (see SetInputCapture()).
+      bool IsKeyboardCaptured(void) const { return m_keyboardCaptured; }
+      /// @}
+
       /// @name Gamepad
       /// @{
 
@@ -360,5 +401,18 @@ namespace ENG
 
       /// @brief Vertical movement of the mouse wheel.
       float m_wheel = 0.0f;
+
+      /// @brief Sees every event first (SetEventListener()). nullptr if none.
+      EventListener m_listener = nullptr;
+
+      /// @brief Buttons pressed this frame while the mouse was captured
+      ///        (only IsMouseButtonPressRaw() sees them). Cleared every frame.
+      std::unordered_set<SDL_MouseButton> m_capturedPress;
+
+      /// @brief An external layer owns the mouse (SetInputCapture()).
+      bool m_mouseCaptured = false;
+
+      /// @brief An external layer owns the keyboard (SetInputCapture()).
+      bool m_keyboardCaptured = false;
   };
 }

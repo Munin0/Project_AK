@@ -48,6 +48,14 @@ namespace ENG
   class Batch
   {
     public:
+      /// @brief What the batch sent to the GPU in one frame (see GetFrameStats()).
+      struct FrameStats
+      {
+        uint32_t m_drawCalls = 0;   ///< Flushes that drew something (one glDrawElements each).
+        uint32_t m_vertices  = 0;   ///< Vertices uploaded.
+        uint32_t m_indices   = 0;   ///< Indices drawn (triangles = m_indices / 3).
+      };
+
       /// @brief Maximum number of quads per batch.
       static constexpr uint32_t MAX_QUADS     = 10000;
 
@@ -128,6 +136,16 @@ namespace ENG
 
       /// @brief Ends the last PushClipRect(): back to the previous clip (or none).
       void PopClipRect();
+
+      /**
+       * @brief Returns what the last finished frame sent to the GPU.
+       *
+       * Counted from Begin() to End(); updated at End(), so after
+       * Render::EndDraw() it describes the frame just drawn.
+       *
+       * @return Draw calls, vertices and indices of that frame.
+       */
+      const FrameStats& GetFrameStats() const { return m_lastFrameStats; }
 
     public:
       // Internal drawing API, normally used through Drawer and the Object classes.
@@ -285,6 +303,12 @@ namespace ENG
 
       /// @brief Projection matrix.
       glm::mat4 m_proj;
+
+      /// @brief Counters of the frame being drawn (Begin() resets them).
+      FrameStats m_frameStats;
+
+      /// @brief Counters of the last finished frame (copied at End()).
+      FrameStats m_lastFrameStats;
 
       /// @brief Open clip rectangles ({ x, y, w, h }, already intersected). Empty = no clip.
       std::vector<glm::vec4> m_clipStack;

@@ -81,7 +81,7 @@ namespace ENG
   void Button::SetFunction(ButtonCallback func)
   {
     if (func == nullptr)
-      LOG_ERROR(" | << Function not asigned to " + this->GetName());
+      LOG_ERROR(" | << Function not assigned to " + this->GetName());
     this->m_callback = std::move(func);
   }
 

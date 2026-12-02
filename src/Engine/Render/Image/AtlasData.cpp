@@ -95,16 +95,18 @@ namespace ENG
     AtlasData data;
     try
     {
-      const std::string jsonContent = Path::Get().ReadFileString(jsonPath);
+      const auto jsonContent = Path::Get().ReadFileString(jsonPath);
+      if (!jsonContent)
+        throw std::runtime_error("could not open the file");   // AssetsManager::LoadAtlas catches it
       // ignore_comments = true: atlas files may carry // comments (e.g. Scenario1)
-      const nlohmann::json j = nlohmann::json::parse(jsonContent, nullptr, true, true);
+      const nlohmann::json j = nlohmann::json::parse(*jsonContent, nullptr, true, true);
 
       data.m_name        = j.value("name", std::string{});
       data.m_texturePath = j.at("texture").get<std::string>();
 
       // "tileSize", only for square cells
       // Irregular like GUI, not need this 3 options
-      // If the JSON doesnt have 'tileSize' | 'tileWidth' | 'tileHeight', they are going to be zero.
+      // If the JSON doesn't have 'tileSize' | 'tileWidth' | 'tileHeight', they are going to be zero.
       // Because, the atlas cells are defined by pixels.
       const int ts    = j.value("tileSize", 0);
       data.m_tileWidth  = j.value("tileWidth",  ts);
@@ -134,7 +136,7 @@ namespace ENG
           // Insert by id, only one.
           if (region.m_id >= 0 && !data.m_tilesById.emplace(region.m_id, region).second)
           {
-            LOG_ERROR(" | << Atlas JSON: id de tile duplicado (" +std::to_string(region.m_id) + ") en '" + tileName + "'");
+            LOG_ERROR(" | << Atlas JSON: duplicated tile id (" +std::to_string(region.m_id) + ") in '" + tileName + "'");
           }
         }
       }

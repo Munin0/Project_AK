@@ -20,7 +20,7 @@ namespace ENG
   {
     if(m_fonts.contains(font->GetName()))
     {
-      LOG_ERROR(" | << Font exits >LoadFont():" + font->GetName());
+      LOG_ERROR(" | << Font exists >LoadFont():" + font->GetName());
       return;
     }
     m_fonts.emplace(font->GetName(),std::move(font));

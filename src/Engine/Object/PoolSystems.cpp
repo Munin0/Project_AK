@@ -2,6 +2,7 @@
 #include "PoolSystems.hpp"
 // | -------------------------------
 #include "Engine/Inputs/Mouse.hpp"
+#include "Engine/Inputs/PollEvent.hpp"
 #include "Engine/Object/Object.hpp"
 #include "Engine/Object/ObjectPool.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
@@ -17,7 +18,7 @@
 
 namespace ENG
 {
-  namespace // Private Methods fot the PoolSystems archive.
+  namespace // Private Methods for the PoolSystems archive.
   {
     /// @brief Shared body of both RenderObjects(); @p includeMax draws maxLayer too.
     void DrawRange(ObjectPool& pool, Batch& b, uint8_t minLayer, uint8_t maxLayer, bool includeMax)
@@ -63,7 +64,8 @@ namespace ENG
     // Copy of the order: Sort() returns a cached queue that would be rebuilt
     // if a callback changed the pool while we walk it.
     const std::vector<RenderEntry> queue = pool.Sort();
-    bool covered = false;   // an object above already covers the pointer
+    // An object above already covers the pointer; the debug UI covers everything.
+    bool covered = PollEvent::Get().IsMouseCaptured();
     for (auto it = queue.rbegin(); it != queue.rend(); ++it)   // top layer first
     {
       Object* obj = pool.Get(it->m_id);

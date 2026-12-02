@@ -30,11 +30,11 @@ namespace ENG
   class ITransform: public IComponent
   {
     public:
-      /// Defatul constructor.
+      /// Default constructor.
       ITransform();
       /// Constructor with Position, Velocity and Angle.
       ITransform(const Vector2& pos, const Vector2& vel, float ang);
-      /// Defatult destructor
+      /// Default destructor
       ~ITransform() override {}
 
     public:
@@ -56,7 +56,7 @@ namespace ENG
       ISprite(const std::string& atlasKey, const std::string& animName, int frameIndex, float scale = 1.0f);
       /// Only for the atlas.
       ISprite(const std::string& atlasKey, const std::string& tileID, float scale = 1.0f);
-      /// Defatult destructor.
+      /// Default destructor.
       ~ISprite() override {}
 
       /// Get the key from the loaded texture.
@@ -104,11 +104,11 @@ namespace ENG
   class IAnimator : public IComponent
   {
     public:
-      /// Constructor "Defatult", this create automatic the rectangles to draw.
+      /// Constructor "Default", this create automatic the rectangles to draw.
       IAnimator(const std::string& atlas, const std::string& key, float speed, int step = 1, float scale = 1.0f);
       /// Constructor needs the rectables to manage the animation.
       IAnimator(const std::string& atlas, const std::string& key, std::vector<ENG::Rectangle> rects, float speed, int step = 1, float scale = 1.0f);
-      /// Defatult destructor.
+      /// Default destructor.
       ~IAnimator() override {}
 
       /// Play the animation from the begin.
@@ -158,11 +158,11 @@ namespace ENG
   };
 
   /// IBoundingBox, Vector2 position and Vector2 size.
-  /// Used fot the physics system
+  /// Used for the physics system
   class IBoundingBox: public IComponent
   {
     public:
-      /// Unique constructor, size and if isTrigger (Defatult is solid).
+      /// Unique constructor, size and if isTrigger (Default is solid).
       /// explicit because, you always need to pass a IBoundingBox.
       /// Example: void sum(const IBoundingBox& bb), when sum({{3,4},false});, this not work.
       /// need to explicit make the object: sum( IBoundingBox{{3,4},false} );
@@ -209,7 +209,7 @@ namespace ENG
   class ICircleBox : public IComponent
   {
     public:
-      /// Unique constructor, Raidus and if isTrigger (Defatult is solid).
+      /// Unique constructor, Raidus and if isTrigger (Default is solid).
       /// explicit because, you always need to pass a ICircleBox.
       explicit ICircleBox(float radius, bool isTrigger = false);
       ~ICircleBox() override {}
@@ -227,7 +227,7 @@ namespace ENG
       float GetRadius(void) const {return this->m_radius;}
       /// Validate if the ICircleBox was created for be a TriggerBox.
       bool IsTrigger(void) const {return this->m_isTrigger;}
-      /// Can chenge the resolution for the ICircleBox.
+      /// Can change the resolution for the ICircleBox.
       void SetTrigger(bool status) {this->m_isTrigger = status;}
     private:
       Vector2 m_position;
@@ -243,7 +243,7 @@ namespace ENG
       IColor(const Color& c);
       /// Constructor, you can create a color from the RGBA. (A can be avoided, from default is 1.0f).
       IColor(float r, float g, float b, float a = 1.0f);
-      /// Defatult destructor.
+      /// Default destructor.
       ~IColor() override {}
         
       /// You can change the actual color with a ENG::Color.
@@ -261,7 +261,7 @@ namespace ENG
   class IMaterial : public IComponent
   {
     public:
-      /// Defatult constructor, takes a Shader from Service::Shader() with the key.
+      /// Default constructor, takes a Shader from Service::Shader() with the key.
       IMaterial(const std::string& idKey);
       /// Gets the stored shader, if have one.
       Shader* GetShader(void)const;

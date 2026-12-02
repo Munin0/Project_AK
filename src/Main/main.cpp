@@ -44,44 +44,57 @@ extern "C" const char* __asan_default_options()
 
 int main(void)
 {
-  // Configurations object
+  // Configurations object: defaults, overwritten by what eng.json has.
   ENG::EngineConfig config;
-  // Loafing path to open the configurations json.
+  config.m_eFullscreen = false;
+  config.m_title       = "Project_AK";
+  config.m_viewHeight  = 1080;
+  config.m_viewWidth   = 1920;
+  // Loading path to open the configurations json.
   nlohmann::json fJson;
   auto& path = ENG::Path::Get();
   std::ifstream f(path.ConfigPath / "eng.json");
   if(!f.is_open())
   {
-    LOG_ERROR(" | << CONFIGURATION for the engine doesnt exist [IN]: eng.json");
-    config.m_eFullscreen = false;
-    config.m_title = "Project_AK";
-    config.m_viewHeight = 1080;
-    config.m_viewWidth = 1920;
+    LOG_ERROR(" | << CONFIGURATION for the engine doesn't exist [IN]: eng.json, using defaults");
   }
   else
   {
-    f >> fJson;
-    // Getting all information from the json
-    config.Load(fJson);
-    // Closing the file.
+    // A broken eng.json (bad syntax, wrong types) is not fatal: keep the defaults.
+    try
+    {
+      f >> fJson;
+      config.Load(fJson);
+    }
+    catch(const nlohmann::json::exception& e)
+    {
+      LOG_ERROR(" | << CONFIGURATION eng.json is not valid, using defaults: " + std::string(e.what()));
+    }
     f.close();
   }
   // Pointer to the Engine object.
   auto engine = std::make_unique<ENG::Engine>(config, std::make_unique<APP::Game>());
   // First configurations of the engine.
-  engine->OnInit();
+  if(!engine->OnInit())
+    LOG_FATAL(" | << Engine::OnInit failed");
   // Engine running.
   engine->OnRun();
   // Engine saving all configurations.
   engine->OnSave();
-  // Save configurations of the engine to json.
+  // Save configurations of the engine to json. Failing only loses the window
+  // size for the next run: log it and keep shutting down cleanly.
   std::ofstream fOut(path.ConfigPath / "eng.json", std::ios::out | std::ios::trunc);
   if(!fOut.is_open())
-    LOG_FATAL(" | << CONFIGURATION for the engine doesnt exist [OUT]: eng.json");
-  fJson = config.Save();  
-  fOut << fJson;
-  fOut.close();
-  // Creaning the engine resources.
+  {
+    LOG_ERROR(" | << CONFIGURATION could not be written [OUT]: eng.json");
+  }
+  else
+  {
+    fJson = config.Save();
+    fOut << fJson;
+    fOut.close();
+  }
+  // Cleaning the engine resources.
   engine->OnDestroy();
   // Reset the engine to destroy everything.
   engine.reset();

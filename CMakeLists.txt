@@ -51,6 +51,17 @@ FetchContent_Declare(
   GIT_REPOSITORY https://github.com/nlohmann/json
   GIT_TAG v3.12.0
 )
+### | ------------------------------------------------- |
+### Dear ImGui (docking branch): debug UI only, see ENABLE_DEBUG_UI below.
+### It has no CMakeLists, so it is built here as a static library.
+option(ENABLE_DEBUG_UI "Debug UI (Dear ImGui, F1) in Debug and RelWithDebInfo builds" ON)
+if(ENABLE_DEBUG_UI)
+  FetchContent_Declare(
+    imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui
+    GIT_TAG v1.93.1-docking
+  )
+endif()
 ## | ------------------------------------------------- |
 ### Making libraries available for the project
 message("-- Making libraries available:")
@@ -62,6 +73,21 @@ FetchContent_MakeAvailable(SDL3)
 FetchContent_MakeAvailable(SDL3_Mixer)
 FetchContent_MakeAvailable(glm)
 FetchContent_MakeAvailable(json)
+if(ENABLE_DEBUG_UI)
+  message("--   - « Dear ImGui (docking) »")
+  FetchContent_MakeAvailable(imgui)
+  add_library(imgui STATIC
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_demo.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
+  )
+  target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+  target_link_libraries(imgui PUBLIC SDL3::SDL3)
+endif()
 ### | ------------------------------------------------- |
 add_executable(Project_AK)
 
@@ -95,6 +121,13 @@ message("--   - « nlohmann_json »")
 message("-- ")
 
 target_link_libraries(Project_AK PRIVATE SDL3::SDL3 SDL3_mixer::SDL3_mixer glm::glm nlohmann_json::nlohmann_json)
+
+### Debug UI: AK_DEBUG_UI is only defined in Debug / RelWithDebInfo, so in Release
+### ENG::DebugUI compiles to empty functions and nothing of ImGui is used.
+if(ENABLE_DEBUG_UI)
+  target_link_libraries(Project_AK PRIVATE imgui)
+  target_compile_definitions(Project_AK PRIVATE $<$<CONFIG:Debug,RelWithDebInfo>:AK_DEBUG_UI=1>)
+endif()
 
 ### | ------------------------------------------------- |
 ## Copy foldets to Debug

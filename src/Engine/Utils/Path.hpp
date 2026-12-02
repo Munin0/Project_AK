@@ -2,6 +2,7 @@
 #pragma once
 // | -------------------------------
 #include <filesystem>
+#include <optional>
 #include <sstream>
 #include <string>
 // | -------------------------------
@@ -43,20 +44,22 @@ namespace ENG
        * @brief Reads a whole file and returns its content as a string.
        *
        * @param[in] path Path of the file to read.
-       * @return The content of the file as a std::string.
+       * @return The content of the file as a std::string, or std::nullopt
+       *         (logged with LOG_ERROR) if it cannot be opened.
        *
        * @see ReadFile() to get the content as a std::stringstream.
        */
-      std::string ReadFileString(const std::filesystem::path& path) const;
+      std::optional<std::string> ReadFileString(const std::filesystem::path& path) const;
       /**
        * @brief Reads a whole file and returns its content as a stream.
        *
        * @param[in] path Path of the file to read.
-       * @return The content of the file inside a std::stringstream.
+       * @return The content of the file inside a std::stringstream, or
+       *         std::nullopt (logged with LOG_ERROR) if it cannot be opened.
        *
        * @see ReadFileString() to get the content as a std::string.
        */
-      std::stringstream ReadFile(const std::filesystem::path& path) const;
+      std::optional<std::stringstream> ReadFile(const std::filesystem::path& path) const;
       /**
        * @brief Returns the base directory used to resolve the engine's paths.
        *
