@@ -18,19 +18,29 @@ namespace ENG
     m_shaders.clear();
   }
 
-  void ShaderManager::Load(const std::string& frag, const std::string& vert, const std::string& idKey)
+  bool ShaderManager::Load(const std::string& frag, const std::string& vert, const std::string& idKey)
   {
     if(m_shaders.contains(idKey))
-    {
-      return;
-    }
+      return true;
+
     auto& path = Path::Get();
-    auto p = Path::Get().ShadersPath;
+    const auto fSource = path.ReadFileString(path.ShadersPath / frag);
+    const auto vSource = path.ReadFileString(path.ShadersPath / vert);
+    if(!fSource || !vSource)
+    {
+      LOG_ERROR(" | << Shader '" + idKey + "' not loaded: missing source file");
+      return false;
+    }
 
-    auto fPath = path.ReadFileString(p / frag);
-    auto vPath = path.ReadFileString(p / vert);
-
-    m_shaders[idKey] = std::move(std::make_unique<Shader>(fPath, vPath));
+    auto shader = std::make_unique<Shader>(*fSource, *vSource);
+    if(shader->GetProgram() == 0)
+    {
+      // Shader already logged the GL info log of the failed compile/link.
+      LOG_ERROR(" | << Shader '" + idKey + "' not loaded: compile/link failed");
+      return false;
+    }
+    m_shaders[idKey] = std::move(shader);
+    return true;
   }
 
   Shader* ShaderManager::Get(const std::string& idKey)
@@ -46,7 +56,7 @@ namespace ENG
 
     if(it == m_shaders.end())
     {
-      LOG_ERROR(" | << Shader not find. [" + idKey + "]");
+      LOG_ERROR(" | << Shader not found. [" + idKey + "]");
       b.SetMaterial(nullptr);
       return;
     }

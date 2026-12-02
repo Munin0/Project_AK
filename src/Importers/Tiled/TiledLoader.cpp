@@ -199,11 +199,14 @@ namespace IMP
 
   std::optional<ENG::MapData> TiledLoader::Load(const std::string& mapPath)
   {
+    const auto content = ENG::Path::Get().ReadFileString(ENG::Path::Get().AssetsPath / mapPath);
+    if (!content)
+      return std::nullopt;   // Path logged which file
+
     nlohmann::json j;
     try
     {
-      const auto fullPath = ENG::Path::Get().AssetsPath / mapPath;
-      j = nlohmann::json::parse(ENG::Path::Get().ReadFileString(fullPath), nullptr, true, true);
+      j = nlohmann::json::parse(*content, nullptr, true, true);
     }
     catch (const std::exception& e)
     {

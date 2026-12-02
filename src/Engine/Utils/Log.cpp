@@ -1,11 +1,15 @@
 // | -------------------------------
 #include "Log.hpp"
 // | -------------------------------
+#include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <ctime>
 #include <iostream>
 #include <source_location>
+#include <mutex>
 #include <string>
+#include <vector>
 // | -------------------------------
 
 namespace ENG
@@ -25,6 +29,7 @@ namespace ENG
     const std::string file      = ShortPath(loc.file_name());
     const int         line      = static_cast<int>(loc.line());
     const std::string func      = loc.function_name();
+    Record(level, timestamp, message, file, line);
 
     switch (level)
     {
@@ -42,6 +47,26 @@ namespace ENG
         std::abort();
         break;
     }
+  }
+
+  void Logger::Record(LogLevel level, const std::string& ts, const std::string& msg, const std::string& file, int line)
+  {
+    std::lock_guard lock(m_historyMutex);
+    m_history.push_back(LogEntry{m_nextSeq++, level, ts, msg, file, line});
+    if (m_history.size() > HISTORY_SIZE)
+      m_history.pop_front();
+  }
+
+  uint64_t Logger::CopyEntriesSince(uint64_t seq, std::vector<LogEntry>& out) const
+  {
+    std::lock_guard lock(m_historyMutex);
+    if (m_history.empty())
+      return std::max(seq, m_nextSeq);
+    // Sequence numbers are consecutive in the history, so the start is an index.
+    const uint64_t first = m_history.front().m_seq;
+    for (std::size_t i = seq > first ? static_cast<std::size_t>(seq - first) : 0; i < m_history.size(); ++i)
+      out.push_back(m_history[i]);
+    return m_nextSeq;
   }
 
   std::string Logger::GetTimestamp()

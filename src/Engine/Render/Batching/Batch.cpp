@@ -109,7 +109,7 @@ namespace ENG
     glVertexArrayAttribFormat(m_vao, 5, 1, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_effectMode));
     glVertexArrayAttribBinding(m_vao, 5, 0);
 
-    // White Texture 1x1 -> DSA + storage inmutrable (glTextureStorage2D)
+    // White Texture 1x1 -> DSA + storage immutable (glTextureStorage2D)
     glCreateTextures(GL_TEXTURE_2D, 1, &m_whiteTexture);
     glTextureParameteri(m_whiteTexture, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTextureParameteri(m_whiteTexture, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -122,7 +122,9 @@ namespace ENG
     m_textureSlots[0] = m_whiteTexture;
 
     // Shader
-    Services::Shaders().Load("gl/texture.fs","gl/texture.vs", "Default");
+    // Without the default shader nothing can be drawn: nothing to recover.
+    if(!Services::Shaders().Load("gl/texture.fs","gl/texture.vs", "Default"))
+      LOG_FATAL(" | << Batch: default shader (gl/texture) could not be loaded");
     this->m_shader = Services::Shaders().Get("Default");
     this->m_defaultShader = this->m_shader;
     glUseProgram(this->m_shader->GetProgram());
@@ -163,6 +165,7 @@ namespace ENG
   void Batch::Begin()
   {
     StartBatch();
+    m_frameStats = {};
     m_clipStack.clear();
     glDisable(GL_CULL_FACE);
     glDisable(GL_DEPTH_TEST);
@@ -173,6 +176,7 @@ namespace ENG
   {
     Flush();
     SetMaterial(nullptr);
+    m_lastFrameStats = m_frameStats;
     if (!m_clipStack.empty())
       LOG_ERROR(" | << Batch: PushClipRect without PopClipRect");
     m_clipStack.clear();
@@ -292,7 +296,7 @@ namespace ENG
     glUseProgram(activeShader->GetProgram());
     // glUniformMatrix4fv( activeShader->GetViewProjectionLoc(),1 , GL_FALSE, &proj[0][0]);
 
-    // Update all tempo
+    // Per-frame data (view-projection, time, screen size) and clip
     UpdateFrameData(proj);
     ApplyClip(proj);
 
@@ -310,6 +314,9 @@ namespace ENG
 
     glBindVertexArray(m_vao);
     glDrawElements(GL_TRIANGLES, m_indexCount, GL_UNSIGNED_INT, nullptr);
+    ++m_frameStats.m_drawCalls;
+    m_frameStats.m_vertices += m_vertexCount;
+    m_frameStats.m_indices  += m_indexCount;
     glBindVertexArray(0);
 
     StartBatch();  // Reset

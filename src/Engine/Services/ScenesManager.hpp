@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 #include <unordered_map>
 // | -------------------------------
 
@@ -115,6 +116,13 @@ namespace ENG
        * @return true from SetPendingScene() until the next ChangeScene().
        */
       bool HasPendingScene(void) const;
+
+      /**
+       * @brief Returns the IDs of every scene in the manager, sorted.
+       *
+       * @return A copy of the IDs (for tools like the debug UI scene list).
+       */
+      std::vector<std::string> GetSceneIDs(void) const;
 
       /**
        * @brief Removes a scene from the manager for good.

@@ -31,7 +31,7 @@ namespace ENG
 
     Services::Assets().Load("Font/" + fontName + ".png",fontName);
     m_texture = Services::Assets().GetTexture(fontName);
-    if(!m_texture->IsValid())
+    if(!m_texture || !m_texture->IsValid())
     {
       LOG_ERROR(" | << ERROR: ATLAS font texture failed to load" + pngPath.string());
       return false;

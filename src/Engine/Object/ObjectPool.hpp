@@ -71,15 +71,14 @@ namespace ENG
        * @brief Returns the render queue, sorted for drawing.
        *
        * The entries are ordered by layer (ascending) and, within the same
-       * layer, by shader, so objects that use the same shader are drawn
-       * together. Entries with the same layer and shader keep the order of
-       * the objects in the pool's internal storage.
+       * layer, by render space and then by shader, so objects that use the
+       * same camera and shader are drawn together. Entries with the same
+       * layer, space and shader keep the order of the objects in the pool's
+       * internal storage.
        *
-       * The queue is cached: it is rebuilt only after an object has been
-       * added or removed.
-       *
-       * @warning The cache is not refreshed when the layer or the shader of
-       *          an existing object changes.
+       * The queue is cached: it is rebuilt after an object has been added or
+       * removed, or when an object's layer, render space or shader no longer
+       * matches its entry (checked on every call).
        *
        * @return Constant reference to the sorted render queue. It is
        *         invalidated by the next call that changes the pool.
@@ -226,8 +225,8 @@ namespace ENG
       /**
        * @brief Forces the render queue to be rebuilt on the next Sort().
        *
-       * Call it after changing the layer, the render space or the shader of an object that is
-       * already in the pool (Add/Remove/Clear invalidate it on their own).
+       * Optional: Sort() already notices layer, render space and shader
+       * changes, and Add/Remove/Clear invalidate it on their own.
        */
       void InvalidateQueue()
       {

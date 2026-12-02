@@ -1,8 +1,13 @@
 // | -------------------------------
 #pragma once
 // | -------------------------------
-#include <string>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <mutex>
 #include <source_location>
+#include <string>
+#include <vector>
 // | -------------------------------
 #define LOG_INFO(msg)  ENG::Logger::Get().Log(ENG::LogLevel::INFO,  msg, std::source_location::current())
 #define LOG_DEBUG(msg) ENG::Logger::Get().Log(ENG::LogLevel::DEBUG, msg, std::source_location::current())
@@ -23,6 +28,19 @@ namespace ENG
     FATAL   ///< Unrecoverable error. The engine is closed after printing it.
   };
   /**
+   * @brief One message kept in the Logger history (see Logger::CopyEntriesSince()).
+   */
+  struct LogEntry
+  {
+    uint64_t    m_seq   = 0;                ///< Order of the message, from 1; never reused.
+    LogLevel    m_level = LogLevel::INFO;   ///< Severity.
+    std::string m_time;                     ///< Timestamp (HH:MM:SS).
+    std::string m_message;                  ///< Text of the message.
+    std::string m_file;                     ///< Short file name of the call site.
+    int         m_line  = 0;                ///< Line of the call site.
+  };
+
+  /**
    * @brief Console logger of the engine.
    *
    * Logger is a singleton that prints colored messages to the console. Each
@@ -33,6 +51,11 @@ namespace ENG
    * The call site information is captured automatically through
    * std::source_location, so callers only need to pass the level and the
    * message.
+   *
+   * It also keeps the last HISTORY_SIZE messages in memory (from the start
+   * of the program), so a reader such as the debug UI console can show them;
+   * it asks for the new ones with CopyEntriesSince(). Log() can be called
+   * from any thread.
    *
    * Usage:
    * @code
@@ -69,7 +92,30 @@ namespace ENG
        * @warning A message with LogLevel::FATAL closes the engine.
        */
       void Log(LogLevel level, const std::string& message, const std::source_location& loc = std::source_location::current());
+
+      /// @brief How many messages the history keeps; the oldest ones are dropped.
+      static constexpr std::size_t HISTORY_SIZE = 2000;
+
+      /**
+       * @brief Appends to @p out the messages of the history from @p seq on.
+       *
+       * Messages already dropped from the history are skipped.
+       *
+       * @code
+       * uint64_t next = 1;
+       * std::vector<LogEntry> entries;
+       * next = Logger::Get().CopyEntriesSince(next, entries);   // every frame: only the new ones
+       * @endcode
+       *
+       * @param[in]     seq First sequence number wanted (1 = everything kept).
+       * @param[in,out] out Where the messages are appended.
+       * @return The sequence number to ask for next time.
+       */
+      uint64_t CopyEntriesSince(uint64_t seq, std::vector<LogEntry>& out) const;
     private:
+      /// @brief Adds a message to the history (thread-safe).
+      void Record(LogLevel level, const std::string& ts, const std::string& msg, const std::string& file, int line);
+
       /// @brief Default constructor. Private: the instance is managed through Get().
       Logger() = default;
       /**
@@ -124,6 +170,10 @@ namespace ENG
     private:
       /// @brief Pointer to the global Logger instance. nullptr while no instance exists.
       static inline Logger* m_instance = nullptr;
+
+      mutable std::mutex   m_historyMutex;  ///< Guards m_history and m_nextSeq.
+      std::deque<LogEntry> m_history;       ///< Last HISTORY_SIZE messages, oldest first.
+      uint64_t             m_nextSeq = 1;   ///< Sequence number of the next message.
     public:
       /// @name Text colors (ANSI escape codes)
       /// @{

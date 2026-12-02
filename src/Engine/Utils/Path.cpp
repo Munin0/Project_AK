@@ -1,11 +1,13 @@
 // | -------------------------------
 #include "Path.hpp"
 // | -------------------------------
+#include "Engine/Utils/Log.hpp"
+// | -------------------------------
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <optional>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <cstddef>
 // | -------------------------------
@@ -32,7 +34,8 @@ namespace ENG
     DWORD count = GetModuleFileNameA(nullptr, result, MAX_PATH);
     if(count == 0)
     {
-      throw std::runtime_error("Path: failed to resolve executable path (Win32)");
+      // Without it no asset, shader or config can be found: nothing to recover.
+      LOG_FATAL(" | << Path: failed to resolve executable path (Win32)");
     }
     return std::filesystem::path(std::string(result, count)).parent_path();
 
@@ -41,7 +44,8 @@ namespace ENG
     ssize_t count = readlink("/proc/self/exe", result, PATH_MAX);
     if(count == -1)
     {
-      throw std::runtime_error("Path: failed to resolve executable path (/proc/self/exe)");
+      // Without it no asset, shader or config can be found: nothing to recover.
+      LOG_FATAL(" | << Path: failed to resolve executable path (/proc/self/exe)");
     }
     return std::filesystem::path(std::string(result, static_cast<size_t>(count))).parent_path();
 
@@ -50,7 +54,8 @@ namespace ENG
     uint32_t size = sizeof(rawPath);
     if(_NSGetExecutablePath(rawPath, &size) != 0)
     {
-      throw std::runtime_error("Path: failed to resolve executable path (_NSGetExecutablePath)");
+      // Without it no asset, shader or config can be found: nothing to recover.
+      LOG_FATAL(" | << Path: failed to resolve executable path (_NSGetExecutablePath)");
     }
 
     // _NSGetExecutablePath may return a path containing symlinks (e.g. via a relative
@@ -58,7 +63,8 @@ namespace ENG
     char resolvedPath[PATH_MAX];
     if(!realpath(rawPath, resolvedPath))
     {
-      throw std::runtime_error("Path: failed to resolve executable path (realpath)");
+      // Without it no asset, shader or config can be found: nothing to recover.
+      LOG_FATAL(" | << Path: failed to resolve executable path (realpath)");
     }
     return std::filesystem::path(resolvedPath).parent_path();
 
@@ -70,7 +76,7 @@ namespace ENG
   Path::Path()
   {
     m_executableDir = GetExecutableDir();
-    // Ajust the directories to the Executable path.
+    // Adjust the directories to the Executable path.
     AssetsPath  = m_executableDir / "assets/";
     ShadersPath = m_executableDir / "shaders/";
     ConfigPath  = m_executableDir / "config/";
@@ -92,12 +98,13 @@ namespace ENG
     m_instance = nullptr;
   }
 
-  std::string Path::ReadFileString(const std::filesystem::path& path) const
+  std::optional<std::string> Path::ReadFileString(const std::filesystem::path& path) const
   {
     std::ifstream file(path, std::ios::in | std::ios::binary);
     if(!file.is_open())
     {
-      throw std::runtime_error("Path::ReadFile: could not open file: " + path.string());
+      LOG_ERROR(" | << Path::ReadFileString: could not open file: " + path.string());
+      return std::nullopt;
     }
 
     std::stringstream buffer;
@@ -105,12 +112,13 @@ namespace ENG
     return buffer.str();
   }
 
-  std::stringstream Path::ReadFile(const std::filesystem::path& path) const
+  std::optional<std::stringstream> Path::ReadFile(const std::filesystem::path& path) const
   {
     std::ifstream file(path, std::ios::in | std::ios::binary);
     if(!file.is_open())
     {
-      throw std::runtime_error("Path::ReadFile: could not open file: " + path.string());
+      LOG_ERROR(" | << Path::ReadFile: could not open file: " + path.string());
+      return std::nullopt;
     }
 
     std::stringstream buffer;

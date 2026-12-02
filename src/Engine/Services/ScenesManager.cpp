@@ -5,6 +5,7 @@
 #include "Engine/Render/Render.hpp"
 #include "Engine/Utils/Log.hpp"
 // | -------------------------------
+#include <algorithm>
 #include <cassert>
 #include <memory>
 #include <string>
@@ -107,5 +108,15 @@ namespace ENG
   bool ScenesManager::HasPendingScene(void) const
   {
     return m_hasPending; 
+  }
+
+  std::vector<std::string> ScenesManager::GetSceneIDs(void) const
+  {
+    std::vector<std::string> ids;
+    ids.reserve(m_scenesMap.size());
+    for (const auto& [id, scene] : m_scenesMap)
+      ids.push_back(id);
+    std::sort(ids.begin(), ids.end());
+    return ids;
   }
 }

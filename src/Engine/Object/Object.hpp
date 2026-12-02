@@ -22,8 +22,8 @@ namespace ENG
   /**
    * @brief Base class of every object in the game world.
    *
-   * An Object has a name, a layer, a transform, stats, a list of bounding
-   * boxes and a set of components (sprite, animator, material, etc.). It
+   * An Object has a name, a tag, a layer, a render space, a transform and a
+   * set of components (bounding box, sprite, animator, material, etc.). It
    * can be updated every frame, drawn through the Batch, and saved to /
    * loaded from an ObjectState.
    *
@@ -34,7 +34,7 @@ namespace ENG
    * @code
    * ENG::Object player("player");
    * player.SetPosition(100.0f, 200.0f);
-   * player.AddBoundingBox({32.0f, 32.0f});
+   * player.AddComponent<ENG::IBoundingBox>(ENG::Vector2{32.0f, 32.0f});
    * @endcode
    */
   class Object
@@ -124,8 +124,8 @@ namespace ENG
         T& component = m_components.Emplace<T>(std::forward<Args>(args)...);
         if constexpr (std::is_same_v<T, IBoundingBox>)
         {
-          // Centra la caja en el sprite (si ya existe): asi una caja mas
-          // pequena que el frame queda en el centro en vez de en la esquina.
+          // Center the box on the sprite (if there is one already), so a box
+          // smaller than the frame sits in the middle instead of the corner.
           if (auto* sprite = GetComponent<ISprite>())
           {
             const Vector2 frame{(float)sprite->GetWidth(), (float)sprite->GetHeight()};
@@ -195,7 +195,8 @@ namespace ENG
 
       /**
        * @brief Tells whether the object is alive.
-       * @return true if the health points are greater than 0, false otherwise.
+       * @return The alive flag (true once the object is constructed); the
+       *         engine does not change it afterwards.
        */
       bool IsAlive(void) const
       {
@@ -310,8 +311,8 @@ namespace ENG
        * World (default): world coordinates, affected by the scene Camera2D.
        * Screen: UI canvas units (Render::GetCanvasSize()), the camera is ignored (HUD, menus, dialog boxes).
        *
-       * @note Like SetLayer(), call it before the object is first drawn, or call
-       *       ObjectPool::InvalidateQueue() after changing it.
+       * It can be changed at any time: ObjectPool::Sort() notices it and
+       * rebuilds the render queue.
        *
        * @param[in] space New render space.
        */
@@ -399,7 +400,7 @@ namespace ENG
       /// @brief Whether the object is drawn (it is updated anyway).
       bool m_visible = true;
 
-      /// @brief Whether the object is drawn (it is updated anyway).
+      /// @brief Alive flag (see IsAlive()).
       bool m_alive = false;
 
       /// @brief Name of the object.

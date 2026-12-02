@@ -6,6 +6,30 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.07b
+
+`Alpha 0.07b | change > Error policy: engine loaders no longer throw. Path::ReadFileString / ReadFile return std::optional; RImage::LoadImage, AssetsManager::Load and ShaderManager::Load return bool and store nothing on failure; LOG_FATAL only for unrecoverable errors (missing default shader, executable path).`
+
+`Alpha 0.07b | bugfix > main: a malformed eng.json falls back to the default configuration instead of crashing; Engine::OnInit's result is checked; failing to write eng.json on exit is an error, not fatal.`
+
+`Alpha 0.07b | bugfix > Font no longer dereferences a null texture when its atlas image fails to load; ShaderManager no longer stores a shader that failed to compile.`
+
+`Alpha 0.07b | bugfix > GameLayer::m_gameLayerDone is initialized; Bezier::AddPath stores the curve and PopLast ignores an empty path.`
+
+`Alpha 0.07b | feature > Debug UI (Dear ImGui v1.93.1-docking, F1): ENG::DebugUI draws on top of the frame in Debug / RelWithDebInfo (CMake option ENABLE_DEBUG_UI, macro AK_DEBUG_UI); Release builds none of it. For now: dock space, menu bar with FPS and the ImGui demo window.`
+
+`Alpha 0.07b | feature > Debug UI panels: Performance (FPS, frame-time graph, fixed steps, batch draw calls / vertices / triangles, window and canvas sizes), Scene (scene list with Go to / Restart, pool table with name filter and visibility toggle) and Inspector (object position, layer, space, visibility, native components, widget state / enabled / anchor). Default docked layout; open panels and UI scale saved in imgui.ini.`
+
+`Alpha 0.07b | feature > Debug UI: CPU time of the frame (ClockManager::EndFrameWork / GetWorkTime, measured before the swap, without the V-Sync wait) in the menu bar and as a graph in Performance. Console panel with the Logger messages (level and text filters, auto-scroll, clear, copy) and an error badge in the menu bar; Logger keeps the last 2000 messages (Logger::CopyEntriesSince, thread-safe).`
+
+`Alpha 0.07b | feature > Batch::GetFrameStats (draw calls, vertices, indices of the last frame); ClockManager::GetRawDT and GetFixedSteps; ScenesManager::GetSceneIDs.`
+
+`Alpha 0.07b | feature > PollEvent: SetEventListener (raw SDL events for an external layer) and SetInputCapture (mouse / keyboard taken by the debug UI: the game does not get those presses and DispatchPointer covers every object); Render::GetGLContext.`
+
+`Alpha 0.07b | change > Cleanup: outdated Doxygen fixed, commented-out code removed, duplicated init logs removed, typos fixed and the remaining Spanish comments and logs translated to English.`
+
+---
+
 ## Alpha 0.07
 
 `Alpha 0.07 | bugfix > Overlapping widgets: DispatchPointer tells the objects below that the pointer is covered (Object::OnPointer(mouse, covered) + CoversPointer), so only the top widget shows hover; Widget::SetBlocksPointer(false) lets it through.`

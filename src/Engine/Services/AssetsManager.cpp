@@ -23,19 +23,21 @@ namespace ENG
     m_textureArray.Init(2048, 2048, 16);
   }
 
-  void AssetsManager::Load(const std::string& path, const std::string& keyName)
+  bool AssetsManager::Load(const std::string& path, const std::string& keyName)
   {
     auto p = Path::Get().AssetsPath / path;
     if (m_mapImages.contains(keyName)) 
     {
       LOG_ERROR(" | << mapImages contains: " + keyName);
-      return;
+      return false;
     }
 
     auto img = std::make_shared<RImage>(p.string(),keyName);
-    img->LoadImage();
+    if (!img->LoadImage())
+      return false;   // RImage logged why
 
     m_mapImages[keyName] = img;
+    return true;
   }
 
   bool AssetsManager::LoadAtlas(const std::string& path, const std::string& idkey)
@@ -52,7 +54,7 @@ namespace ENG
     }
     catch (const std::exception& e)
     {
-      LOG_ERROR(std::format("Atlas '{}': JSON invalido: {}", idkey, e.what()));
+      LOG_ERROR(std::format("Atlas '{}': invalid JSON: {}", idkey, e.what()));
       return false;
     }
 
@@ -60,18 +62,18 @@ namespace ENG
     ImagePixels img = LoadImagePixels(texturePath.string());
     if (!img.m_data)
     {
-      LOG_ERROR(std::format("Atlas '{}': no se pudo cargar la imagen {}", idkey, texturePath.string()));
+      LOG_ERROR(std::format("Atlas '{}': could not load the image {}", idkey, texturePath.string()));
       return false;
     }
 
     if (data.m_tileWidth > 0 && data.m_tileHeight > 0 &&
         (img.m_width % data.m_tileWidth != 0 || img.m_height % data.m_tileHeight != 0))
     {
-      LOG_ERROR(std::format("Atlas '{}': img {}x{} no es multiplo de la celda {}x{}",
+      LOG_ERROR(std::format("Atlas '{}': image {}x{} is not a multiple of the cell {}x{}",
             idkey, img.m_width, img.m_height, data.m_tileWidth, data.m_tileHeight));
     }
 
-    // Una region es valida si es no vacia y cabe dentro de la imagen
+    // A region is valid if it is not empty and fits inside the image
     const auto fits = [&](int x, int y, int w, int h)
     {
       return w > 0 && h > 0 &&
@@ -82,7 +84,7 @@ namespace ENG
 
     for (const auto& [animName, a] : data.m_animations)
     {
-      // Los frames avanzan en horizontal: el ancho total es frameCount * w
+      // Frames go horizontally: the total width is frameCount * w
       if (a.m_frameCount <= 0 || !fits(a.m_x, a.m_y, a.m_frameCount * a.m_w, a.m_h))
       {
         LOG_ERROR(std::format("Atlas '{}': animation '{}' our range (x={}, y={}, frame={}x{}, frames={}, img={}x{})",
@@ -95,7 +97,7 @@ namespace ENG
     {
       if (!fits(t.m_x, t.m_y, t.m_w, t.m_h))
       {
-        LOG_ERROR(std::format("Atlas '{}': tile '{}' fuera del atlas (x={}, y={}, {}x{}, imagen={}x{})",
+        LOG_ERROR(std::format("Atlas '{}': tile '{}' outside the atlas (x={}, y={}, {}x{}, image={}x{})",
               idkey, tileName, t.m_x, t.m_y, t.m_w, t.m_h, img.m_width, img.m_height));
         return false;
       }
@@ -104,7 +106,7 @@ namespace ENG
     const int layer = m_textureArray.UploadLayer(img.m_data, img.m_width, img.m_height);
     if (layer < 0)
     {
-      LOG_ERROR(std::format("Atlas '{}': UploadLayer fallo (TextureArray lleno o imagen mayor al contenedor)", idkey));
+      LOG_ERROR(std::format("Atlas '{}': UploadLayer failed (TextureArray full or image bigger than the container)", idkey));
       return false;
     }
 

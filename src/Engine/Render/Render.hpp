@@ -54,12 +54,12 @@ namespace ENG
       /// @name Initialization and shutdown
       /// @{
       /**
-       * @brief Creates the SDL window.
+       * @brief Initializes SDL and creates the window and its OpenGL context.
        *
-       * @param[in] title Title of the window.
-       * @param[in] w     Width of the window, in pixels.
-       * @param[in] h     Height of the window, in pixels.
-       * @return Result code of the initialization.
+       * The window is created fullscreen only when the configuration asks for it.
+       *
+       * @param[in] config Engine configuration (title, window size, fullscreen).
+       * @return Non-zero on success, 0 if SDL, the window or the GL context failed.
        */
       int InitWindowSDLContext(const EngineConfig& config);
       /**
@@ -115,6 +115,13 @@ namespace ENG
        *         not be destroyed by the caller.
        */
       SDL_Window* GetWindow(void);
+      /**
+       * @brief Returns the OpenGL context of the window.
+       *
+       * @return The context. It is owned by Render and must not be destroyed
+       *         by the caller (used by the debug UI backend).
+       */
+      SDL_GLContext GetGLContext(void) const { return m_glContext; }
       /**
        * @brief Sets the screen size.
        *
@@ -227,7 +234,7 @@ namespace ENG
        */
       void Clear(const Color& c);
     protected:
-      /// @brief Screen width (wW) and height (wH), in pixels.
+      /// @brief Window width and height, in logical pixels (see GetScreenSize()).
       float m_windowsWidth = 0.0f, m_windowsHeight = 0.0f;
     private:
       /// @brief Reads the real window size and recomputes the canvas transform.

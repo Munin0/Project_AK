@@ -1,6 +1,7 @@
 // | -------------------------------
 #pragma once
 // | -------------------------------
+#include "Engine/Debug/DebugUI.hpp"
 #include "Engine/Layer/GameLayer.hpp"
 #include "Engine/Services/AssetsManager.hpp"
 #include "Engine/Services/CSVManager.hpp"
@@ -109,5 +110,7 @@ namespace ENG
       ClockManager    m_eClock;
       /// @brief Manager of the CSV files.
       CSVManager      m_eCSV;
+      /// @brief Debug UI (Dear ImGui, F1). Empty in Release (see DebugUI).
+      DebugUI         m_debugUI;
   };
 }

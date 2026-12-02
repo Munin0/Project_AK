@@ -47,8 +47,10 @@ namespace ENG
        *
        * @param[in] path    Path of the image file to load.
        * @param[in] keyName Key used to retrieve the texture later with GetTexture().
+       * @return false if the key is already used or the image cannot be loaded
+       *         (logged; nothing is stored, so GetTexture() returns nullptr).
        */
-      void Load(const std::string& path, const std::string& keyName);
+      bool Load(const std::string& path, const std::string& keyName);
       /**
        * @brief Loads an atlas and stores it under a key.
        *

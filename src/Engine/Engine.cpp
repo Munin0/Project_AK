@@ -33,23 +33,22 @@ namespace ENG
     }
     if(!r.InitGLContext())
     {
-      LOG_FATAL(" | << OpenGL Context NOT created succesfully" + static_cast<std::string>(SDL_GetError()));
+      LOG_FATAL(" | << OpenGL Context NOT created successfully" + static_cast<std::string>(SDL_GetError()));
       return false;
     }
-    LOG_INFO(" | << SDL InitWindows Context created succesfully");
-    LOG_INFO(" | << OpenGL Context created succesfully");
-    LOG_INFO(" | << PollEvent Engine created succesfully");
+    LOG_INFO(" | << SDL InitWindows Context created successfully");
+    LOG_INFO(" | << OpenGL Context created successfully");
     PollEvent::Get().ClearPollEvent();
-    LOG_INFO(" | << OpenGL Context created succesfully");
-    LOG_INFO(" | << Render Engine created succesfully");
+    LOG_INFO(" | << PollEvent Engine created successfully");
+    LOG_INFO(" | << Render Engine created successfully");
     
     // Init SDL_Mixer
     if(!MIX_Init())
     {
-      LOG_FATAL(" | << SDL_Mixer not could Init");
+      LOG_FATAL(" | << SDL_Mixer could not init");
       return false;
     }
-    LOG_INFO(" | << SDL_Mixer created succesfully");
+    LOG_INFO(" | << SDL_Mixer created successfully");
 
     Services::ProvideAssets(&m_eAssets);
     Services::ProvideScenes(&m_eScenes);
@@ -60,17 +59,19 @@ namespace ENG
     Services::ProvideWorldSaver(&m_eWorldSaver);
     Services::ProvideClock(&m_eClock);
     Services::ProvideCSVManager(&m_eCSV);
-    LOG_INFO(" | << AssertsManager created Succesfully");
-    LOG_INFO(" | << ScenesManager created Succesfully");
-    LOG_INFO(" | << FontsManager created Succesfully");
-    LOG_INFO(" | << SFXManager created Succesfully");
-    LOG_INFO(" | << MusicManager created Succesfully");
-    LOG_INFO(" | << ShadersManager created Succesfully");
-    LOG_INFO(" | << WorldSaver created Succesfully");
-    LOG_INFO(" | << ClockManager created Succesfully");
-    LOG_INFO(" | << CSVManager created Succesfully");
+    LOG_INFO(" | << AssetsManager created Successfully");
+    LOG_INFO(" | << ScenesManager created Successfully");
+    LOG_INFO(" | << FontsManager created Successfully");
+    LOG_INFO(" | << SFXManager created Successfully");
+    LOG_INFO(" | << MusicManager created Successfully");
+    LOG_INFO(" | << ShadersManager created Successfully");
+    LOG_INFO(" | << WorldSaver created Successfully");
+    LOG_INFO(" | << ClockManager created Successfully");
+    LOG_INFO(" | << CSVManager created Successfully");
     // Init Batch and RenderContext (reads the real window size and the canvas)
     r.InitRenderContext(*m_eConfig);
+    // Debug UI (F1): optional, the game runs without it if it fails.
+    m_debugUI.Init();
     // Init Game app
     m_game->OnInit();
     return true;
@@ -90,6 +91,8 @@ namespace ENG
       clock.Tick();
       auto dt = clock.GetDT();
       PollEvent::Get().ProcessPollEvents();
+      // Debug UI frame first: it decides what input it takes from the game.
+      m_debugUI.BeginFrame();
 
       // Inputs first, so the fixed steps of this frame already see this frame's input.
       m_game->OnInputs(dt);
@@ -109,7 +112,10 @@ namespace ENG
         m_game->OnRender(dt);
       }
       r.EndDraw();
-      // Clear Render
+      // Debug UI on top of the whole frame, in window pixels.
+      m_debugUI.Render();
+      // Frame work done: what follows (the swap) is mostly waiting for V-Sync.
+      clock.EndFrameWork();
       r.Present();
       p.ResetPollEvent();
     }
@@ -134,6 +140,8 @@ namespace ENG
   void Engine::OnDestroy(void)
   {
     LOG_INFO(" | << [ENGINE] Destroying Engine, waiting...");
+    // Before the GL context and PollEvent go away.
+    m_debugUI.Shutdown();
     LOG_INFO(" | << [ENGINE] Destroying Game, waiting...");
     m_game->OnDestroy();
     m_game.reset();
@@ -147,10 +155,6 @@ namespace ENG
     Services::Clock().Clear();
     Services::CSV().Clear();
     Services::WSaver().Clear();
-    // Services::WSaver().PreparedData();
-    // if(!Services::WSaver().SaveToDisk(Path::Get().DataPath / "data.dt"))
-    //   LOG_ERROR(" | << World not been saved correctly");
-    // LOG_INFO(" | << World is been saved correctly");
     Services::ProvideAssets(nullptr);
     Services::ProvideScenes(nullptr); 
     Services::ProvideFonts(nullptr);
