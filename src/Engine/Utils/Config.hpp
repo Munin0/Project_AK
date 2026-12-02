@@ -50,7 +50,8 @@ namespace ENG
           { "name",   m_title },
           { "screen",{{ "w", m_viewWidth  },{ "h", m_viewHeight } } },
           { "canvas",{{ "w", m_canvasWidth },{ "h", m_canvasHeight } } },
-          { "fullscreen",  m_eFullscreen }
+          { "fullscreen",  m_eFullscreen },
+          { "audio",{{ "music", m_musicVolume },{ "sfx", m_sfxVolume } } }
         };
       }
 
@@ -78,6 +79,11 @@ namespace ENG
           m_canvasHeight = it->value("h", m_canvasHeight);
         }
         m_eFullscreen = j.value("fullscreen", m_eFullscreen);
+        if (auto it = j.find("audio"); it != j.end() && it->is_object())
+        {
+          m_musicVolume = it->value("music", m_musicVolume);
+          m_sfxVolume   = it->value("sfx", m_sfxVolume);
+        }
       }
 
     public:
@@ -93,5 +99,9 @@ namespace ENG
       unsigned int  m_canvasHeight = 1080;
       /// @brief Whether the window runs in fullscreen mode.
       bool m_eFullscreen = false;
+      /// @brief Master volume of the music, in percent (0..100).
+      float m_musicVolume = 80.0f;
+      /// @brief Master volume of the sound effects, in percent (0..100).
+      float m_sfxVolume = 80.0f;
   };
 }

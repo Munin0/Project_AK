@@ -97,6 +97,9 @@ namespace ENG
       /// @brief Solid cells of the loaded map. Empty (0 x 0) if none.
       const CollisionGrid& GetCollision(void) const { return m_collision; }
 
+      /// @brief The tile maps, sorted by layer (tools: debug UI layer list).
+      const std::vector<TileMap>& GetTileMaps(void) const { return m_tileMaps; }
+
       /// @brief Whether there is nothing loaded (no tile maps and no collision).
       bool IsEmpty(void) const;
 

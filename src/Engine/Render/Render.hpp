@@ -32,6 +32,14 @@ namespace ENG
    *   window size. If the aspect ratio differs, the canvas leaves margins on two
    *   sides (no bars are drawn: the world still fills the whole window).
    *
+   * Game view (tools: the editor mode of the debug UI, F2): with
+   * SetGameView(true) the frame is drawn into an offscreen texture
+   * (GetGameViewTexture()) instead of the window, and the screen size becomes
+   * the size of that view (SetGameViewRect(): where a tool shows it inside the
+   * window). The cameras, the canvas, the clip rectangles and the mouse
+   * (GetMousePosition() is relative to the view) follow it, so scenes work
+   * the same in both cases. EndDraw() binds the window again for the tool.
+   *
    * Access the instance through Render::Get() and release it with
    * Render::Destroy() during engine shutdown.
    */
@@ -233,6 +241,51 @@ namespace ENG
        * @param[in] c Color to use.
        */
       void Clear(const Color& c);
+
+      /// @name Game view (offscreen)
+      /// @{
+      /**
+       * @brief Draws the game into an offscreen texture instead of the window.
+       *
+       * Takes effect in the next UpdateRender(). Turning it off frees the texture.
+       *
+       * @param[in] enabled true to draw offscreen (see the class description).
+       */
+      void SetGameView(bool enabled);
+
+      /// @brief Whether the game is drawn offscreen.
+      bool IsGameViewActive(void) const { return m_gameView; }
+
+      /**
+       * @brief Where the game view is shown inside the window, in logical pixels.
+       *
+       * Its size becomes the screen size from the next UpdateRender() (the
+       * texture is resized when it changes); its position converts the mouse.
+       *
+       * @param[in] windowRect Rectangle of the view in window coordinates.
+       */
+      void SetGameViewRect(const Rectangle& windowRect);
+
+      /// @brief The rectangle given to SetGameViewRect().
+      const Rectangle& GetGameViewRect(void) const { return m_gameViewRect; }
+
+      /**
+       * @brief Texture with the last frame of the game view (GL origin: bottom-left).
+       * @return The GL texture id, or 0 if the game view is off.
+       */
+      unsigned int GetGameViewTexture(void) const { return m_viewTexture; }
+
+      /**
+       * @brief Converts a window position to the game's screen position.
+       *
+       * The identity when the game is drawn on the window; with the game view,
+       * relative to the view's rectangle.
+       *
+       * @param[in] windowPos Position in window logical pixels.
+       * @return The position in screen space of the game (what cameras expect).
+       */
+      Vector2 WindowToScreen(const Vector2& windowPos) const;
+      /// @}
     protected:
       /// @brief Window width and height, in logical pixels (see GetScreenSize()).
       float m_windowsWidth = 0.0f, m_windowsHeight = 0.0f;
@@ -241,6 +294,19 @@ namespace ENG
       void UpdateWindowSize(void);
       /// @brief Recomputes m_canvasScale / m_canvasOffset from the window size.
       void UpdateCanvas(void);
+
+      /// @brief Creates / resizes the game view texture and framebuffer (pixels).
+      void UpdateGameViewTarget(int width, int height);
+
+      /// @brief Frees the game view texture and framebuffer.
+      void DestroyGameViewTarget(void);
+
+      bool         m_gameView      = false;          ///< Draw offscreen (SetGameView()).
+      Rectangle    m_gameViewRect{0.0f, 0.0f, 0.0f, 0.0f};  ///< Where the view is shown (window coords).
+      unsigned int m_viewFramebuffer = 0;            ///< FBO of the game view.
+      unsigned int m_viewTexture     = 0;            ///< Color texture of the FBO.
+      int          m_viewWidth       = 0;            ///< Texture size, pixels.
+      int          m_viewHeight      = 0;            ///< Texture size, pixels.
 
       /// @brief Last window size while not in fullscreen, in logical pixels.
       Vector2           m_windowedSize{0.0f, 0.0f};

@@ -1,6 +1,7 @@
 // | -------------------------------
 #include "SceneMap.hpp"
 // | -------------------------------
+#include "Engine/Debug/DebugView.hpp"
 #include "Engine/Map/CollisionGrid.hpp"
 #include "Engine/Map/MapData.hpp"
 #include "Engine/Map/MapLayerRules.hpp"
@@ -87,10 +88,11 @@ namespace ENG
   void SceneMap::Render(Batch& b, uint8_t minLayer, uint8_t maxLayer) const
   {
     b.SetMaterial(nullptr);
+    DebugView::NoteMap(this, b.GetCamera2D());   // debug overlays (collision grid); nothing in Release
 
     for (const auto& map : m_tileMaps)
     {
-      if (map.GetLayer() >= minLayer && map.GetLayer() < maxLayer)
+      if (map.GetLayer() >= minLayer && map.GetLayer() < maxLayer && !DebugView::IsLayerHidden(map.GetLayer()))
         map.Render(b);
     }
   }
