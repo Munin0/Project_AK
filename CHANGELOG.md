@@ -6,6 +6,22 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.07
+
+`Alpha 0.07 | bugfix > Overlapping widgets: DispatchPointer tells the objects below that the pointer is covered (Object::OnPointer(mouse, covered) + CoversPointer), so only the top widget shows hover; Widget::SetBlocksPointer(false) lets it through.`
+
+`Alpha 0.07 | feature > Anchors: Widget::SetAnchor(Anchor, offset) keeps a widget attached to a corner, edge or the center of its parent Panel or, for Screen widgets in the pool, of the real window (Render::GetCanvasView).`
+
+`Alpha 0.07 | feature > Panel: UI container that owns, updates, draws and gives the pointer to its child widgets (AddChild / GetChild / RemoveChild), with padding, clipping and click blocking; hiding or disabling it affects its children.`
+
+`Alpha 0.07 | feature > Batch clipping: PushClipRect / PopClipRect (nested, intersected) applied with glScissor at flush; Render::GetPixelSize.`
+
+`Alpha 0.07 | feature > Checkbox and Slider widgets; Widget::GetBackgroundRect lets a widget draw its style on part of its rectangle (box, track).`
+
+`Alpha 0.07 | change > MainMenu: "Opciones" button with an options Panel (fullscreen Checkbox, volume Sliders) and a version Label anchored to the window corner.`
+
+---
+
 ## Alpha 0.06
 
 `Alpha 0.06 | feature > Widget: common base of Button, Label and TextBox (one rectangle, states, WidgetStyle, SetEnabled, automatic re-layout).`

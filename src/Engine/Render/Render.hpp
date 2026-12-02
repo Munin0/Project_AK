@@ -140,6 +140,15 @@ namespace ENG
        */
       Vector2 GetWindowedSize(void) const;
       /**
+       * @brief Returns the size of the drawable area in real pixels (glViewport).
+       *
+       * Differs from GetScreenSize() on HiDPI / scaled displays. Used to turn
+       * clip rectangles into glScissor pixels (Batch::PushClipRect()).
+       *
+       * @return { width, height }, in pixels.
+       */
+      Vector2 GetPixelSize(void) const;
+      /**
        * @brief Tells whether the window is in fullscreen mode.
        *
        * @return true if the window is in fullscreen mode, false otherwise.
@@ -228,6 +237,8 @@ namespace ENG
 
       /// @brief Last window size while not in fullscreen, in logical pixels.
       Vector2           m_windowedSize{0.0f, 0.0f};
+      /// @brief Drawable size in real pixels (what glViewport gets).
+      Vector2           m_pixelSize{0.0f, 0.0f};
       /// @brief Reference resolution of Screen space.
       Vector2           m_canvasSize{1920.0f, 1080.0f};
       /// @brief Canvas units -> window pixels.

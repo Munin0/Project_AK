@@ -79,18 +79,33 @@ namespace ENG
        * To take a click, check it is yours first and then consume it, so the
        * objects below and the world do not get it:
        * @code
-       * if (CollisionPointRect(mouse, rect) &&
+       * if (!covered && CollisionPointRect(mouse, rect) &&
        *     PollEvent::Get().ConsumeMouseButtonPress(SDL_BUTTON_LEFT))
        *   Action();
        * @endcode
        *
-       * @param[in] mouse Mouse position in this object's RenderSpace: canvas
-       *                  units for Screen objects, world units (through the
-       *                  active camera) for World objects.
+       * @param[in] mouse   Mouse position in this object's RenderSpace: canvas
+       *                    units for Screen objects, world units (through the
+       *                    active camera) for World objects.
+       * @param[in] covered true if an object above already covers the pointer
+       *                    (see CoversPointer()): this one must not show hover.
        *
        * @warning Do not add or remove objects of the pool from here.
        */
-      virtual void OnPointer(const Vector2& mouse) { (void)mouse; }
+      virtual void OnPointer(const Vector2& mouse, bool covered) { (void)mouse; (void)covered; }
+
+      /**
+       * @brief Whether the object hides the pointer from the objects below it.
+       *
+       * Asked by ENG::DispatchPointer() right after OnPointer(): from the first
+       * object that returns true, the objects below get `covered = true`, so
+       * only the top one under the mouse shows hover. False by default (the
+       * pointer goes through); a Widget covers its rectangle.
+       *
+       * @param[in] mouse Mouse position in this object's RenderSpace.
+       * @return true if the object is under the pointer and covers what is below.
+       */
+      virtual bool CoversPointer(const Vector2& mouse) const { (void)mouse; return false; }
 
       /**
        * @brief Adds a component to the object.

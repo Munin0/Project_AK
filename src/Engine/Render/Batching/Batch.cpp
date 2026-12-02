@@ -23,6 +23,7 @@
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/type_ptr.hpp>
 // | ------------------------------------ |
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cmath>
@@ -162,14 +163,81 @@ namespace ENG
   void Batch::Begin()
   {
     StartBatch();
+    m_clipStack.clear();
     glDisable(GL_CULL_FACE);
     glDisable(GL_DEPTH_TEST);
+    glDisable(GL_SCISSOR_TEST);   // Render::Clear (glClear) must not be clipped
   }
   
   void Batch::End()
   {
     Flush();
     SetMaterial(nullptr);
+    if (!m_clipStack.empty())
+      LOG_ERROR(" | << Batch: PushClipRect without PopClipRect");
+    m_clipStack.clear();
+    glDisable(GL_SCISSOR_TEST);
+  }
+
+  void Batch::PushClipRect(const glm::vec4& rect)
+  {
+    Flush();   // what was batched before is not clipped by this rect
+    glm::vec4 clip = rect;
+    if (!m_clipStack.empty())
+    {
+      // Nested: only the part inside the current clip is visible.
+      const glm::vec4& top = m_clipStack.back();
+      const float x0 = std::max(clip.x, top.x);
+      const float y0 = std::max(clip.y, top.y);
+      const float x1 = std::min(clip.x + clip.z, top.x + top.z);
+      const float y1 = std::min(clip.y + clip.w, top.y + top.w);
+      clip = {x0, y0, std::max(0.0f, x1 - x0), std::max(0.0f, y1 - y0)};
+    }
+    m_clipStack.push_back(clip);
+  }
+
+  void Batch::PopClipRect()
+  {
+    if (m_clipStack.empty())
+    {
+      LOG_ERROR(" | << Batch: PopClipRect without PushClipRect");
+      return;
+    }
+    Flush();   // what was batched inside the clip is drawn with it
+    m_clipStack.pop_back();
+  }
+
+  void Batch::ApplyClip(const glm::mat4& proj) const
+  {
+    if (m_clipStack.empty())
+    {
+      glDisable(GL_SCISSOR_TEST);
+      return;
+    }
+
+    // Clip corners -> NDC -> window pixels (GL: origin at the bottom-left).
+    // The four corners, so a rotated camera still gets the box that contains them.
+    const glm::vec4& r         = m_clipStack.back();
+    const Vector2    pixelSize = Render::Get().GetPixelSize();
+    const glm::vec2  corners[4] = {{r.x, r.y}, {r.x + r.z, r.y}, {r.x, r.y + r.w}, {r.x + r.z, r.y + r.w}};
+    float minX = pixelSize.x, minY = pixelSize.y, maxX = 0.0f, maxY = 0.0f;
+    for (const glm::vec2& corner : corners)
+    {
+      const glm::vec4 ndc = proj * glm::vec4(corner, 0.0f, 1.0f);
+      const float px = (ndc.x / ndc.w * 0.5f + 0.5f) * pixelSize.x;
+      const float py = (ndc.y / ndc.w * 0.5f + 0.5f) * pixelSize.y;
+      minX = std::min(minX, px);
+      minY = std::min(minY, py);
+      maxX = std::max(maxX, px);
+      maxY = std::max(maxY, py);
+    }
+
+    const GLint x = static_cast<GLint>(std::floor(std::max(minX, 0.0f)));
+    const GLint y = static_cast<GLint>(std::floor(std::max(minY, 0.0f)));
+    const GLint w = std::max(0, static_cast<GLint>(std::ceil(maxX)) - x);
+    const GLint h = std::max(0, static_cast<GLint>(std::ceil(maxY)) - y);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(x, y, w, h);
   }
 
   void Batch::SetMaterial(Shader* material)
@@ -226,6 +294,7 @@ namespace ENG
 
     // Update all tempo
     UpdateFrameData(proj);
+    ApplyClip(proj);
 
     // Push vertex to VRam
     uint32_t dataSize = (uint32_t)((uint8_t*)m_vertexBufferPtr - (uint8_t*)m_vertexBufferBase);

@@ -158,6 +158,7 @@ namespace ENG
     int pw = 0, ph = 0;
     SDL_GetWindowSizeInPixels(this->m_window, &pw, &ph);
     glViewport(0, 0, pw, ph);
+    m_pixelSize = {static_cast<float>(pw), static_cast<float>(ph)};
 
     // Keep the active camera's viewport in sync with the window, so changing
     // the window size or toggling fullscreen does not stretch or cut the view.
@@ -228,6 +229,11 @@ namespace ENG
   Vector2 Render::GetWindowedSize(void) const
   {
     return m_windowedSize;
+  }
+
+  Vector2 Render::GetPixelSize(void) const
+  {
+    return m_pixelSize;
   }
 
   // | ----------------------------------- UI canvas
