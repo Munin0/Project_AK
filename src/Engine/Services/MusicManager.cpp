@@ -8,6 +8,7 @@
 #include "SDL3/SDL_properties.h"
 #include "SDL3_mixer/SDL_mixer.h"
 // | -------------------------------
+#include <algorithm>
 #include <string>
 // | -------------------------------
 
@@ -38,7 +39,7 @@ namespace ENG
     MIX_StopTrack(p.track, 0);
   }
 
-  void MusicManager::LoadMusic(const std::string& path, const std::string& key, SDL_PropertiesID _options)
+  void MusicManager::LoadMusic(const std::string& path, const std::string& key, SDL_PropertiesID options)
   {
     if (m_music.contains(key))
     {
@@ -51,7 +52,7 @@ namespace ENG
     mT.audio = MIX_LoadAudio(this->m_mixer, pathComplete.string().c_str(), false);
     if (!mT.audio)
       LOG_ERROR(std::string(" | << MIX_LoadAudio failed: ") + SDL_GetError());
-    mT.options = _options;
+    mT.options = options;
     mT.track = MIX_CreateTrack(m_mixer);
     MIX_SetTrackAudio(mT.track, mT.audio);
 
@@ -64,32 +65,52 @@ namespace ENG
     return m_music.contains(key);
   }
 
+  bool MusicManager::UnloadMusic(const std::string& key)
+  {
+    auto it = m_music.find(key);
+    if (it == m_music.end())
+    {
+      LOG_ERROR(" | << Can't find music >UnloadMusic(): " + key);
+      return false;
+    }
+
+    // The track only points to the audio: destroy the track first, then the audio.
+    auto& mT = it->second;
+    MIX_StopTrack(mT.track, 0);
+    MIX_DestroyTrack(mT.track);
+    MIX_DestroyAudio(mT.audio);
+
+    if (m_current == key)
+      m_current.clear();
+    m_music.erase(it);
+    return true;
+  }
+
   float MusicManager::GetVolume(const std::string& key) const
   {
     auto it = m_music.find(key);
     if (it == m_music.end())
     {
-      LOG_ERROR( " | << Can't found music >GetVolume(): " + key);
+      LOG_ERROR(" | << Can't find music >GetVolume(): " + key);
       return -1.0f;
     }
-    auto& m = it->second; 
-    return m.volume * 100.0f;
+    return it->second.volume * 100.0f;
   }
 
-  void MusicManager::SetVolume(const std::string& key, float _volume)
+  void MusicManager::SetVolume(const std::string& key, float volume)
   {
-    if(_volume < 0.0f)
-      _volume = 0.0f;
-    if(_volume > 1000.0f)
-      _volume = 1000.0f;
     auto it = m_music.find(key);
-    if(it == m_music.end())
+    if (it == m_music.end())
+    {
+      LOG_ERROR(" | << Can't find music >SetVolume(): " + key);
       return;
+    }
 
-    auto& foo = it->second;
-    foo.volume = _volume * 0.01;
-    if(!MIX_SetTrackGain(foo.track, foo.volume))
-      LOG_INFO(" | << Error " + (std::string)SDL_GetError());
+    // Percent (0..100) -> SDL_mixer gain (0..1): never louder than the file.
+    auto& mT  = it->second;
+    mT.volume = std::clamp(volume, 0.0f, 100.0f) * 0.01f;
+    if (!MIX_SetTrackGain(mT.track, mT.volume))
+      LOG_ERROR(std::string(" | << MIX_SetTrackGain failed: ") + SDL_GetError());
   }
 
   void MusicManager::Clear()

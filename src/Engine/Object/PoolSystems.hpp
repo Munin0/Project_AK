@@ -12,12 +12,12 @@
  * @brief Systems that run every object of an ObjectPool: update, pointer, render.
  *
  * Free functions, not ObjectPool methods: the pool is only a container and
- * does not need to know the Batcher, the camera or the input. A scene calls
+ * does not need to know the Batch, the camera or the input. A scene calls
  * them on its m_pool:
  * @code
  * void MyScene::Inputs(float dt) { ENG::DispatchPointer(m_pool); ... }
  * void MyScene::Update(float dt) { ENG::UpdateObjects(m_pool, dt); }
- * void MyScene::Render(ENG::Batcher& b) { ENG::RenderObjects(m_pool, b); }
+ * void MyScene::Render(ENG::Batch& b) { ENG::RenderObjects(m_pool, b); }
  * @endcode
  *
  * @warning While any of them runs, objects must not be added to or removed
@@ -40,9 +40,9 @@ namespace ENG
    *
    * Calls Object::OnPointer() on every visible object, in the reverse of the
    * draw order (top layer first), so the UI gets the mouse before the world.
-   * Each object gets the mouse in its own RenderSpace: screen pixels for
-   * Screen objects, converted with the batcher's active camera for World
-   * objects (as they are drawn).
+   * Each object gets the mouse in its own RenderSpace: canvas units for
+   * Screen objects (Render::WindowToCanvas), converted with the batcher's
+   * active camera for World objects (as they are drawn).
    *
    * It does not consume anything itself: an object takes a click with
    * PollEvent::ConsumeMouseButtonPress(), and from then on the objects below
@@ -71,9 +71,9 @@ namespace ENG
    * camera; the active camera is restored at the end.
    *
    * @param[in,out] pool Objects to draw.
-   * @param[in,out] b    Batcher that collects the draw data of this frame.
+   * @param[in,out] b    Batch that collects the draw data of this frame.
    */
-  [[maybe_unused]] void RenderObjects(ObjectPool& pool, Batcher& b);
+  [[maybe_unused]] void RenderObjects(ObjectPool& pool, Batch& b);
 
   /**
    * @brief Draws the objects of the pool whose layer is in [minLayer, maxLayer).
@@ -89,9 +89,9 @@ namespace ENG
    * Otherwise the same as RenderObjects(pool, b).
    *
    * @param[in,out] pool     Objects to draw.
-   * @param[in,out] b        Batcher that collects the draw data of this frame.
+   * @param[in,out] b        Batch that collects the draw data of this frame.
    * @param[in]     minLayer First layer to draw (included).
    * @param[in]     maxLayer Layer where the range ends (excluded).
    */
-  [[maybe_unused]] void RenderObjects(ObjectPool& pool, Batcher& b, uint8_t minLayer, uint8_t maxLayer);
+  [[maybe_unused]] void RenderObjects(ObjectPool& pool, Batch& b, uint8_t minLayer, uint8_t maxLayer);
 }

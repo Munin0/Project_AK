@@ -18,7 +18,7 @@ namespace ENG
    * @p grid. Works for orthogonal and isometric grids.
    *
    * The resolution moves the object back towards
-   * ITransform::m_prev_position, so move it with Object::SetPosition(x, y)
+   * ITransform::m_prevPosition, so move it with Object::SetPosition(x, y)
    * (which stores the previous position) before calling this.
    *
    * @param[in,out] object     Object to test. If @p resolution is true and a
@@ -33,24 +33,13 @@ namespace ENG
   [[maybe_unused]] bool CollisionObjectGrid(Object& object, const CollisionGrid& grid, bool resolution);
 
   /**
-   * @brief Checks whether two objects collide using their AABBs, and can
-   *        optionally resolve the collision.
-   *
-   * AABB stands for axis-aligned bounding box.
-   *
-   * @param[in,out] source     Object that is tested. If @p resolution is true,
-   *                           it may be modified to resolve the collision.
-   * @param[in,out] target     Object that @p source is tested against.
-   * @param[in]     resolution true to resolve the collision when it happens,
-   *                           false to only detect it.
-   * @return true if the objects collide, false otherwise.
-   */
-  [[maybe_unused]] bool CollisionAABB(Object& source, Object& target, bool resolution);
-
-  /**
    * @brief Checks whether two bounding boxes overlap.
    *
-   * Only detects the collision: it does not modify the boxes.
+   * AABB stands for axis-aligned bounding box. Uses the boxes' own position
+   * (object position + offset, see IBoundingBox::Update), so keep them in
+   * sync by moving objects with Object::SetPosition. Only detects the
+   * collision: it does not modify the boxes. To resolve it, the caller moves
+   * the object (e.g. back to ITransform::m_prevPosition with SetPosition).
    *
    * @param[in] source First bounding box.
    * @param[in] target Second bounding box.
@@ -88,13 +77,43 @@ namespace ENG
   [[maybe_unused]] bool CollisionCircle(const Circle& a, const Circle& b);
 
   /**
-   * @brief Checks A Tilemap of Collisions vs a Entity->ICircleBox.
+   * @brief Checks a circle against the solid cells of a CollisionGrid.
    *
-   * @param[in] grid Collision grid.
-   * @param[in] Entity ICircleBox.
-   * @return true if has a collision and resolver, false otherwise.
+   * The circle is the ICircleBox center (world coordinates) and radius; the
+   * ICircleBox is not moved by Object::SetPosition, so the caller keeps it up
+   * to date. Works with orthogonal and isometric grids (each cell is tested
+   * with its real shape: rectangle or diamond). Cells outside the grid count
+   * as solid, like CollisionGrid::IsSolid(). Only touching is not a collision.
+   *
+   * @param[in] grid      Collision grid of the map.
+   * @param[in] circleBox Circle to test.
+   * @return true if the circle overlaps at least one solid cell.
    */
   [[maybe_unused]] bool CollisionTileToCircle(const CollisionGrid& grid, const ICircleBox& circleBox);
+
+  /**
+   * @brief Same test, and also computes how to push the circle out of the walls.
+   *
+   * @p push is the displacement that separates the circle from every solid
+   * cell it overlaps (cells are resolved one after another, so corners and
+   * corridors work). It is {0, 0} when there is no collision. Nothing is
+   * moved: add @p push to the object position and to the ICircleBox center.
+   *
+   * @code
+   * ENG::Vector2 push;
+   * if (ENG::CollisionTileToCircle(m_map.GetCollision(), *circle, push))
+   * {
+   *   player->SetPosition(player->GetPosition() + push);
+   *   circle->Update(circle->GetPosition() + push);
+   * }
+   * @endcode
+   *
+   * @param[in]  grid      Collision grid of the map.
+   * @param[in]  circleBox Circle to test.
+   * @param[out] push      Displacement that resolves the collision.
+   * @return true if the circle overlapped at least one solid cell.
+   */
+  [[maybe_unused]] bool CollisionTileToCircle(const CollisionGrid& grid, const ICircleBox& circleBox, Vector2& push);
 
   [[maybe_unused]] bool CollisionRectTriangle(const ENG::Rectangle& rect, const ENG::Triangle& triangle);
 

@@ -13,7 +13,8 @@ namespace ENG
    * @brief Basic engine/window configuration that can be saved to and loaded from JSON.
    *
    * EngineConfig holds the settings needed to create the application window:
-   * title, resolution and fullscreen mode. It can be serialized with Save()
+   * title, resolution, fullscreen mode and the size of the UI canvas
+   * (the reference resolution of RenderSpace::Screen, see Render::GetCanvasSize()). It can be serialized with Save()
    * and restored with Load().
    *
    * JSON layout:
@@ -21,6 +22,7 @@ namespace ENG
    * {
    *   "name": "My Game",
    *   "screen": { "w": 1280, "h": 720 },
+   *   "canvas": { "w": 1920, "h": 1080 },
    *   "fullscreen": false
    * }
    * @endcode
@@ -39,7 +41,7 @@ namespace ENG
        * @brief Serializes this configuration to JSON.
        *
        * @return A JSON object with the keys "name", "screen" (with "w" and
-       *         "h") and "fullscreen".
+       *         "h"), "canvas" (with "w" and "h") and "fullscreen".
        */
 
       nlohmann::json Save()
@@ -47,6 +49,7 @@ namespace ENG
         return {
           { "name",   m_title },
           { "screen",{{ "w", m_viewWidth  },{ "h", m_viewHeight } } },
+          { "canvas",{{ "w", m_canvasWidth },{ "h", m_canvasHeight } } },
           { "fullscreen",  m_eFullscreen }
         };
       }
@@ -69,17 +72,26 @@ namespace ENG
           m_viewWidth  = it->value("w", m_viewWidth);
           m_viewHeight = it->value("h", m_viewHeight);
         }
+        if (auto it = j.find("canvas"); it != j.end() && it->is_object())
+        {
+          m_canvasWidth  = it->value("w", m_canvasWidth);
+          m_canvasHeight = it->value("h", m_canvasHeight);
+        }
         m_eFullscreen = j.value("fullscreen", m_eFullscreen);
       }
 
     public:
       /// @brief Title of the window.
       std::string   m_title      = "";
-      /// @brief Width of the screen (window), in pixels.
+      /// @brief Width of the window in windowed mode, in pixels.
       unsigned int  m_viewWidth  = 0;
-      /// @brief Height of the screen (window), in pixels.
+      /// @brief Height of the window in windowed mode, in pixels.
       unsigned int  m_viewHeight = 0;
+      /// @brief Width of the UI canvas (reference resolution of Screen space).
+      unsigned int  m_canvasWidth  = 1920;
+      /// @brief Height of the UI canvas (reference resolution of Screen space).
+      unsigned int  m_canvasHeight = 1080;
       /// @brief Whether the window runs in fullscreen mode.
-      bool m_eFullscreen;
+      bool m_eFullscreen = false;
   };
 }

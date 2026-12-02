@@ -4,7 +4,9 @@
 #include "Engine/Services/KeyHash.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
+#include "nlohmann/detail/macro_scope.hpp"
 #include "nlohmann/json.hpp"
+#include "nlohmann/json_fwd.hpp"
 // | -------------------------------
 #include <cstdint>
 #include <functional>
@@ -106,18 +108,18 @@ namespace ENG
     /// @brief Current position.
     Vector2 m_position{0.0f, 0.0f};
     /// @brief Position in the previous frame.
-    Vector2 m_prev_position{0.0f, 0.0f};
+    Vector2 m_prevPosition{0.0f, 0.0f};
     /// @brief Current velocity.
     Vector2 m_velocity{0.0f, 0.0f};
     /// @brief Direction the object is facing or moving in.
     Vector2 m_direction{0.0f, 0.0f};
     /// @brief Direction in the previous frame.
-    Vector2 m_prev_direction{0.0f, 0.0f};
+    Vector2 m_prevDirection{0.0f, 0.0f};
     /// @brief Rotation angle of the object.
     float   m_angle = 0.0f;
     /// @brief Enables JSON conversion of all the members. Missing keys keep
     ///        their default value, so older saves still load.
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ITransformData, m_position,m_prev_position,m_velocity,m_direction,m_prev_direction,m_angle)
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ITransformData, m_position,m_prevPosition,m_velocity,m_direction,m_prevDirection,m_angle)
   };
 
   /**
@@ -262,7 +264,7 @@ namespace ENG
       void from_json();
     private:
       /// @brief Stored object states, indexed by key.
-      std::unordered_map<std::string, ObjectState, StringHash, std::equal_to<>> m_objectSates;
+      std::unordered_map<std::string, ObjectState, StringHash, std::equal_to<>> m_objectStates;
       /// @brief JSON document used to write to and read from disk.
       nlohmann::json data;
   };

@@ -84,8 +84,10 @@ namespace ENG
     return nullptr;
   }
 
-  void SceneMap::Render(Batcher& b, uint8_t minLayer, uint8_t maxLayer) const
+  void SceneMap::Render(Batch& b, uint8_t minLayer, uint8_t maxLayer) const
   {
+    b.SetMaterial(nullptr);
+
     for (const auto& map : m_tileMaps)
     {
       if (map.GetLayer() >= minLayer && map.GetLayer() < maxLayer)

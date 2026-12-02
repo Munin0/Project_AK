@@ -1,9 +1,9 @@
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #pragma once
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Engine/Object/Object.hpp"
 #include "Engine/Render/Batching/RenderEntry.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +11,7 @@
 #include <utility>
 #include <unordered_map>
 #include <vector>
-/// | ------------------------------------ |
+// | ------------------------------------ |
 
 namespace ENG
 {
@@ -49,22 +49,22 @@ namespace ENG
   {
     private:
       /// @brief Objects owned by the pool, stored contiguously.
-      std::vector<std::unique_ptr<ENG::Object>> dense;
+      std::vector<std::unique_ptr<ENG::Object>> m_dense;
 
       /// @brief ID of each object of `dense`, in the same order.
-      std::vector<ObjectID>                     denseID;
+      std::vector<ObjectID>                     m_denseID;
 
       /// @brief Position in `dense` of the object with each ID.
-      std::unordered_map<ObjectID, size_t>      sparse;
+      std::unordered_map<ObjectID, size_t>      m_sparse;
 
       /// @brief Cached render queue built by Sort().
-      std::vector<ENG::RenderEntry> renderQueue;
+      std::vector<ENG::RenderEntry> m_renderQueue;
 
       /// @brief ID that will be given to the next added object.
-      ObjectID nextID = 1;
+      ObjectID m_nextID = 1;
 
       /// @brief Whether `renderQueue` is up to date with the objects of the pool.
-      bool sortedQueue = false;
+      bool m_sortedQueue = false;
 
     public:
       /**
@@ -86,16 +86,29 @@ namespace ENG
        */
       const std::vector<RenderEntry>& Sort()
       {
-        if(!sortedQueue)
+        if (m_sortedQueue)
         {
-          renderQueue.clear();
-          for (ENG::ObjectID id : denseID)
+          for (const RenderEntry& e : m_renderQueue)
+          {
+            const Object* obj = Get(e.m_id);
+            if (obj->GetLayer() != e.m_layer || obj->GetRenderSpace() != e.m_space || obj->GetShader() != e.m_shader)
+            {
+              m_sortedQueue = false;
+              break;
+            }
+          }
+        }
+
+        if(!m_sortedQueue)
+        {
+          m_renderQueue.clear();
+          for (ENG::ObjectID id : m_denseID)
           {
             auto obj = Get(id);
-            renderQueue.push_back({ id, obj->GetLayer(), obj->GetRenderSpace(), obj->GetShader()});
+            m_renderQueue.push_back({ id, obj->GetLayer(), obj->GetRenderSpace(), obj->GetShader()});
           }
 
-          std::stable_sort(renderQueue.begin(), renderQueue.end(),
+          std::stable_sort(m_renderQueue.begin(), m_renderQueue.end(),
             [](const ENG::RenderEntry& a, const ENG::RenderEntry& b)
           {
             // layer -> space -> shader: inside a layer, World and Screen objects are
@@ -106,9 +119,9 @@ namespace ENG
               return a.m_space < b.m_space;
             return a.m_shader < b.m_shader;
           });
-          sortedQueue = true;
+          m_sortedQueue = true;
         }
-        return renderQueue;
+        return m_renderQueue;
       }
 
       /**
@@ -121,14 +134,14 @@ namespace ENG
        */
       ObjectID Add(std::unique_ptr<Object> obj)
       {
-        ObjectID id = nextID++;
-        size_t index = dense.size();
+        ObjectID id = m_nextID++;
+        size_t index = m_dense.size();
 
-        dense.push_back(std::move(obj));
-        denseID.push_back(id);
-        sparse[id] = index;
+        m_dense.push_back(std::move(obj));
+        m_denseID.push_back(id);
+        m_sparse[id] = index;
 
-        sortedQueue = false;
+        m_sortedQueue = false;
         return id;
       }
 
@@ -142,10 +155,10 @@ namespace ENG
        */
       ENG::Object* Get(ObjectID id)
       {
-        auto it = sparse.find(id);
-        if (it == sparse.end())
+        auto it = m_sparse.find(id);
+        if (it == m_sparse.end())
           return nullptr;
-        return dense[it->second].get();
+        return m_dense[it->second].get();
       }
 
       /**
@@ -160,7 +173,7 @@ namespace ENG
        */
       const std::vector<ObjectID>& GetAllIDs() const
       {
-        return denseID;
+        return m_denseID;
       }
 
       /**
@@ -174,23 +187,23 @@ namespace ENG
        */
       void Remove(ObjectID id)
       {
-        auto it = sparse.find(id);
-        if (it == sparse.end()) return;
+        auto it = m_sparse.find(id);
+        if (it == m_sparse.end()) return;
 
         size_t index     = it->second;
-        size_t lastIndex = dense.size() - 1;
+        size_t lastIndex = m_dense.size() - 1;
 
-        std::swap(dense[index],    dense[lastIndex]);
-        std::swap(denseID[index], denseID[lastIndex]);
+        std::swap(m_dense[index],    m_dense[lastIndex]);
+        std::swap(m_denseID[index], m_denseID[lastIndex]);
 
         if(index != lastIndex)
-          sparse[denseID[index]] = index;
+          m_sparse[m_denseID[index]] = index;
 
-        dense.back().reset();
-        dense.pop_back();
-        denseID.pop_back();
-        sparse.erase(id);
-        sortedQueue = false;
+        m_dense.back().reset();
+        m_dense.pop_back();
+        m_denseID.pop_back();
+        m_sparse.erase(id);
+        m_sortedQueue = false;
       }
 
       /**
@@ -203,12 +216,11 @@ namespace ENG
        */
       void Clear()
       {
-        dense.clear();
-        denseID.clear();
-        sparse.clear();
-        renderQueue.clear();
-        sortedQueue = false;
-        nextID = 1;
+        m_dense.clear();
+        m_denseID.clear();
+        m_sparse.clear();
+        m_renderQueue.clear();
+        m_sortedQueue = false;
       }
 
       /**
@@ -219,7 +231,7 @@ namespace ENG
        */
       void InvalidateQueue()
       {
-        sortedQueue = false;
+        m_sortedQueue = false;
       }
 
       /**
@@ -228,7 +240,7 @@ namespace ENG
        */
       int Size() const
       {
-        return dense.size();
+        return m_dense.size();
       }
   };
 

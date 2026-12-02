@@ -1,14 +1,14 @@
-/// | -------------------------------
+// | -------------------------------
 #pragma once
-/// | -------------------------------
+// | -------------------------------
 #include "Engine/Component/Component.hpp"
 #include "Engine/Object/Object.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Text/Font/Font.hpp"
 #include "Engine/Utils/Vector2.hpp"
-/// | -------------------------------
+// | -------------------------------
 #include <string>
-/// | -------------------------------
+// | -------------------------------
 
 namespace ENG
 {
@@ -51,9 +51,9 @@ namespace ENG
        * Does nothing if the text has no font. Uses the IColor component as the
        * text color, or white if the object has none.
        *
-       * @param[in,out] b Batcher that collects the draw data of this frame.
+       * @param[in,out] b Batch that collects the draw data of this frame.
        */
-      void Draw(Batcher& b) const override;
+      void Draw(Batch& b) const override;
 
       /**
        * @brief Updates the text object once per frame.

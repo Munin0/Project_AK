@@ -10,6 +10,7 @@
 #include <exception>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,15 +23,24 @@ namespace ENG
     m_csv.clear();
   }
 
-  void CSVManager::Load(const std::string& path, const std::string& key, int colID, int rowID)
+  bool CSVManager::Load(const std::string& path, const std::string& key, int colID, int rowID)
   {
     if(m_csv.contains(key))
     {
-      // LOG_ERROR(" | << CSV already loaded: " + key + " | " + path);
-      return;
+      return false;
     }
     auto p = Path::Get().AssetsPath / path;
-    m_csv[key] = std::move(std::make_unique<rapidcsv::Document>(p.string(), rapidcsv::LabelParams(colID, rowID)));
+
+    try
+    {
+      m_csv[key] = std::make_unique<rapidcsv::Document>(p.string(),rapidcsv::LabelParams(colID, rowID));
+      return true;
+    }
+    catch (const std::exception& e)
+    {
+      LOG_ERROR(" | << CSV not loaded [" + key + "] " + p.string() + ": " + e.what());
+      return false;
+    }
   }
 
   rapidcsv::Document* CSVManager::GetDoc(const std::string& key)
@@ -49,14 +59,17 @@ namespace ENG
   {
     auto csv = GetDoc(key);
     if (!csv)
-        return " | << [CSV_NOT_FOUND: " + key + "]";
+    {
+      return "##ERROR##";
+    }
     try
     {
       return csv->GetCell<std::string>(language, dialog);
     }
     catch (const std::exception&)
     {
-      return " | << [MISSING_TEXT: " + dialog + "/" + language + "]";
+      LOG_ERROR(" | << Text not found, CSV '" + key + "': " + dialog + " / " + language);
+      return "##ERROR##";
     }
   }
 
@@ -69,16 +82,23 @@ namespace ENG
 
     try
     {
-      auto fromIndx = csv->GetRowIdx(from);
-      auto whereIndx = csv->GetRowIdx(where);
-      dialogs.reserve(whereIndx - fromIndx + 1);
+      // GetRowIdx does not throw: it returns -1 for an unknown label.
+      const int fromIndx = csv->GetRowIdx(from);
+      const int whereIndx = csv->GetRowIdx(where);
+      if(fromIndx < 0 || whereIndx < 0 || whereIndx < fromIndx)
+      {
+        throw std::invalid_argument("invalid range");
+      }
+      dialogs.reserve(static_cast<size_t>(whereIndx - fromIndx + 1));
 
-      for (size_t i = fromIndx; i <= whereIndx; ++i)
-        dialogs.push_back(csv->GetCell<std::string>(language, i)); // <- texto, no el doc
+      for (int i = fromIndx; i <= whereIndx; ++i)
+        dialogs.push_back(csv->GetCell<std::string>(language, static_cast<size_t>(i)));
     }
-    catch (const std::exception&)
+    catch (const std::exception& e)
     {
-      LOG_ERROR(" | << Range invalid, CSV: '" + key + "': " + from + " -> " + where);
+      // Unknown label or language: return nothing rather than a half-filled range.
+      LOG_ERROR(" | << Range invalid, CSV '" + key + "': " + from + " -> " + where + " (" + e.what() + ")");
+      dialogs.clear();
     }
     return dialogs;
   }

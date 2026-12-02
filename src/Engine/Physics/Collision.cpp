@@ -14,6 +14,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 // | -------------------------------
 
 namespace ENG
@@ -23,9 +24,9 @@ namespace ENG
     IBoundingBox* box = object.GetComponent<ENG::IBoundingBox>();
     if (!box) return false;
 
-    /// Para colisionar con el mapa se usa el frame completo del sprite (si lo
-    /// hay) en vez de la caja: la caja puede ser mas pequena y estar centrada
-    /// para el combate, pero los muros deben seguir bloqueando igual.
+    // Para colisionar con el mapa se usa el frame completo del sprite (si lo
+    // hay) en vez de la caja: la caja puede ser mas pequena y estar centrada
+    // para el combate, pero los muros deben seguir bloqueando igual.
     Vector2 size   = box->GetSize();
     Vector2 boxPos = box->GetPosition();
     if (auto* sprite = object.GetComponent<ENG::ISprite>())
@@ -55,7 +56,7 @@ namespace ENG
     if (resolution)
     {
       const Vector2 cur  = object.GetPosition();
-      const Vector2 prev = object.GetTransform().m_prev_position;
+      const Vector2 prev = object.GetTransform().m_prevPosition;
 
       Vector2 tryX = {prev.x, cur.y};
       Vector2 tryY = {cur.x,  prev.y};
@@ -70,32 +71,6 @@ namespace ENG
     return true;
   }
 
-  bool CollisionAABB(Object& source, Object& target, bool resolution)
-  {
-    Vector2 posA = source.GetPosition(), posB = target.GetPosition();
-    auto* boxA = source.GetComponent<IBoundingBox>();
-    auto* boxB = target.GetComponent<IBoundingBox>();
-
-    if (!boxA || !boxB)
-      return false;
-
-    auto dimA = boxA->GetSize();
-    auto dimB = boxB->GetSize();
-    bool r = (posA.x < posB.x + dimB.x &&
-              posA.x + dimA.x > posB.x &&
-              posA.y < posB.y + dimB.y &&
-              posA.y + dimA.y > posB.y
-    );
-
-    if(r && resolution)
-    {
-      auto& p = source.GetTransform();
-      p.m_position = p.m_prev_position;
-    }
-
-    return r;
-  }
-
   bool CollisionAABB(const IBoundingBox& source, const IBoundingBox& target)
   {
     const Vector2 posA  = source.GetPosition();
@@ -103,7 +78,6 @@ namespace ENG
     const Vector2 dimA = source.GetSize();
     const Vector2 dimB = target.GetSize();
 
-    
     return (posA.x < posB.x + dimB.x &&
             posA.x + dimA.x > posB.x &&
             posA.y < posB.y + dimB.y &&
@@ -128,32 +102,140 @@ namespace ENG
     return distSq <= (radiusSum * radiusSum);
   }
 
-  bool CollisionTileToCircle(const CollisionGrid& grid, const ICircleBox& circleBox)
+  namespace
   {
-    Vector2 pos = circleBox.GetPosition();
-    float r = circleBox.GetRadius();
-    int c0 = (int)std::floor(pos.x - r), c1 = (int)std::floor(pos.x + r);
-    int r0 = (int)std::floor(pos.y - r), r1 = (int)std::floor(pos.y + r);
+    /// @brief Push that moves a circle out of a convex quad (vertices in order).
+    /// @return false if they don't overlap (touching is not overlapping).
+    bool PushCircleOutOfQuad(const std::array<glm::vec2, 4>& quad, glm::vec2 center, float radius,
+                             glm::vec2& push)
+    {
+      const glm::vec2 centroid = (quad[0] + quad[1] + quad[2] + quad[3]) * 0.25f;
 
+      bool      inside       = true;
+      float     bestDist2    = std::numeric_limits<float>::max();
+      glm::vec2 bestPoint    = quad[0];
+      glm::vec2 bestNormal   = {0.0f, -1.0f};
+
+      for (size_t i = 0; i < quad.size(); ++i)
+      {
+        const glm::vec2 a = quad[i];
+        const glm::vec2 b = quad[(i + 1) % quad.size()];
+        const glm::vec2 edge = b - a;
+        const float edgeLen2 = glm::dot(edge, edge);
+        if (edgeLen2 <= 0.0f)
+          continue;
+
+        // Outward normal of the edge (away from the centroid).
+        glm::vec2 normal = {edge.y, -edge.x};
+        if (glm::dot(normal, a - centroid) < 0.0f)
+          normal = -normal;
+        normal = glm::normalize(normal);
+
+        if (glm::dot(normal, center - a) > 0.0f)
+          inside = false;
+
+        // Closest point of this edge to the center.
+        const float t = std::clamp(glm::dot(center - a, edge) / edgeLen2, 0.0f, 1.0f);
+        const glm::vec2 point = a + edge * t;
+        const glm::vec2 d = center - point;
+        const float dist2 = glm::dot(d, d);
+        if (dist2 < bestDist2)
+        {
+          bestDist2  = dist2;
+          bestPoint  = point;
+          bestNormal = normal;
+        }
+      }
+
+      constexpr float EPS  = 1e-6f;
+      // Overlaps smaller than this are "touching": a circle that was just
+      // pushed out (dist == radius up to rounding) must not hit again.
+      constexpr float SLOP = 1e-3f;
+      const float dist = std::sqrt(bestDist2);
+
+      if (inside)
+      {
+        // Center inside the cell: leave through the nearest edge.
+        const glm::vec2 dir = dist > EPS ? (bestPoint - center) / dist : bestNormal;
+        push = dir * (dist + radius);
+        return true;
+      }
+
+      if (dist >= radius - SLOP)
+        return false;
+
+      const glm::vec2 dir = dist > EPS ? (center - bestPoint) / dist : bestNormal;
+      push = dir * (radius - dist);
+      return true;
+    }
+  }
+
+  bool CollisionTileToCircle(const CollisionGrid& grid, const ICircleBox& circleBox, Vector2& push)
+  {
+    push = {0.0f, 0.0f};
+
+    const float radius = circleBox.GetRadius();
+    const glm::vec2 cellSize = grid.GetCellSize();
+    if (radius <= 0.0f || cellSize.x <= 0.0f || cellSize.y <= 0.0f)
+      return false;
+
+    const glm::vec2 start  = circleBox.GetPosition();
+    glm::vec2       center = start;
+
+    // Cells under the circle's bounding box (its 4 corners in grid space, so
+    // it also works for isometric grids).
+    const Vector2 corners[4] = {
+      grid.WorldToGrid({center.x - radius, center.y - radius}),
+      grid.WorldToGrid({center.x + radius, center.y - radius}),
+      grid.WorldToGrid({center.x - radius, center.y + radius}),
+      grid.WorldToGrid({center.x + radius, center.y + radius}),
+    };
+    float minCol = corners[0].x, maxCol = corners[0].x;
+    float minRow = corners[0].y, maxRow = corners[0].y;
+    for (const Vector2& c : corners)
+    {
+      minCol = std::min(minCol, c.x);
+      maxCol = std::max(maxCol, c.x);
+      minRow = std::min(minRow, c.y);
+      maxRow = std::max(maxRow, c.y);
+    }
+    const int c0 = static_cast<int>(std::floor(minCol)), c1 = static_cast<int>(std::floor(maxCol));
+    const int r0 = static_cast<int>(std::floor(minRow)), r1 = static_cast<int>(std::floor(maxRow));
+
+    bool hit = false;
     for (int row = r0; row <= r1; ++row)
     {
       for (int col = c0; col <= c1; ++col)
       {
-        if (!grid.IsSolid(col, row)) continue;
+        if (!grid.IsSolid(col, row))
+          continue;
 
-        float cx = std::clamp(pos.x, (float)col, (float)col + 1.0f);
-        float cy = std::clamp(pos.y, (float)row, (float)row + 1.0f);
-        Vector2 d = { pos.x - cx, pos.y - cy };
-        float dist2 = d.x * d.x + d.y * d.y;
+        // Cell shape in world space: rectangle (orthogonal) or diamond (isometric).
+        const std::array<glm::vec2, 4> quad = {
+          glm::vec2(grid.GridToWorld(static_cast<float>(col),     static_cast<float>(row))),
+          glm::vec2(grid.GridToWorld(static_cast<float>(col + 1), static_cast<float>(row))),
+          glm::vec2(grid.GridToWorld(static_cast<float>(col + 1), static_cast<float>(row + 1))),
+          glm::vec2(grid.GridToWorld(static_cast<float>(col),     static_cast<float>(row + 1))),
+        };
 
-        if (dist2 < r * r && dist2 > 0.0001f)
+        glm::vec2 cellPush;
+        if (PushCircleOutOfQuad(quad, center, radius, cellPush))
         {
-          float dist = std::sqrt(dist2);
-          pos += d / dist * (r - dist);
+          center += cellPush;   // resolve this cell before testing the next one
+          hit = true;
         }
       }
     }
-    return false;
+
+    const glm::vec2 total = center - start;
+    push = {total.x, total.y};
+    return hit;
+  }
+
+  bool CollisionTileToCircle(const CollisionGrid& grid, const ICircleBox& circleBox)
+  {
+    Vector2 push;
+    return CollisionTileToCircle(grid, circleBox, push);
   }
 
   bool CollisionRectTriangle(const ENG::Rectangle& rect, const ENG::Triangle& triangle)

@@ -17,10 +17,10 @@
 
 namespace ENG
 {
-  namespace //// Private Methods fot the PoolSystems archive.
+  namespace // Private Methods fot the PoolSystems archive.
   {
     /// @brief Shared body of both RenderObjects(); @p includeMax draws maxLayer too.
-    void DrawRange(ObjectPool& pool, Batcher& b, uint8_t minLayer, uint8_t maxLayer, bool includeMax)
+    void DrawRange(ObjectPool& pool, Batch& b, uint8_t minLayer, uint8_t maxLayer, bool includeMax)
     {
       // World objects use the active camera, Screen objects none (fixed on screen).
       // SetCamera2D() only flushes when the camera really changes, and the queue
@@ -38,9 +38,11 @@ namespace ENG
           continue;
 
         b.SetCamera2D(entry.m_space == RenderSpace::World ? worldCamera : nullptr);
+        b.SetMaterial(entry.m_shader);
         obj->Draw(b);
       }
       b.SetCamera2D(worldCamera);   // what comes next (tile maps...) is in the world again
+      b.SetMaterial(nullptr);
     }
   }
 
@@ -52,9 +54,11 @@ namespace ENG
 
   void DispatchPointer(ObjectPool& pool)
   {
-    const Vector2   screenMouse = GetMousePosition();
+    // Screen objects live in canvas units; the camera works with window pixels.
+    const Vector2   windowMouse = GetMousePosition();
+    const Vector2   screenMouse = Render::Get().WindowToCanvas(windowMouse);
     const Camera2D* camera      = Render::Get().GetBatcher().GetCamera2D();
-    const Vector2   worldMouse  = camera ? camera->ScreenToWorld(screenMouse) : screenMouse;
+    const Vector2   worldMouse  = camera ? camera->ScreenToWorld(windowMouse) : screenMouse;
 
     // Copy of the order: Sort() returns a cached queue that would be rebuilt
     // if a callback changed the pool while we walk it.
@@ -68,12 +72,12 @@ namespace ENG
     }
   }
 
-  void RenderObjects(ObjectPool& pool, Batcher& b)
+  void RenderObjects(ObjectPool& pool, Batch& b)
   {
     DrawRange(pool, b, 0, 255, true);
   }
 
-  void RenderObjects(ObjectPool& pool, Batcher& b, uint8_t minLayer, uint8_t maxLayer)
+  void RenderObjects(ObjectPool& pool, Batch& b, uint8_t minLayer, uint8_t maxLayer)
   {
     DrawRange(pool, b, minLayer, maxLayer, false);
   }

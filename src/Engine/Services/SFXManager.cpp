@@ -7,6 +7,7 @@
 #include "SDL3/SDL_error.h"
 #include "SDL3_mixer/SDL_mixer.h"
 // | -------------------------------
+#include <algorithm>
 #include <cstddef>
 #include <string>
 // | -------------------------------
@@ -31,7 +32,7 @@ namespace ENG
     MIX_PlayTrack(track, 0);
   }
 
-  void SFXManager::LoadSFX(const std::string& path, const std::string& key, size_t _maxTracksMemory)
+  void SFXManager::LoadSFX(const std::string& path, const std::string& key, size_t maxTracksMemory)
   {
     if (m_sfx.contains(key))
     {
@@ -46,7 +47,7 @@ namespace ENG
     
     SFXPool p;
     p.m_audio = audio;
-    p.m_maxTracksMemory = _maxTracksMemory;
+    p.m_maxTracksMemory = maxTracksMemory;
     m_sfx[key] = p;
     LOG_INFO(" | <<    ->"+pathComplete.string());
   }
@@ -57,20 +58,13 @@ namespace ENG
     if (it == m_sfx.end())
     {
       LOG_ERROR(" | << SFX not found >GetVolume(): " + key);
-      return 0.0f;
+      return -1.0f;
     }
-    auto& p = it->second;
-    return p.m_volume;
+    return it->second.m_volume * 100.0f;
   }
 
   void SFXManager::SetVolume(const std::string& key, float volume)
   {
-    if(volume < 0.0f)
-        volume = 0.0f;
-    if(volume > 100.0f)
-        volume = 100.0f;
-    volume = volume * 0.01;
-
     auto it = m_sfx.find(key);
     if (it == m_sfx.end())
     {
@@ -78,8 +72,16 @@ namespace ENG
       return;
     }
 
-    auto& foo = it->second;
-    foo.m_volume = volume;
+    // Percent (0..100) -> SDL_mixer gain (0..1): never louder than the file.
+    auto& pool    = it->second;
+    pool.m_volume = std::clamp(volume, 0.0f, 100.0f) * 0.01f;
+
+    // Tracks already in the pool (playing or idle) take the new volume too.
+    for (auto* track : pool.m_tracksPool)
+    {
+      if (!MIX_SetTrackGain(track, pool.m_volume))
+        LOG_ERROR(std::string(" | << MIX_SetTrackGain failed: ") + SDL_GetError());
+    }
   }
 
   bool SFXManager::IsSFXLoaded(const std::string& key)
@@ -87,12 +89,36 @@ namespace ENG
     return m_sfx.contains(key);
   }
 
+  bool SFXManager::UnloadSFX(const std::string& key)
+  {
+    auto it = m_sfx.find(key);
+    if (it == m_sfx.end())
+    {
+      LOG_ERROR(" | << SFX not found >UnloadSFX(): " + key);
+      return false;
+    }
+
+    // The tracks only point to the audio: destroy them first, then the audio.
+    auto& pool = it->second;
+    for (auto* track : pool.m_tracksPool)
+    {
+      MIX_StopTrack(track, 0);
+      MIX_DestroyTrack(track);
+    }
+    MIX_DestroyAudio(pool.m_audio);
+
+    m_sfx.erase(it);
+    return true;
+  }
+
   void SFXManager::Clear()
   {
     for (auto& [key, pool] : m_sfx)
     {
       for(auto* track : pool.m_tracksPool)
+      {
         MIX_DestroyTrack(track);
+      }
     }
     MIX_DestroyMixer(m_mixer);
     m_sfx.clear();

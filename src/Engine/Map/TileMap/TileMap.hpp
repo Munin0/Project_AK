@@ -70,9 +70,9 @@ namespace ENG
        * @brief Draws the part of the tile map that is inside the camera
        *        (or the screen, if the batcher has no camera).
        *
-       * @param[in,out] b Batcher that collects the draw data of this frame.
+       * @param[in,out] b Batch that collects the draw data of this frame.
        */
-      void Render(Batcher& b) const;
+      void Render(Batch& b) const;
 
       /// @brief Sets the world position of the map origin.
       void SetPosition(const Vector2& pos) { m_position = pos; }
@@ -94,8 +94,8 @@ namespace ENG
       TileOrientation GetOrientation(void) const { return m_orientation; }
 
     private:
-      void RenderIsometric(Batcher& b, const Rectangle& view) const;
-      void RenderOrthogonal(Batcher& b, const Rectangle& view) const;
+      void RenderIsometric(Batch& b, const Rectangle& view) const;
+      void RenderOrthogonal(Batch& b, const Rectangle& view) const;
       glm::vec2 GridToScreen(int col, int row) const;
 
     private:

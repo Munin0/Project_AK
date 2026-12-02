@@ -6,6 +6,98 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.06
+
+`Alpha 0.06 | feature > Widget: common base of Button, Label and TextBox (one rectangle, states, WidgetStyle, SetEnabled, automatic re-layout).`
+
+`Alpha 0.06 | feature > UI canvas: Screen space uses a fixed reference resolution ("canvas" in eng.json, 1920x1080 by default), scaled uniformly and centered in the window; the mouse is converted for Screen objects (Render::GetCanvasSize / WindowToCanvas).`
+
+`Alpha 0.06 | bugfix > Batcher members (shader, default shader, camera) start as nullptr; Shader deletes its GL program on destruction (M1, M6).`
+
+`Alpha 0.06 | bugfix > Shader is non-copyable; compile/link errors use LOG_ERROR with the full GL info log (no 256-char cut) and a failed link no longer leaks the shader objects and program (M6).`
+
+`Alpha 0.06 | change > Interpolation: public curves are Linear, Quadratic and Cubic; the Bezier formulas are private to Interpolation.cpp (A11).`
+
+`Alpha 0.06 | feature > Interpolation: Quadratic_* and Cubic_* easing variants (EaseIn, EaseOut, InOut, SmoothStep), sharing the easing functions with Linear_*.`
+
+`Alpha 0.06 | bugfix > Interpolation: Lerp returns init + (dest - init) * t (it returned dest at t = 0, breaking every Linear_* easing); LerpThree computes the cubic Bezier instead of returning a zero vector (A11).`
+
+`Alpha 0.06 | bugfix > Vector2: <, <=, > and >= all use the same lexicographic order (usable with std::map / std::sort); operator/ simplified; added float * Vector2 (M16).`
+
+`Alpha 0.06 | change > Removed the debug cross lines from Game::OnRender (M19).`
+
+`Alpha 0.06 | bugfix > ShaderManager::Draw no longer inserts a null shader for an unknown key; it logs the error (M7).`
+
+`Alpha 0.06 | bugfix > Engine::OnInit aborts with LOG_FATAL when the SDL window or the GL context cannot be created (M9).`
+
+`Alpha 0.06 | bugfix > ObjectPool::Sort detects layer, render space or shader changes and rebuilds the render queue; InvalidateQueue is no longer required (M12).`
+
+`Alpha 0.06 | bugfix > Drawer::DrawCircle and DrawCircleOutLine honor the segment count (M14); DrawPolygonOutline no longer reads out of range with an empty vector.`
+
+`Alpha 0.06 | change > Batcher draw functions take only glm types (DrawQuadOutline takes pos/size/vec4); Drawer takes Vector2/Color and converts them.`
+
+`Alpha 0.06 | change > Render::ClearRender -> Present (swap) and RenderColor -> Clear(Color).`
+
+`Alpha 0.06 | change > Interpolation is a set of free functions in ENG instead of a singleton.`
+
+`Alpha 0.06 | change > Renames: SetPendingScene/HasPendingScene, WorldSaver::m_objectStates, Batcher/ObjectPool members as m_camelCase, thickness/size parameters; Object names no longer get a counter suffix.`
+
+`Alpha 0.06 | change > Renames: ScenesManager::GetPedingScene -> GetPendingScene, Drawer::DrawCircleOutLine -> DrawCircleOutline (§4.1).`
+
+`Alpha 0.06 | change > Renames: Object::components -> m_components, GRectangle::m_line_color -> m_lineColor; no parameter or local starts with an underscore anymore (parameters named "_" got real names) (§4.2).`
+
+`Alpha 0.06 | change > Renames: class Batcher -> Batch (matches Batch.hpp); interpolation curves without underscore: LinearEaseIn, QuadraticInOut, CubicSmoothStep... (§4.3).`
+
+`Alpha 0.06 | change > Object::GetTransform returns a read-only ITransform; position changes only through SetPosition, plus new SetDirection (keeps the previous direction) and SetVelocity.`
+
+`Alpha 0.06 | feature > Fixed time step in ClockManager (StepFixed, FIXED_DT = 1/60 s, max 5 steps per frame, GetFixedAlpha for interpolation): OnUpdateFixed runs after OnInputs and before OnUpdate (2.3).`
+
+`Alpha 0.06 | feature > Render interpolation for the fixed step: Object::UpdateRenderPosition stores the position at the start of each fixed step and GetRenderPosition lerps it with ClockManager::GetFixedAlpha.`
+
+`Alpha 0.06 | bugfix > Object::SetPosition(const Vector2&) stores the previous position, like SetPosition(x, y).`
+
+`Alpha 0.06 | change > GameScene: the player moves in UpdateFixed (input read in Inputs); camera and player draw use the interpolated render position.`
+
+`Alpha 0.06 | bugfix > Render: free the SDL_GetDisplays() array on shutdown (the current display mode belongs to SDL and is not freed).`
+
+`Alpha 0.06 | bugfix > CSVManager: Load catches rapidcsv exceptions and returns bool; GetText returns "##ERROR##" instead of log text; GetRangeText validates labels and order (an unknown end label read to the end of the file).`
+
+`Alpha 0.06 | bugfix > Label::SetTextAlign no longer depends on the order of the setters (M21).`
+
+`Alpha 0.06 | bugfix > Camera2D::GetRectCamera returns a usual Rectangle (w/h = size) and accounts for zoom and rotation; TileMap culling updated (A8).`
+
+`Alpha 0.06 | bugfix > Resizing the window or leaving fullscreen keeps the UI in place (canvas); the first layout uses the real window size; on exit the windowed size is saved, not the monitor size; fullscreen defaults to false when eng.json lacks the key (A12, part of M1).`
+
+`Alpha 0.06 | bugfix > CollisionTileToCircle works on CollisionGrid (orthogonal and isometric cells), returns the hit and, with an overload, the push that resolves it (A9).`
+
+`Alpha 0.06 | change > CollisionAABB only compares IBoundingBox vs IBoundingBox (uses the box position, offset included); the Object vs Object overload was removed and the caller resolves the collision with SetPosition (A10).`
+
+`Alpha 0.06 | bugfix > IsKeyDown is true from the frame the key goes down (no one-frame delay; a key held for a single frame now counts), like IsMouseButtonDown (M3).`
+
+`Alpha 0.06 | feature > MusicManager::UnloadMusic and SFXManager::UnloadSFX: remove one audio at runtime (stops and destroys its tracks, then MIX_DestroyAudio) (part of M4).`
+
+`Alpha 0.06 | bugfix > Music and SFX volume in percent 0..100 (gain 0..1, never louder than the file); GetVolume returns the same percent; SFX SetVolume also updates the tracks already in the pool; SFX volume starts at 100 % (M4).`
+
+`Alpha 0.06 | change > Fewer full nlohmann/json.hpp includes (44 -> 21 of 55 sources): Vector2.hpp uses json_fwd.hpp (to_json/from_json in Vector2.cpp; Vector2() now gives {0, 0}), Object.hpp forward-declares ObjectState, Services.hpp forward-declares the managers (Provide* with Init in Services.cpp). Include the header of each manager you use.`
+
+`Alpha 0.06 | change > Doxygen comments normalized: trailing member docs use ///< (//! documented the next member), own-line docs use /// or /** */, section separators are always // | ---- (/// leaked them into the docs), and comments inside function bodies are plain //.`
+
+`Alpha 0.06 | bugfix > The window is created fullscreen only when eng.json asks for it (Render::InitWindowSDLContext takes the EngineConfig) (A4).`
+
+`Alpha 0.06 | bugfix > Per-object material: RenderObjects sets each entry's shader before Draw and resets it after; Widget, Text and the G* shapes set their own; SceneMap::Render starts from the default shader, so tiles drawn after objects no longer inherit a custom shader (A2).`
+
+`Alpha 0.06 | bugfix > System_PlayerMovement moves with SetPosition, so the bounding box follows the player (A6).`
+
+`Alpha 0.06 | bugfix > ClockManager::Clear resets the delta time to 1/60 s (was 0.16666) (M2); Object::m_layer and Vector2 start at 0 (part of M1).`
+
+`Alpha 0.06 | change > ObjectPool::Clear no longer resets the ID counter: an ObjectID kept from before a Clear cannot point to a new object.`
+
+`Alpha 0.06 | change > runner.sh takes the build type: ./runner.sh [Debug|Release|RelWithDebInfo] (default Debug, case-insensitive); logs go to logs/run_<Config>_<timestamp>.log.`
+
+`Alpha 0.06 | change > docs: Diagnostico.md now lists only open issues; resolved ones moved to docs/Historial.md.`
+
+---
+
 ## Alpha 0.05
 
 `Alpha 0.05 | feature > Maps: Tiled importer outside the engine (IMP::TiledLoader -> MapData); SceneMap builds TileMaps + CollisionGrid from a MapLayerRules table (layer class/name, per-layer overrides).`

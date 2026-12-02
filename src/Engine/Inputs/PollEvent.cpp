@@ -16,20 +16,21 @@
 
 namespace ENG
 {
-  /// | --------------------- PollEvent static class 
+  // | --------------------- PollEvent static class
   PollEvent& PollEvent::Get()
   {
-    if(!_pollEvent)
-        _pollEvent = new PollEvent();
-    return *_pollEvent;
+    if(!m_pollEvent)
+        m_pollEvent = new PollEvent();
+    return *m_pollEvent;
   }
 
   void PollEvent::DestroyPollEvent(void)
   {
-    delete _pollEvent;
+    delete m_pollEvent;
+    m_pollEvent = nullptr;
   }
 
-  /// | --------------------- Keyboard Part
+  // | --------------------- Keyboard Part
   bool PollEvent::IsKeyPress(SDL_Scancode key)
   {
     return !IsTextInputActive() && m_keyMap.contains(key) && !m_prevkeyMap.contains(key);
@@ -37,7 +38,7 @@ namespace ENG
 
   bool PollEvent::IsKeyDown(SDL_Scancode key)
   {
-    return !IsTextInputActive() && m_keyMap.contains(key) && m_prevkeyMap.contains(key);
+    return !IsTextInputActive() && m_keyMap.contains(key);
   }
 
   bool PollEvent::IsKeyRelease(SDL_Scancode key)
@@ -45,7 +46,7 @@ namespace ENG
     return !IsTextInputActive() && !m_keyMap.contains(key) && m_prevkeyMap.contains(key);
   }
 
-  /// | --------------------- Text input Part
+  // | --------------------- Text input Part
   void PollEvent::StartTextInput(const void* owner)
   {
     if (!owner)
@@ -65,7 +66,7 @@ namespace ENG
     m_textInput.clear();
   }
 
-  /// | --------------------- Mouse Part
+  // | --------------------- Mouse Part
   bool PollEvent::IsMouseButtonPress(SDL_MouseButton button)
   {
     return m_mouseMap.contains(button) && 
@@ -126,7 +127,7 @@ namespace ENG
   }
 
 
-  /// | --------------------- GamePad Part
+  // | --------------------- GamePad Part
   /// Need implementation right now is empty and return false.
   bool PollEvent::IsGamepadButtonPress(Uint8 button)
   {
@@ -146,7 +147,7 @@ namespace ENG
     return false;
   }
 
-  /// | --------------------- Process PollEvent Part
+  // | --------------------- Process PollEvent Part
   void PollEvent::ClearPollEvent(void)
   {
     m_keyMap.clear();

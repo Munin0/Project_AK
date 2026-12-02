@@ -4,6 +4,8 @@
 #include "Engine/Utils/RawGeometry.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
+#include <cmath>
+
 #include <glm/glm.hpp>
 #include <glm/common.hpp>
 #include <glm/matrix.hpp>
@@ -168,27 +170,31 @@ namespace ENG
        * @brief Returns the axis-aligned bounding box (AABB) of the visible area.
        *
        * The area is centered on the camera position and takes the zoom into
-       * account. The rotation of the camera is not taken into account.
+       * account (zoom > 1 shows less of the world). If the camera is rotated,
+       * it is the AABB that contains the whole rotated view.
        *
-       * @warning The members of the returned Rectangle do not have their
-       *          usual meaning. Here `x` and `y` hold the top-left corner,
-       *          but `w` and `h` hold the bottom-right corner
-       *          (x + width, y + height) instead of the width and the
-       *          height.
-       *
-       * @return The visible area of the world.
+       * @return The visible area of the world, as a usual Rectangle:
+       *         `x`/`y` = top-left corner, `w`/`h` = width and height.
        */
       Rectangle GetRectCamera() const
       {
-        Vector2 halfExtent = m_viewportSize * 0.5f / m_zoom;
-        Rectangle rectCamera = {
-          .x = m_position.x - halfExtent.x,
-          .y = m_position.y - halfExtent.y,
-          .w = m_position.x + halfExtent.x,
-          .h = m_position.y + halfExtent.y
-        };
+        // Half size of the view in world units (the view matrix scales by m_zoom).
+        const float zoom  = m_zoom != 0.0f ? m_zoom : 1.0f;
+        const float halfW = m_viewportSize.x * 0.5f / zoom;
+        const float halfH = m_viewportSize.y * 0.5f / zoom;
 
-        return rectCamera;
+        // AABB of the rotated view: project both half extents on each axis.
+        const float c = std::abs(std::cos(m_rotation));
+        const float s = std::abs(std::sin(m_rotation));
+        const float extentX = halfW * c + halfH * s;
+        const float extentY = halfW * s + halfH * c;
+
+        return Rectangle{
+          .x = m_position.x - extentX,
+          .y = m_position.y - extentY,
+          .w = extentX * 2.0f,
+          .h = extentY * 2.0f
+        };
       }
 
       /**

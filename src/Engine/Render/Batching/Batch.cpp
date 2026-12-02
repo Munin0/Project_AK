@@ -1,19 +1,20 @@
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Batch.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Engine/Render/Camera/Camera2D.hpp"
 #include "Engine/Render/Image/AtlasData.hpp"
 #include "Engine/Render/Render.hpp"
-#include "Engine/Render/Color/Color.hpp"
 #include "Engine/Render/Image/Image.hpp"
 #include "Engine/Render/Shaders/Vertex.hpp"
 #include "Engine/Render/Shaders/Shader.hpp"
 #include "Engine/Services/Services.hpp"
+#include "Engine/Services/AssetsManager.hpp"
+#include "Engine/Services/ClockManager.hpp"
+#include "Engine/Services/ShaderManager.hpp"
 #include "Engine/Text/TextAPI.hpp"
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/Vector2.hpp"
-/// | ------------------------------------ |
-#include <glm/detail/qualifier.hpp>
+// | ------------------------------------ |
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/scalar_constants.hpp>
@@ -21,14 +22,14 @@
 #include <glm/ext/vector_float4.hpp>
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/type_ptr.hpp>
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include <cstddef>
 #include <cstdint>
 #include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
-/// | ------------------------------------ |
+// | ------------------------------------ |
 
 namespace ENG
 {
@@ -51,11 +52,11 @@ namespace ENG
     LOG_ERROR(" | << " + msg);
   }
 
-  void Batcher::Init()
+  void Batch::Init()
   {
-    /// Starting buffer on CPU
-    m_VertexBufferBase = new Vertex[MAX_VERTS];
-    m_IndexBufferBase  = new uint32_t[MAX_INDICES];
+    // Starting buffer on CPU
+    m_vertexBufferBase = new Vertex[MAX_VERTS];
+    m_indexBufferBase  = new uint32_t[MAX_INDICES];
  
 #ifndef NDEBUG
     glEnable(GL_DEBUG_OUTPUT);
@@ -65,74 +66,74 @@ namespace ENG
 #endif
 
     // Create objects via DSA
-    glCreateVertexArrays(1, &m_VAO);
-    glCreateBuffers(1,&m_VBO);
-    glCreateBuffers(1,&m_EBO);
+    glCreateVertexArrays(1, &m_vao);
+    glCreateBuffers(1,&m_vbo);
+    glCreateBuffers(1,&m_ebo);
 
-    glNamedBufferData(m_VBO, MAX_VERTS * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
-    glNamedBufferData(m_EBO, MAX_INDICES * sizeof(uint32_t), nullptr, GL_DYNAMIC_DRAW);
+    glNamedBufferData(m_vbo, MAX_VERTS * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
+    glNamedBufferData(m_ebo, MAX_INDICES * sizeof(uint32_t), nullptr, GL_DYNAMIC_DRAW);
 
     // VBO to binding point 0 of the VAO (stripe = sizeof(Vertex))
-    glVertexArrayVertexBuffer(m_VAO, 0, m_VBO, 0, sizeof(Vertex));
-    glVertexArrayElementBuffer(m_VAO,m_EBO);
+    glVertexArrayVertexBuffer(m_vao, 0, m_vbo, 0, sizeof(Vertex));
+    glVertexArrayElementBuffer(m_vao,m_ebo);
 
     // Vertex attributes
     // | -> Position
-    glEnableVertexArrayAttrib(m_VAO, 0);
-    glVertexArrayAttribFormat(m_VAO, 0, 3, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_position));
-    glVertexArrayAttribBinding(m_VAO, 0, 0);
+    glEnableVertexArrayAttrib(m_vao, 0);
+    glVertexArrayAttribFormat(m_vao, 0, 3, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_position));
+    glVertexArrayAttribBinding(m_vao, 0, 0);
 
     // | -> Color
-    glEnableVertexArrayAttrib(m_VAO, 1);
-    glVertexArrayAttribFormat(m_VAO, 1, 4, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_color));
-    glVertexArrayAttribBinding(m_VAO, 1, 0);
+    glEnableVertexArrayAttrib(m_vao, 1);
+    glVertexArrayAttribFormat(m_vao, 1, 4, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_color));
+    glVertexArrayAttribBinding(m_vao, 1, 0);
 
     // | -> TextCoord
-    glEnableVertexArrayAttrib(m_VAO, 2);
-    glVertexArrayAttribFormat(m_VAO, 2, 2, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_texCoord));
-    glVertexArrayAttribBinding(m_VAO, 2, 0);
+    glEnableVertexArrayAttrib(m_vao, 2);
+    glVertexArrayAttribFormat(m_vao, 2, 2, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_texCoord));
+    glVertexArrayAttribBinding(m_vao, 2, 0);
 
     // | -> TexIndex
-    glEnableVertexArrayAttrib(m_VAO, 3);
-    glVertexArrayAttribFormat(m_VAO, 3, 1, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_texIndex));
-    glVertexArrayAttribBinding(m_VAO, 3, 0);
+    glEnableVertexArrayAttrib(m_vao, 3);
+    glVertexArrayAttribFormat(m_vao, 3, 1, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_texIndex));
+    glVertexArrayAttribBinding(m_vao, 3, 0);
 
     // | -> ArrayLayer
-    glEnableVertexArrayAttrib(m_VAO, 4);
-    glVertexArrayAttribFormat(m_VAO, 4, 1, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_arrayLayer));
-    glVertexArrayAttribBinding(m_VAO, 4, 0);
+    glEnableVertexArrayAttrib(m_vao, 4);
+    glVertexArrayAttribFormat(m_vao, 4, 1, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_arrayLayer));
+    glVertexArrayAttribBinding(m_vao, 4, 0);
 
     // | -> ArrayLayer
-    glEnableVertexArrayAttrib(m_VAO, 5);
-    glVertexArrayAttribFormat(m_VAO, 5, 1, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_effectMode));
-    glVertexArrayAttribBinding(m_VAO, 5, 0);
+    glEnableVertexArrayAttrib(m_vao, 5);
+    glVertexArrayAttribFormat(m_vao, 5, 1, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_effectMode));
+    glVertexArrayAttribBinding(m_vao, 5, 0);
 
     // White Texture 1x1 -> DSA + storage inmutrable (glTextureStorage2D)
-    glCreateTextures(GL_TEXTURE_2D, 1, &m_WhiteTexture);
-    glTextureParameteri(m_WhiteTexture, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTextureParameteri(m_WhiteTexture, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTextureParameteri(m_WhiteTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTextureParameteri(m_WhiteTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glCreateTextures(GL_TEXTURE_2D, 1, &m_whiteTexture);
+    glTextureParameteri(m_whiteTexture, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTextureParameteri(m_whiteTexture, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTextureParameteri(m_whiteTexture, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTextureParameteri(m_whiteTexture, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     uint32_t white = 0xFFFFFFFF;
-    glTextureStorage2D(m_WhiteTexture, 1, GL_RGBA8, 1, 1);
-    glTextureSubImage2D(m_WhiteTexture, 0,0,0,1,1, GL_RGBA, GL_UNSIGNED_BYTE, &white);
-    m_TextureSlots[0] = m_WhiteTexture;
+    glTextureStorage2D(m_whiteTexture, 1, GL_RGBA8, 1, 1);
+    glTextureSubImage2D(m_whiteTexture, 0,0,0,1,1, GL_RGBA, GL_UNSIGNED_BYTE, &white);
+    m_textureSlots[0] = m_whiteTexture;
 
     // Shader
     Services::Shaders().Load("gl/texture.fs","gl/texture.vs", "Default");
-    this->shader = Services::Shaders().Get("Default");
-    this->m_DefaultShader = this->shader;
-    glUseProgram(this->shader->GetProgram());
+    this->m_shader = Services::Shaders().Get("Default");
+    this->m_defaultShader = this->m_shader;
+    glUseProgram(this->m_shader->GetProgram());
 
-    m_ArrayTextureID = Services::Assets().GetTextureArrayID();
+    m_arrayTextureID = Services::Assets().GetTextureArrayID();
 
-    glCreateBuffers(1, &m_FrameUBO);
-    glNamedBufferData(m_FrameUBO, sizeof(FrameDataGPU), nullptr, GL_DYNAMIC_DRAW);
-    glBindBufferBase(GL_UNIFORM_BUFFER, 0, m_FrameUBO);
+    glCreateBuffers(1, &m_frameUBO);
+    glNamedBufferData(m_frameUBO, sizeof(FrameDataGPU), nullptr, GL_DYNAMIC_DRAW);
+    glBindBufferBase(GL_UNIFORM_BUFFER, 0, m_frameUBO);
   }
 
-  void Batcher::UpdateFrameData(const glm::mat4& viewProj)
+  void Batch::UpdateFrameData(const glm::mat4& viewProj)
   {
     FrameDataGPU data;
     data.ViewProjection = viewProj;
@@ -142,43 +143,46 @@ namespace ENG
     data.ScreenWidth  = wS.x;
     data.ScreenHeight = wS.y;
  
-    glNamedBufferSubData(m_FrameUBO, 0, sizeof(FrameDataGPU), &data);
+    glNamedBufferSubData(m_frameUBO, 0, sizeof(FrameDataGPU), &data);
   }
 
-  void Batcher::Shutdown()
+  void Batch::Shutdown()
   {
-    glDeleteVertexArrays(1, &m_VAO);
-    glDeleteBuffers(1, &m_VBO);
-    glDeleteBuffers(1, &m_EBO);
-    glDeleteTextures(1, &m_WhiteTexture);
-    delete [] m_VertexBufferBase;
-    delete [] m_IndexBufferBase;
+    m_camera = nullptr;
+    m_defaultShader = nullptr;
+
+    glDeleteVertexArrays(1, &m_vao);
+    glDeleteBuffers(1, &m_vbo);
+    glDeleteBuffers(1, &m_ebo);
+    glDeleteTextures(1, &m_whiteTexture);
+    delete [] m_vertexBufferBase;
+    delete [] m_indexBufferBase;
   }
 
-  void Batcher::Begin()
+  void Batch::Begin()
   {
     StartBatch();
     glDisable(GL_CULL_FACE);
     glDisable(GL_DEPTH_TEST);
   }
   
-  void Batcher::End()
+  void Batch::End()
   {
     Flush();
     SetMaterial(nullptr);
   }
 
-  void Batcher::SetMaterial(Shader* material)
+  void Batch::SetMaterial(Shader* material)
   {
-    Shader* target = material != nullptr ? material : m_DefaultShader;
-    if(shader != target)
+    Shader* target = material != nullptr ? material : m_defaultShader;
+    if(m_shader != target)
     {
       Flush();
-      shader = target;
+      m_shader = target;
     }
   }
 
-  void Batcher::SetCamera2D(ENG::Camera2D* camera)
+  void Batch::SetCamera2D(ENG::Camera2D* camera)
   {
     // The camera is read at Flush(): draw what was batched with the old one first,
     // so a scene can switch to screen space (nullptr) for its UI in the same frame.
@@ -187,28 +191,28 @@ namespace ENG
     m_camera = camera;
   }
 
-  Camera2D* Batcher::GetCamera2D() const
+  Camera2D* Batch::GetCamera2D() const
   {
     return this->m_camera;
   }
 
-  void Batcher::StartBatch()
+  void Batch::StartBatch()
   {
-    m_VertexBufferPtr = m_VertexBufferBase;
-    m_IndexBufferPtr  = m_IndexBufferBase;
-    m_IndexCount = 0;
-    m_VertexCount = 0;
-    m_TextureSlotIndex = 1;
+    m_vertexBufferPtr = m_vertexBufferBase;
+    m_indexBufferPtr  = m_indexBufferBase;
+    m_indexCount = 0;
+    m_vertexCount = 0;
+    m_textureSlotIndex = 1;
   }
 
-  void Batcher::Flush()
+  void Batch::Flush()
   {
-    if(m_IndexCount == 0) return;
+    if(m_indexCount == 0) return;
 
-    Vector2 wS = Render::Get().GetScreenSize();
-    m_proj = glm::ortho(0.0f, wS.x,wS.y,0.0f, -1.0f, 1.0f);
+    // No camera = Screen space: canvas units, scaled and centered in the window.
+    m_proj = Render::Get().GetCanvasProjection();
 
-    /// Load Matrix
+    // Load Matrix
     glm::mat4 proj = m_proj;
     if(m_camera != nullptr)
     {
@@ -216,7 +220,7 @@ namespace ENG
     }
 
     // Get default Shader, if we have a MaterialShader in coming, we change drawing
-    Shader* activeShader = shader;
+    Shader* activeShader = m_shader;
     glUseProgram(activeShader->GetProgram());
     // glUniformMatrix4fv( activeShader->GetViewProjectionLoc(),1 , GL_FALSE, &proj[0][0]);
 
@@ -224,91 +228,91 @@ namespace ENG
     UpdateFrameData(proj);
 
     // Push vertex to VRam
-    uint32_t dataSize = (uint32_t)((uint8_t*)m_VertexBufferPtr - (uint8_t*)m_VertexBufferBase);
-    glNamedBufferSubData(m_VBO, 0, dataSize, m_VertexBufferBase);
+    uint32_t dataSize = (uint32_t)((uint8_t*)m_vertexBufferPtr - (uint8_t*)m_vertexBufferBase);
+    glNamedBufferSubData(m_vbo, 0, dataSize, m_vertexBufferBase);
     
-    uint32_t indexSize = (uint32_t)((uint8_t*)m_IndexBufferPtr - (uint8_t*)m_IndexBufferBase);
-    glNamedBufferSubData(m_EBO, 0, indexSize, m_IndexBufferBase);
+    uint32_t indexSize = (uint32_t)((uint8_t*)m_indexBufferPtr - (uint8_t*)m_indexBufferBase);
+    glNamedBufferSubData(m_ebo, 0, indexSize, m_indexBufferBase);
 
-    /// Bind all textures
-    for(uint32_t i = 0; i < m_TextureSlotIndex; i++)
-      glBindTextureUnit(i, m_TextureSlots[i]);
-    glBindTextureUnit(ARRAY_TEXTURE_UNIT, m_ArrayTextureID);
+    // Bind all textures
+    for(uint32_t i = 0; i < m_textureSlotIndex; i++)
+      glBindTextureUnit(i, m_textureSlots[i]);
+    glBindTextureUnit(ARRAY_TEXTURE_UNIT, m_arrayTextureID);
 
-    glBindVertexArray(m_VAO);
-    glDrawElements(GL_TRIANGLES, m_IndexCount, GL_UNSIGNED_INT, nullptr);
+    glBindVertexArray(m_vao);
+    glDrawElements(GL_TRIANGLES, m_indexCount, GL_UNSIGNED_INT, nullptr);
     glBindVertexArray(0);
 
-    StartBatch();  /// Reset
+    StartBatch();  // Reset
   }
 
-  float Batcher::GetTextureIndex(const RImage& texture)
+  float Batch::GetTextureIndex(const RImage& texture)
   {
     GLuint id = texture.GetID();
   
     // Search if exist on index;
-    for(uint32_t i = 1; i< m_TextureSlotIndex; i++)
+    for(uint32_t i = 1; i< m_textureSlotIndex; i++)
     {
-      if(m_TextureSlots[i] == id)
+      if(m_textureSlots[i] == id)
         return (float)i;
     }
 
     // if Slots full -> Flush and reset
-    if(m_TextureSlotIndex >= MAX_TEXTURES)
+    if(m_textureSlotIndex >= MAX_TEXTURES)
       Flush();
 
-    m_TextureSlots[m_TextureSlotIndex] = id;
-    return (float)m_TextureSlotIndex++;
+    m_textureSlots[m_textureSlotIndex] = id;
+    return (float)m_textureSlotIndex++;
   }
 
-  bool Batcher::EnsureCapacity(uint32_t vertexCount, uint32_t indexCount)
+  bool Batch::EnsureCapacity(uint32_t vertexCount, uint32_t indexCount)
   {
     // Geometry that would not fit even in an empty batch can never be drawn.
     if(vertexCount > MAX_VERTS || indexCount > MAX_INDICES)
       return false;
 
-    if(m_VertexCount + vertexCount > MAX_VERTS || m_IndexCount + indexCount > MAX_INDICES)
+    if(m_vertexCount + vertexCount > MAX_VERTS || m_indexCount + indexCount > MAX_INDICES)
       Flush();
 
     return true;
   }
 
-  void Batcher::PushVertex(const glm::vec2& pos, const glm::vec4& color, const glm::vec2& uv, float texIndex, float arrayLayer, float effectMode)
+  void Batch::PushVertex(const glm::vec2& pos, const glm::vec4& color, const glm::vec2& uv, float texIndex, float arrayLayer, float effectMode)
   {
-    m_VertexBufferPtr->m_position   = {pos.x, pos.y, 0.0f};
-    m_VertexBufferPtr->m_color      = color;
-    m_VertexBufferPtr->m_texCoord   = uv;
-    m_VertexBufferPtr->m_texIndex   = texIndex;
-    m_VertexBufferPtr->m_arrayLayer = arrayLayer;
-    m_VertexBufferPtr->m_effectMode = effectMode;
-    m_VertexBufferPtr++;
-    m_VertexCount++;
+    m_vertexBufferPtr->m_position   = {pos.x, pos.y, 0.0f};
+    m_vertexBufferPtr->m_color      = color;
+    m_vertexBufferPtr->m_texCoord   = uv;
+    m_vertexBufferPtr->m_texIndex   = texIndex;
+    m_vertexBufferPtr->m_arrayLayer = arrayLayer;
+    m_vertexBufferPtr->m_effectMode = effectMode;
+    m_vertexBufferPtr++;
+    m_vertexCount++;
   }
 
-  void Batcher::PushQuadIndices(uint32_t base)
+  void Batch::PushQuadIndices(uint32_t base)
   {
-    *m_IndexBufferPtr++ = base + 0;
-    *m_IndexBufferPtr++ = base + 1;
-    *m_IndexBufferPtr++ = base + 2;
-    *m_IndexBufferPtr++ = base + 2;
-    *m_IndexBufferPtr++ = base + 3;
-    *m_IndexBufferPtr++ = base + 0;
-    m_IndexCount += 6;
+    *m_indexBufferPtr++ = base + 0;
+    *m_indexBufferPtr++ = base + 1;
+    *m_indexBufferPtr++ = base + 2;
+    *m_indexBufferPtr++ = base + 2;
+    *m_indexBufferPtr++ = base + 3;
+    *m_indexBufferPtr++ = base + 0;
+    m_indexCount += 6;
   }
 
-  void Batcher::PushTriangleIndices(uint32_t a, uint32_t b, uint32_t c)
+  void Batch::PushTriangleIndices(uint32_t a, uint32_t b, uint32_t c)
   {
-    *m_IndexBufferPtr++ = a;
-    *m_IndexBufferPtr++ = b;
-    *m_IndexBufferPtr++ = c;
-    m_IndexCount += 3;
+    *m_indexBufferPtr++ = a;
+    *m_indexBufferPtr++ = b;
+    *m_indexBufferPtr++ = c;
+    m_indexCount += 3;
   }
 
-  void Batcher::DrawQuad(const glm::vec2& pos, const glm::vec2& size, const glm::vec4& color)
+  void Batch::DrawQuad(const glm::vec2& pos, const glm::vec2& size, const glm::vec4& color)
   {
     EnsureCapacity(4, 6);
 
-    uint32_t base = m_VertexCount;
+    uint32_t base = m_vertexCount;
     PushVertex({pos.x,          pos.y},          color, {0.0f, 0.0f}, 0.0f, -1.0f); // Bottom-left
     PushVertex({pos.x + size.x, pos.y},          color, {1.0f, 0.0f}, 0.0f, -1.0f); // Bottom-right
     PushVertex({pos.x + size.x, pos.y + size.y}, color, {1.0f, 1.0f}, 0.0f, -1.0f); // Top-right
@@ -316,17 +320,17 @@ namespace ENG
     PushQuadIndices(base);
   }
 
-  void Batcher::DrawQuadOutline(float x, float y, float w, float h, const Color& color, float thickness)
+  void Batch::DrawQuadOutline(const glm::vec2& pos, const glm::vec2& size, const glm::vec4& color, float thickness)
   {
-    glm::vec4 outColor = {color.m_r, color.m_g, color.m_b, color.m_a};
+    const float x = pos.x, y = pos.y, w = size.x, h = size.y;
 
-    DrawQuad({x, y}, {w, thickness}, outColor);                                                // Top
-    DrawQuad({x, y + h - thickness}, {w, thickness}, outColor);                              // Bottom
-    DrawQuad({x, y + thickness}, {thickness, h - thickness * 2}, outColor);                   // Left
-    DrawQuad({x + w - thickness, y + thickness}, {thickness, h - thickness * 2}, outColor); // Right
+    DrawQuad({x, y}, {w, thickness}, color);                                                // Top
+    DrawQuad({x, y + h - thickness}, {w, thickness}, color);                              // Bottom
+    DrawQuad({x, y + thickness}, {thickness, h - thickness * 2}, color);                   // Left
+    DrawQuad({x + w - thickness, y + thickness}, {thickness, h - thickness * 2}, color); // Right
   }
   
-  void Batcher::DrawGlyph(const glm::vec2& pos, const glm::vec2& size, 
+  void Batch::DrawGlyph(const glm::vec2& pos, const glm::vec2& size, 
       std::shared_ptr<RImage> fontAtlas, const glm::vec2& uvMin, const glm::vec2& uvMax, const glm::vec4& tint, float effectMode)
   {
     if(!fontAtlas)
@@ -337,7 +341,7 @@ namespace ENG
     EnsureCapacity(4, 6);
     float textureIndex = GetTextureIndex(*fontAtlas);
 
-    uint32_t base = m_VertexCount;
+    uint32_t base = m_vertexCount;
     PushVertex({pos.x,          pos.y},          tint, {uvMin.x, uvMin.y}, textureIndex, -1.0f, effectMode);
     PushVertex({pos.x + size.x, pos.y},          tint, {uvMax.x, uvMin.y}, textureIndex, -1.0f, effectMode);
     PushVertex({pos.x + size.x, pos.y + size.y}, tint, {uvMax.x, uvMax.y}, textureIndex, -1.0f, effectMode);
@@ -345,7 +349,7 @@ namespace ENG
     PushQuadIndices(base);
   }
 
-  void Batcher::DrawTexture(const glm::vec2& pos, const glm::vec2& size, std::shared_ptr<RImage> texture, const glm::vec4& tint, float effectMode)
+  void Batch::DrawTexture(const glm::vec2& pos, const glm::vec2& size, std::shared_ptr<RImage> texture, const glm::vec4& tint, float effectMode)
   {
     if(!texture)
       return;
@@ -354,7 +358,7 @@ namespace ENG
     EnsureCapacity(4, 6);
     float textureIndex = GetTextureIndex(*texture);
 
-    uint32_t base = m_VertexCount;
+    uint32_t base = m_vertexCount;
     PushVertex({pos.x,          pos.y},          tint, {0.0f, 0.0f}, textureIndex, -1.0f, effectMode);
     PushVertex({pos.x + size.x, pos.y},          tint, {1.0f, 0.0f}, textureIndex, -1.0f, effectMode);
     PushVertex({pos.x + size.x, pos.y + size.y}, tint, {1.0f, 1.0f}, textureIndex, -1.0f, effectMode);
@@ -362,11 +366,11 @@ namespace ENG
     PushQuadIndices(base);
   }
 
-  void Batcher::DrawAtlasSprite(const glm::vec2& pos, const glm::vec2& size, int layer, const glm::vec2& uvMin, const glm::vec2& uvMax, const glm::vec4& tint, float effectMode)
+  void Batch::DrawAtlasSprite(const glm::vec2& pos, const glm::vec2& size, int layer, const glm::vec2& uvMin, const glm::vec2& uvMax, const glm::vec4& tint, float effectMode)
   {
     EnsureCapacity(4, 6);
 
-    uint32_t base = m_VertexCount;
+    uint32_t base = m_vertexCount;
     float arrayLayer = static_cast<float>(layer);
     PushVertex({pos.x,          pos.y},          tint, {uvMin.x, uvMin.y}, 0.0f, arrayLayer, effectMode);
     PushVertex({pos.x + size.x, pos.y},          tint, {uvMax.x, uvMin.y}, 0.0f, arrayLayer, effectMode);
@@ -375,13 +379,13 @@ namespace ENG
     PushQuadIndices(base);
   }
 
-  void Batcher::DrawAtlasIsometric(int atlasLayer, const UVRect& rect, const glm::vec2& pos, const glm::vec2& size, float offset)
+  void Batch::DrawAtlasIsometric(int atlasLayer, const UVRect& rect, const glm::vec2& pos, const glm::vec2& size, float offset)
   {
     glm::vec2 drawPos = pos - glm::vec2(0.0f, offset);
     DrawAtlasSprite(drawPos, size, atlasLayer, rect.m_uvMin, rect.m_uvMax);
   }
 
-  void Batcher::DrawCircle(const glm::vec2& center, float radius, const glm::vec4& color, uint32_t segments)
+  void Batch::DrawCircle(const glm::vec2& center, float radius, const glm::vec4& color, uint32_t segments)
   {
     if(segments < 3)
       return;
@@ -399,7 +403,7 @@ namespace ENG
       float c1 = std::cos(angle1), s1 = std::sin(angle1);
       float c2 = std::cos(angle2), s2 = std::sin(angle2);
 
-      uint32_t base = m_VertexCount;
+      uint32_t base = m_vertexCount;
       PushVertex(center,                                        color, {0.5f, 0.5f},                         0.0f, -1.0f);
       PushVertex({center.x + radius * c1, center.y + radius * s1}, color, {0.5f + 0.5f * c1, 0.5f + 0.5f * s1}, 0.0f, -1.0f);
       PushVertex({center.x + radius * c2, center.y + radius * s2}, color, {0.5f + 0.5f * c2, 0.5f + 0.5f * s2}, 0.0f, -1.0f);
@@ -407,9 +411,8 @@ namespace ENG
     }
   }
 
-  void Batcher::DrawCircleOutline(const glm::vec2& center, float radius, const glm::vec4& outcolor, float thickness)
+  void Batch::DrawCircleOutline(const glm::vec2& center, float radius, const glm::vec4& outcolor, float thickness, uint32_t segments)
   {
-    uint32_t segments = 32;
     float angleIncrement = 2.0f * glm::pi<float>() / static_cast<float>(segments);
 
     for (uint32_t i = 0; i < segments; ++i)
@@ -424,18 +427,18 @@ namespace ENG
     }
   }
 
-  void Batcher::DrawTriangle(const glm::vec2& pointA, const glm::vec2& pointB, const glm::vec2& pointC, const glm::vec4& color)
+  void Batch::DrawTriangle(const glm::vec2& pointA, const glm::vec2& pointB, const glm::vec2& pointC, const glm::vec4& color)
   {
     EnsureCapacity(3, 3);
 
-    uint32_t base = m_VertexCount;
+    uint32_t base = m_vertexCount;
     PushVertex(pointA, color, {0.0f, 0.0f}, 0.0f, -1.0f);
     PushVertex(pointB, color, {0.5f, 1.0f}, 0.0f, -1.0f);
     PushVertex(pointC, color, {1.0f, 0.0f}, 0.0f, -1.0f);
     PushTriangleIndices(base, base + 1, base + 2);
   }
 
-  void Batcher::DrawLine(const glm::vec2& a, const glm::vec2& b, float thickness, const glm::vec4& color)
+  void Batch::DrawLine(const glm::vec2& a, const glm::vec2& b, float thickness, const glm::vec4& color)
   {
     EnsureCapacity(4, 6);
 
@@ -447,7 +450,7 @@ namespace ENG
     glm::vec2 direction = {r.x,r.y};
     glm::vec2 normal    = glm::vec2(-direction.y, direction.x) * (thickness * 0.5f);
 
-    uint32_t base = m_VertexCount;
+    uint32_t base = m_vertexCount;
     PushVertex(a - normal, color, {0.0f, 0.0f}, 0.0f, -1.0f); // Bottom-left
     PushVertex(b - normal, color, {1.0f, 0.0f}, 0.0f, -1.0f); // Bottom-right
     PushVertex(b + normal, color, {1.0f, 1.0f}, 0.0f, -1.0f); // Top-right
@@ -455,7 +458,7 @@ namespace ENG
     PushQuadIndices(base);
   }
   
-  void Batcher::DrawPolygon(const std::vector<glm::vec2>& points, const glm::vec4& color)
+  void Batch::DrawPolygon(const std::vector<glm::vec2>& points, const glm::vec4& color)
   {
     if(points.size() < 3) return;
 
@@ -465,11 +468,11 @@ namespace ENG
     const uint32_t indexCount = (vertexCount - 2) * 3;
     if(!EnsureCapacity(vertexCount, indexCount))
     {
-      LOG_ERROR(" | << Batcher::DrawPolygon: too many points (" + std::to_string(vertexCount) + ")");
+      LOG_ERROR(" | << Batch::DrawPolygon: too many points (" + std::to_string(vertexCount) + ")");
       return;
     }
 
-    uint32_t base = m_VertexCount;
+    uint32_t base = m_vertexCount;
     for(const auto& p : points)
       PushVertex(p, color, {0.0f, 0.0f}, 0.0f, -1.0f);
 

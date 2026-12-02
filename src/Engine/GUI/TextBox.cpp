@@ -3,8 +3,7 @@
 // | -------------------------------
 #include "Engine/Component/Component.hpp"
 #include "Engine/Inputs/PollEvent.hpp"
-#include "Engine/Object/Object.hpp"
-#include "Engine/Physics/Collision.hpp"
+#include "Engine/GUI/Widget.hpp"
 #include "Engine/Render/Batching/Drawer.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Render/Color/Color.hpp"
@@ -34,12 +33,10 @@ namespace ENG
     constexpr float CARET_PERIOD = 1.0f;
   }
 
-  TextBox::TextBox(const std::string& name, const std::string& placeholder, const Vector2& dimention)
-    : Object(name), m_placeholder{placeholder}, m_text{""}, m_textColor{Color::Black},
-      m_placeholderColor{Color::Gray}, m_selectionColor{Color(0.6f, 0.8f, 1.0f, 1.0f)},
-      m_bgColor{Color::White}, m_outlineColor{Color::Black}
+  TextBox::TextBox(const std::string& name, const std::string& placeholder, const Vector2& size)
+    : Widget(name, size), m_placeholder{placeholder}, m_text{""}, m_textColor{Color::Black},
+      m_placeholderColor{Color::Gray}, m_selectionColor{Color(0.6f, 0.8f, 1.0f, 1.0f)}
   {
-    m_box = &AddComponent<IBoundingBox>(dimention);
   }
 
   TextBox::~TextBox()
@@ -48,25 +45,34 @@ namespace ENG
     PollEvent::Get().StopTextInput(this);
   }
 
-  void TextBox::Update(float dt)
+  // | ====================================================== |
+  // | Widget hooks                                           |
+  // | ====================================================== |
+  void TextBox::OnLayoutChanged(void)
   {
-    if(!m_ConfigComplete && m_text.GetFont())   // without a font there is nothing to measure yet
-    {
-      // Same vertical centering as Label (the text is drawn from its baseline).
-      // Measured with a fixed sample so the line does not jump while typing.
-      auto size = TextAPI::Get().GetMeasureTextEx(m_text.GetFont(), "Ag", m_text.GetFontSize());
-      m_textPosition = {
-        GetTransform().m_position.x + PADDING,
-        GetTransform().m_position.y + m_box->GetSize().y / 2.0f + size.y / 4.0f
-      };
-      m_ConfigComplete = true;
-    }
+    const Rectangle rect = GetRect();
+    // Same vertical centering as Label (the text is drawn from its baseline).
+    // Measured with a fixed sample so the line does not jump while typing.
+    const Vector2 sample = m_text.GetFont()
+      ? TextAPI::Get().GetMeasureTextEx(m_text.GetFont(), "Ag", m_text.GetFontSize())
+      : Vector2{0.0f, 0.0f};
+    m_textPosition = {rect.x + PADDING, rect.y + rect.h / 2.0f + sample.y / 4.0f};
+    UpdateScroll();   // the visible width may have changed
+  }
 
+  void TextBox::OnEnabledChanged(bool enabled)
+  {
+    if(!enabled && m_isPressed)
+      Unfocus();
+  }
+
+  void TextBox::UpdateWidget(float dt)
+  {
     if(!m_isPressed)
       return;
 
-    // Hidden or the text input was taken by another box: drop the focus.
-    if(!IsVisible() || !PollEvent::Get().IsTextInputOwner(this))
+    // Hidden, disabled, or the text input was taken by another box: drop the focus.
+    if(!IsVisible() || !IsEnabled() || !PollEvent::Get().IsTextInputOwner(this))
     {
       Unfocus();
       return;
@@ -140,32 +146,22 @@ namespace ENG
     UpdateScroll();
   }
 
-  void TextBox::OnPointer(const Vector2& mouse)
+  void TextBox::OnPointerWidget(const Vector2& mouse)
   {
+    (void)mouse;
     auto& pEvent = PollEvent::Get();
-    m_hover = CollisionPointRect(mouse, m_box->GetRectangleBB());
 
     // clicked: take the focus
-    if(m_hover && pEvent.ConsumeMouseButtonPress(SDL_BUTTON_LEFT))
+    if(IsHover() && pEvent.ConsumeMouseButtonPress(SDL_BUTTON_LEFT))
       Focus();
     // clicked elsewhere (even if taken)
     else if(m_isPressed && pEvent.IsMouseButtonPressRaw(SDL_BUTTON_LEFT))
       Unfocus();
   }
 
-  void TextBox::Draw(Batcher& b) const
+  void TextBox::DrawContent(Batch& b) const
   {
-    if(m_sprite)
-    {
-      b.DrawAtlasSprite(this->GetPosition(),m_box->GetSize(), m_sprite->m_atlasLayer, m_textureRect.m_uvMin, m_textureRect.m_uvMax);
-    }
-    else
-    {
-      Rectangle rect = {m_transform.m_position.x, m_transform.m_position.y,m_box->GetSize().x,m_box->GetSize().y};
-      Drawer::DrawRectangle(rect,this->m_bgColor.GetColor());
-      Drawer::DrawRectangleOutline(rect,this->m_outlineColor.GetColor());
-    }
-
+    (void)b;
     const Font* font = m_text.GetFont();
     if(!font)
       return;
@@ -175,7 +171,7 @@ namespace ENG
     // Empty and unfocused: the hint.
     if(m_textStorage.empty() && !m_isPressed)
     {
-      api.DrawTextEx(*font, m_textPosition, m_placeholder, size, m_placeholderColor.GetColor());
+      api.DrawTextEx(*font, m_textPosition, m_placeholder, size, StateTint(m_placeholderColor.GetColor()));
       return;
     }
 
@@ -198,12 +194,13 @@ namespace ENG
       const float x0 = xOf(std::min(m_anchor, m_caret));
       const float x1 = xOf(std::max(m_anchor, m_caret));
       const float h  = api.GetMeasureTextEx(font, "Ag", size).y;
-      const float cy = m_transform.m_position.y + m_box->GetSize().y / 2.0f;
+      const Rectangle rect = GetRect();
+      const float cy = rect.y + rect.h / 2.0f;
       if(x1 > x0)
         Drawer::DrawRectangle({m_textPosition.x + x0, cy - h / 2.0f, x1 - x0, h}, m_selectionColor.GetColor());
     }
 
-    api.DrawTextEx(*font, m_textPosition, shown, size, m_textColor.GetColor());
+    api.DrawTextEx(*font, m_textPosition, shown, size, StateTint(m_textColor.GetColor()));
 
     // Blinking caret at its position (the width of the visible text before it).
     if(m_isPressed && std::fmod(m_caretTimer, CARET_PERIOD) < CARET_PERIOD * 0.5f)
@@ -215,8 +212,13 @@ namespace ENG
     }
   }
 
+  // | ====================================================== |
+  // | Own methods                                            |
+  // | ====================================================== |
   void TextBox::Focus(void)
   {
+    if(!IsEnabled())
+      return;
     m_isPressed  = true;
     m_caretTimer = 0.0f;
     m_caret      = m_textStorage.size();   // start typing at the end
@@ -286,8 +288,9 @@ namespace ENG
   float TextBox::VisibleWidth(void) const
   {
     const std::string caret(1, m_crDelimiter);
-    const float caretWidth = TextAPI::Get().GetMeasureTextEx(m_text.GetFont(), caret, m_text.GetFontSize()).x;
-    return m_box->GetSize().x - 2.0f * PADDING - caretWidth;
+    const float caretWidth = m_text.GetFont()
+      ? TextAPI::Get().GetMeasureTextEx(m_text.GetFont(), caret, m_text.GetFontSize()).x : 0.0f;
+    return GetSize().x - 2.0f * PADDING - caretWidth;
   }
 
   void TextBox::UpdateScroll(void)
@@ -313,18 +316,6 @@ namespace ENG
     // Space left at the end (text deleted): scroll back left while the rest still fits.
     while(m_scroll > 0 && width(Utf8::Prev(m_textStorage, m_scroll), m_textStorage.size()) <= max)
       m_scroll = Utf8::Prev(m_textStorage, m_scroll);
-  }
-
-  void TextBox::SetPosition(const Vector2& position)
-  {
-    Object::SetPosition(position);   // also moves the bounding box (the click area)
-    m_ConfigComplete = false;
-  }
-
-  void TextBox::SetDimension(const Vector2& dimension)
-  {
-    this->m_box->ChangeSize(dimension);
-    m_ConfigComplete = false;
   }
 
   void TextBox::SetText(const std::string& text)
@@ -359,7 +350,7 @@ namespace ENG
   void TextBox::SetFontSize(float size)
   {
     this->m_text.SetFontSize(size);
-    m_ConfigComplete = false;
+    MarkLayoutDirty();
   }
 
   void TextBox::SetTextColor(const Color& color)
@@ -379,8 +370,8 @@ namespace ENG
 
   void TextBox::SetFont(Font& font)
   {
-    this->m_text.SetFont(&font);
-    m_ConfigComplete = false;
+    this->m_text.SetFont(font.GetName());
+    MarkLayoutDirty();
   }
 
   std::string TextBox::GetTextStorage(void) const
@@ -388,24 +379,14 @@ namespace ENG
     return this->m_textStorage;
   }
 
-  void TextBox::SetBackgroundColor(const Color& color)
-  {
-    this->m_bgColor.ChangeColor(color);
-  }
-
-  void TextBox::SetOutlineColor(const Color& color)
-  {
-    this->m_outlineColor.ChangeColor(color);
-  }
-
   void TextBox::SetDelimiter(const char& delimiter)
   {
     this->m_crDelimiter = delimiter;
   }
 
-  void TextBox::SetInteraction(bool _)
+  void TextBox::SetInteraction(bool focused)
   {
-    if(_)
+    if(focused)
       Focus();
     else if(m_isPressed)
       Unfocus();

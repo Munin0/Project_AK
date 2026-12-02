@@ -1,6 +1,6 @@
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Game.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Engine/Component/ComponentSerializers.hpp"
 #include "Engine/Inputs/PollEvent.hpp"
 #include "Engine/Render/Batching/Drawer.hpp"
@@ -10,17 +10,19 @@
 #include "Engine/Services/CSVManager.hpp"
 #include "Engine/Services/ScenesManager.hpp"
 #include "Engine/Services/Services.hpp"
+#include "Engine/Services/FontManager.hpp"
+#include "Engine/Services/ShaderManager.hpp"
 #include "Engine/Render/Render.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Game/Components/Stats.hpp"
 #include "Game/Scenes/GameScene.hpp"
 #include "Game/Scenes/MainMenu.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "SDL3/SDL_scancode.h"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include <memory>
 #include <string>
-/// | ------------------------------------ |
+// | ------------------------------------ |
 
 namespace APP
 {
@@ -33,29 +35,29 @@ namespace APP
   {
     LOG_INFO(" | << Game application Init Succesfully");
 
-    /// Game components saved / loaded by the engine
+    // Game components saved / loaded by the engine
     ENG::ComponentSerializers::Register<IStats>("stats");
     
-    /// Baking fonts
+    // Baking fonts
     // ENG::BakerFont baker("Font/TTF/Roboto.ttf");
     // baker.Bake( {ENG::Language::English, ENG::Language::Spanish} );
     // baker.SaveToDisk("assets/Font/","Roboto");
 
-    /// Load All Fonts
+    // Load All Fonts
     ENG::Services::Fonts().LoadFont(std::make_unique<ENG::Font>("PottaOne"));
     ENG::Services::Fonts().LoadFont(std::make_unique<ENG::Font>("Cabin"));
     ENG::Services::Fonts().LoadFont(std::make_unique<ENG::Font>("CabinItalic"));
-    /// Load All Atlas 
+    // Load All Atlas
 
-    /// Texts (dialogs), by language column: "esp", "eng"
+    // Texts (dialogs), by language column: "esp", "eng"
     ENG::Services::CSV().Load("Dialogs/dialog.csv", "Dialogs");
 
-    /// Adding Shaders
+    // Adding Shaders
     ENG::Services::Shaders().Load("mono.fs","mono.vs","Mono");
-    /// Adding Scenes (the first one added is the starting scene)
+    // Adding Scenes (the first one added is the starting scene)
     ENG::Services::Scenes().AddScene(std::make_unique<MainMenu>("MainMenu"));
     ENG::Services::Scenes().AddScene(std::make_unique<GameScene>("GameScene"));
-    /// Start firts scene
+    // Start firts scene
     ENG::Services::Scenes().GetCurrent()->Init();
   }
 
@@ -92,7 +94,7 @@ namespace APP
     auto s_current = ENG::Services::Scenes().GetCurrent();
     auto& sceneManeger = ENG::Services::Scenes();
     // while running the current scene
-    if(sceneManeger.HasPedingScene())
+    if(sceneManeger.HasPendingScene())
     {
       auto* old = s_current;
       if(sceneManeger.ChangeScene())
@@ -109,18 +111,13 @@ namespace APP
   void Game::OnUpdateFixed(float dt)
   {
     auto s_current = ENG::Services::Scenes().GetCurrent();
-    /// Fixed Update for physics
+    // Fixed Update for physics
     s_current->UpdateFixed(dt);
-    (void)dt;
   }
 
   void Game::OnRender(float dt)
   {
     auto& b = ENG::Render::Get().GetBatcher();
     ENG::Services::Scenes().GetCurrent()->Render(b);
-    auto screen = ENG::Render::Get().GetScreenSize();
-
-    ENG::Drawer::DrawLine({screen.x / 2,0.0f},{screen.x / 2, screen.y}, ENG::Color::Red);
-    ENG::Drawer::DrawLine({ 0.0f/ 2,screen.y/2.0f},{screen.x, screen.y/2.0f}, ENG::Color::Red);
   }
 }

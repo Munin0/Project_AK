@@ -11,7 +11,10 @@ namespace ENG
    *
    * ClockManager measures the time between frames (delta time) and the
    * total time elapsed since it was initialized, using a monotonic clock
-   * (std::chrono::steady_clock).
+   * (std::chrono::steady_clock). It also runs the fixed time step: Tick()
+   * adds the frame time to an accumulator and StepFixed() hands it out in
+   * steps of FIXED_DT; GetFixedAlpha() says how far the clock is towards
+   * the next step, to interpolate what is drawn.
    *
    * Usage:
    * @code
@@ -20,13 +23,22 @@ namespace ENG
    * {
    *   clock.Tick();
    *   float dt = clock.GetDT();
-   *   // update with dt...
+   *   while (clock.StepFixed())
+   *     // fixed update with ClockManager::FIXED_DT...
+   *   // update with dt, draw with clock.GetFixedAlpha()...
    * }
    * @endcode
    */
   class ClockManager
   {
     public:
+      /// Duration of one fixed step, in seconds: 60 steps per second.
+      static constexpr float FIXED_DT = 1.0f / 60.0f;
+      /// Max fixed steps per frame; time beyond that is dropped, not carried over.
+      static constexpr int MAX_FIXED_STEPS = 5;
+      /// Max delta time of a frame, in seconds (avoids a spiral of death after a stall).
+      static constexpr float MAX_DT = 0.05f;
+
       /**
        * @brief Initializes the clock.
        *
@@ -41,9 +53,21 @@ namespace ENG
        * @brief Advances the clock by one frame.
        *
        * Must be called once per frame. It updates the delta time and the
-       * total time returned by GetDT() and GetTime().
+       * total time returned by GetDT() and GetTime(), adds the delta time to
+       * the fixed-step accumulator and resets the step count of the frame.
        */
       void Tick();
+      /**
+       * @brief Takes one fixed step from the accumulator, if there is one.
+       *
+       * Call it in a loop after Tick(): `while (clock.StepFixed()) ...`.
+       * Each true consumes FIXED_DT; it returns false when less than FIXED_DT
+       * is left or MAX_FIXED_STEPS were taken this frame (then the time left
+       * over is dropped, so a long stall is not caught up later).
+       *
+       * @return true if a fixed step must run now, false otherwise.
+       */
+      bool StepFixed();
       /**
        * @brief Returns the delta time.
        *
@@ -62,6 +86,18 @@ namespace ENG
        * @return return the FPS.
        */
       float GetFPS() const;
+
+      /**
+       * @brief Returns how far the clock is between the last two fixed steps.
+       *
+       * Used to interpolate what is drawn between the previous and the current
+       * state of the fixed step: Linear(prev, current, GetFixedAlpha()).
+       * Meaningful once the StepFixed() loop of the frame is over (from
+       * OnUpdate() on).
+       *
+       * @return Value from 0 (just after a fixed step) to 1 (the next one is due).
+       */
+      float GetFixedAlpha() const;
     private:
       /// @brief Raw delta time of the last frame, before any adjustment.
       float m_rawDeltaTime;
@@ -69,8 +105,6 @@ namespace ENG
       std::chrono::steady_clock::time_point m_lastFrame;
       /// @brief Time point of the current frame.
       std::chrono::steady_clock::time_point m_actualFrame;
-      /// @brief Auxiliary counter holding the time of the previous frame.
-      float m_lastCounter;
       /// @brief Delta time returned by GetDT(), in seconds.
       float m_deltaTime;
       /// @brief Total elapsed time returned by GetTime(), in seconds.
@@ -82,5 +116,9 @@ namespace ENG
       float m_fpsAccum;
       /// @brief Total frames.
       int   m_fpsFrames;
+      /// @brief Time not yet consumed by fixed steps, in seconds.
+      float m_fixedAccumulator = 0.0f;
+      /// @brief Fixed steps taken in the current frame (reset by Tick()).
+      int   m_fixedSteps = 0;
   };
 }

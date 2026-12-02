@@ -3,8 +3,7 @@
 // | -------------------------------
 #include "glm/ext/vector_float2.hpp"
 // | -------------------------------
-#include "nlohmann/detail/macro_scope.hpp"
-#include "nlohmann/json.hpp"
+#include "nlohmann/json_fwd.hpp"
 // | -------------------------------
 #include <cmath>
 #include <string>
@@ -28,25 +27,16 @@ namespace ENG
   {
     public:
       /**
-       * @brief Generates the JSON conversion functions for Vector2.
-       *
-       * Enables `nlohmann::json j = vec;` and `vec = j.get<Vector2>();` using
-       * the members `x` and `y`. Both keys are required when reading.
+       * @brief Default constructor: { 0, 0 }.
        */
-      NLOHMANN_DEFINE_TYPE_INTRUSIVE(Vector2, x, y)
-      /**
-       * @brief Default constructor.
-       *
-       * @warning The components are left uninitialized.
-       */
-      Vector2() {}
+      Vector2() = default;
       /**
        * @brief Creates a vector with the same value in both components.
        *
-       * @param[in] _ Value assigned to both x and y.
+       * @param[in] value Value assigned to both x and y.
        */
-      explicit Vector2(float _)
-        : x(_), y(_) {}
+      explicit Vector2(float value)
+        : x(value), y(value) {}
       /**
        * @brief Creates a vector from two components.
        *
@@ -58,12 +48,12 @@ namespace ENG
       /**
        * @brief Sets both components to the same value.
        *
-       * @param[in] _ Value assigned to both x and y.
+       * @param[in] value Value assigned to both x and y.
        */
-      void SetVector(float _)
+      void SetVector(float value)
       {
-        this->x = _;
-        this->y = _;
+        this->x = value;
+        this->y = value;
       }
       /**
        * @brief Sets both components.
@@ -161,22 +151,14 @@ namespace ENG
        * @brief Divides both components by a scalar.
        *
        * @warning Instead of producing infinities or NaN, this operator
-       *          returns { 0, 0 } when @p value is 0, and also when either
-       *          component of this vector is 0 (even if the other one is
-       *          not).
+       *          returns { 0, 0 } when @p value is 0.
        *
        * @param[in] value Divisor.
-       * @return { x / value, y / value }, or { 0, 0 } in the cases above.
+       * @return { x / value, y / value }, or { 0, 0 } if @p value is 0.
        */
       Vector2 operator/(float value) const
       {
-        if(value == 0)
-            return {0.0f,0.0f};
-        if(this->x == 0.0f && this->y != 0.0f)
-          return {0.0f, this->y / value};
-        if(this->x != 0.0f && this->y == 0.0f)
-          return {this->x / value, 0.0f};
-        if(this->x == 0 && this->y == 0)
+        if(value == 0.0f)
           return {0.0f, 0.0f};
 
         return {this->x/value, this->y/value};
@@ -190,6 +172,20 @@ namespace ENG
       Vector2 operator*(float value) const
       {
         return {this->x*value, this->y*value};
+      }
+      /**
+       * @brief Multiplies both components by a scalar, with the scalar on the left.
+       *
+       * Same as `v * value`, so `t * (dest - init)` can be written as in the
+       * usual math notation.
+       *
+       * @param[in] value Scalar factor.
+       * @param[in] v     Vector to scale.
+       * @return { v.x * value, v.y * value }.
+       */
+      friend Vector2 operator*(float value, const Vector2& v)
+      {
+        return v * value;
       }
       /**
        * @brief Adds a scalar to both components.
@@ -236,52 +232,52 @@ namespace ENG
         return !(*this == v);
       }
       /**
-       * @brief Component-wise "less than".
+       * @brief Lexicographic "less than": compares x first, then y.
        *
-       * @note This is a partial order: two vectors can be neither
-       *       less than, greater than nor equal to each other
-       *       (e.g. { 1, 2 } and { 2, 1 }). Do not use it as a sorting
-       *       criterion or as the key comparator of ordered containers.
+       * It is a strict weak ordering, so Vector2 can be used as a key in
+       * std::map / std::set and sorted with std::sort. It does NOT mean
+       * "both components are smaller": (1, 5) < (2, 0) is true.
+       * The other relational operators follow the same order.
        *
        * @param[in] v Vector to compare with.
-       * @return true if x < v.x and y < v.y.
+       * @return true if x < v.x, or x == v.x and y < v.y.
        */
       bool operator<(const Vector2& v) const
       {
-        return (this->x < v.x && this->y < v.y);
+        return this->x < v.x || (this->x == v.x && this->y < v.y);
       }
       /**
-       * @brief Component-wise "less than or equal".
+       * @brief Lexicographic "less than or equal".
        *
        * @param[in] v Vector to compare with.
-       * @return true if x <= v.x and y <= v.y.
-       * @see operator<() for the note about partial ordering.
+       * @return true if this vector is not after @p v.
+       * @see operator<() for the ordering.
        */
       bool operator<=(const Vector2& v) const
       {
-        return (this->x <= v.x && this->y <= v.y);
+        return !(v < *this);
       }
       /**
-       * @brief Component-wise "greater than".
+       * @brief Lexicographic "greater than".
        *
        * @param[in] v Vector to compare with.
-       * @return true if x > v.x and y > v.y.
-       * @see operator<() for the note about partial ordering.
+       * @return true if @p v comes before this vector.
+       * @see operator<() for the ordering.
        */
       bool operator>(const Vector2& v) const
       {
-        return (this->x > v.x && this->y > v.y);
+        return v < *this;
       }
       /**
-       * @brief Component-wise "greater than or equal".
+       * @brief Lexicographic "greater than or equal".
        *
        * @param[in] v Vector to compare with.
-       * @return true if x >= v.x and y >= v.y.
-       * @see operator<() for the note about partial ordering.
+       * @return true if this vector is not before @p v.
+       * @see operator<() for the ordering.
        */
       bool operator>=(const Vector2& v) const
       {
-        return (this->x >= v.x && this->y >= v.y);
+        return !(*this < v);
       }
       /// @}
 
@@ -290,13 +286,13 @@ namespace ENG
       /**
        * @brief Adds a scalar to both components of this vector.
        *
-       * @param[in] _inc Scalar to add.
+       * @param[in] inc Scalar to add.
        * @return Reference to this vector.
        */
-      Vector2& operator+=(float _inc)
+      Vector2& operator+=(float inc)
       {
-        this->x += _inc;
-        this->y += _inc;
+        this->x += inc;
+        this->y += inc;
         return *this;
       }
       /**
@@ -314,13 +310,13 @@ namespace ENG
       /**
        * @brief Subtracts a scalar from both components of this vector.
        *
-       * @param[in] _dec Scalar to subtract.
+       * @param[in] dec Scalar to subtract.
        * @return Reference to this vector.
        */
-      Vector2& operator-=(float _dec)
+      Vector2& operator-=(float dec)
       {
-        this->x -= _dec;
-        this->y -= _dec;
+        this->x -= dec;
+        this->y -= dec;
         return *this;
       }
       /**
@@ -369,8 +365,24 @@ namespace ENG
       }
     public:
       /// @brief Horizontal component.
-      float x;
+      float x = 0.0f;
       /// @brief Vertical component.
-      float y;
+      float y = 0.0f;
   };
+
+  /**
+   * @brief Writes a Vector2 to JSON as `{ "x": ..., "y": ... }`.
+   *
+   * Found by nlohmann::json through ADL: enables `nlohmann::json j = vec;`.
+   * Defined in Vector2.cpp so this header only needs json_fwd.hpp.
+   */
+  void to_json(nlohmann::json& j, const Vector2& v);
+
+  /**
+   * @brief Reads a Vector2 from JSON. Both keys `x` and `y` are required.
+   *
+   * Enables `vec = j.get<Vector2>();`. Throws nlohmann::json::out_of_range
+   * if a key is missing.
+   */
+  void from_json(const nlohmann::json& j, Vector2& v);
 }

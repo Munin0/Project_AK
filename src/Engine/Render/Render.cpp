@@ -1,10 +1,11 @@
 // | -------------------------------
 #include "Render.hpp"
-#include "Engine/Render/Camera/Camera2D.hpp"
 // | -------------------------------
+#include "Engine/Render/Camera/Camera2D.hpp"
 #include "Engine/Render/Color/Color.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Utils/Config.hpp"
+#include "Engine/Utils/RawGeometry.hpp"
 #include "Engine/Utils/Vector2.hpp"
 #include "Engine/Utils/Log.hpp"
 // | -------------------------------
@@ -12,8 +13,13 @@
 // | -------------------------------
 #include "SDL3/SDL_init.h"
 #include "SDL3/SDL_error.h"
+#include "SDL3/SDL_stdinc.h"
 #include "SDL3/SDL_video.h"
 // | -------------------------------
+#include "glm/ext/matrix_float4x4.hpp"
+#include <glm/ext/matrix_clip_space.hpp>
+// | -------------------------------
+#include <algorithm>
 #include <string>
 // | -------------------------------
 
@@ -25,7 +31,6 @@ namespace ENG
       m_render = new Render();
     return *m_render;
   }
-
   void Render::Destroy(void)
   {
     delete m_render;
@@ -40,8 +45,18 @@ namespace ENG
     this->m_display = SDL_GetCurrentDisplayMode(this->m_displayId[0]);
     LOG_INFO(" | << Display size; Width: " +std::to_string(this->m_display->w) + " Height: "+std::to_string(this->m_display->h));
     this->m_fullscreen = eConfig.m_eFullscreen;
-    if(this->m_fullscreen)
-      glViewport(0,0,m_display->w,m_display->h);
+    if (eConfig.m_canvasWidth > 0 && eConfig.m_canvasHeight > 0)
+      m_canvasSize = {static_cast<float>(eConfig.m_canvasWidth),
+                      static_cast<float>(eConfig.m_canvasHeight)};
+    else
+      LOG_ERROR(" | << Invalid canvas size in eng.json, using 1920x1080");
+    // Real window size (not the one requested in eng.json): the first scene is
+    // laid out before the first frame, so it must already be correct here.
+    UpdateWindowSize();
+    LOG_INFO(" | << Window size: " + std::to_string(static_cast<int>(m_windowsWidth)) + "x" +
+             std::to_string(static_cast<int>(m_windowsHeight)) + ", canvas: " +
+             std::to_string(static_cast<int>(m_canvasSize.x)) + "x" +
+             std::to_string(static_cast<int>(m_canvasSize.y)));
     LOG_INFO(" | << Creating BatchingContext");
     m_batch.Init(); 
   }
@@ -60,7 +75,7 @@ namespace ENG
     return true;
   }
 
-  int Render::InitWindowSDLContext(std::string title, int w, int h)
+  int Render::InitWindowSDLContext(const EngineConfig&  config)
   {
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
@@ -77,13 +92,22 @@ namespace ENG
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
 #endif
 
-    this->m_window = SDL_CreateWindow(title.c_str(), w, h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_OPENGL);
+    SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL;
+    if(config.m_eFullscreen)
+      flags |= SDL_WINDOW_FULLSCREEN;
+    this->m_window = SDL_CreateWindow(config.m_title.c_str(), config.m_viewWidth, config.m_viewHeight, flags);
     if(!this->m_window)
     {
       LOG_FATAL("| <<    Error creating Windows" + static_cast<std::string>(SDL_GetError()));
       return false;
     }
     
+    // Windowed size to save on exit; replaced by the real one while windowed.
+    m_windowedSize = {static_cast<float>(config.m_viewWidth),static_cast<float>(config.m_viewHeight)};
+    // Window creation / fullscreen can be asynchronous (Wayland): wait for it,
+    // so the size read afterwards is the real one.
+    SDL_SyncWindow(this->m_window);
+
     this->m_glContext = SDL_GL_CreateContext(this->m_window);
     if(!this->m_glContext)
     {
@@ -109,12 +133,12 @@ namespace ENG
     m_batch.Shutdown();
   }
 
-  Batcher& Render::GetBatcher(void)
+  Batch& Render::GetBatcher(void)
   {
     return this->m_batch;
   }
 
-  void Render::ClearRender(void) const
+  void Render::Present(void) const
   {
     SDL_GL_SwapWindow(this->m_window);
   }
@@ -127,11 +151,8 @@ namespace ENG
     if (isFullscreen != m_fullscreen)
       SDL_SetWindowFullscreen(this->m_window, m_fullscreen);
 
-    // Logical size: used by the projections (screen and camera).
-    int w = 0, h = 0;
-    SDL_GetWindowSize(this->m_window, &w, &h);
-    this->m_windowsWidth  = static_cast<float>(w);
-    this->m_windowsHeight = static_cast<float>(h);
+    // Logical size: used by the projections (canvas and camera).
+    UpdateWindowSize();
 
     // Pixel size: what glViewport needs (differs from the logical size on HiDPI / scaled displays).
     int pw = 0, ph = 0;
@@ -144,9 +165,39 @@ namespace ENG
       cam->Resize(this->m_windowsWidth, this->m_windowsHeight);
   }
 
+  void Render::UpdateWindowSize(void)
+  {
+    int w = 0, h = 0;
+    SDL_GetWindowSize(this->m_window, &w, &h);
+    if (w <= 0 || h <= 0)
+      return;   // minimized: keep the last valid size
+    this->m_windowsWidth  = static_cast<float>(w);
+    this->m_windowsHeight = static_cast<float>(h);
+
+    // Remember the windowed size (what OnSave stores), not the fullscreen one.
+    if ((SDL_GetWindowFlags(this->m_window) & SDL_WINDOW_FULLSCREEN) == 0)
+      m_windowedSize = {this->m_windowsWidth, this->m_windowsHeight};
+
+    UpdateCanvas();
+  }
+
+  void Render::UpdateCanvas(void)
+  {
+    if (m_windowsWidth <= 0.0f || m_windowsHeight <= 0.0f)
+      return;
+    // Uniform scale so the whole canvas fits, centered in the window.
+    m_canvasScale  = std::min(m_windowsWidth / m_canvasSize.x, m_windowsHeight / m_canvasSize.y);
+    m_canvasOffset = {(m_windowsWidth - m_canvasSize.x * m_canvasScale) * 0.5f,
+                      (m_windowsHeight - m_canvasSize.y * m_canvasScale) * 0.5f};
+  }
+
   void Render::DestroyWindowSDLContext(void)
   {
     SDL_GL_DestroyContext(this->m_glContext);
+    // m_display belongs to SDL (SDL_GetCurrentDisplayMode): don't free it.
+    // m_displayId was allocated by SDL_GetDisplays and must be released.
+    SDL_free(m_displayId);
+    m_displayId = nullptr;
     SDL_DestroyWindow(this->m_window);
     SDL_Quit();
   }
@@ -166,6 +217,7 @@ namespace ENG
   {
     this->m_windowsWidth  = w;
     this->m_windowsHeight = h;
+    UpdateCanvas();
   }
 
   Vector2 Render::GetScreenSize(void) const
@@ -173,18 +225,54 @@ namespace ENG
     return {this->m_windowsWidth,this->m_windowsHeight};
   }
 
+  Vector2 Render::GetWindowedSize(void) const
+  {
+    return m_windowedSize;
+  }
+
+  // | ----------------------------------- UI canvas
+  Vector2 Render::GetCanvasSize(void) const
+  {
+    return m_canvasSize;
+  }
+
+  float Render::GetCanvasScale(void) const
+  {
+    return m_canvasScale;
+  }
+
+  Rectangle Render::GetCanvasView(void) const
+  {
+    return Rectangle{.x = -m_canvasOffset.x / m_canvasScale,
+                     .y = -m_canvasOffset.y / m_canvasScale,
+                     .w = m_windowsWidth / m_canvasScale,
+                     .h = m_windowsHeight / m_canvasScale};
+  }
+
+  glm::mat4 Render::GetCanvasProjection(void) const
+  {
+    const Rectangle v = GetCanvasView();
+    return glm::ortho(v.x, v.x + v.w, v.y + v.h, v.y, -1.0f, 1.0f);
+  }
+
+  Vector2 Render::WindowToCanvas(const Vector2& windowPos) const
+  {
+    return {(windowPos.x - m_canvasOffset.x) / m_canvasScale,
+            (windowPos.y - m_canvasOffset.y) / m_canvasScale};
+  }
+
   bool Render::GetFullscreen(void) const
   {
     return m_fullscreen;
   }
 
-  void Render::SetFullscreen(bool _)
+  void Render::SetFullscreen(bool fullscreen)
   {
-    this->m_fullscreen = _;
+    this->m_fullscreen = fullscreen;
   }
 
   // | ----------------------------------- Color Context
-  void Render::RenderColor(const Color& c)
+  void Render::Clear(const Color& c)
   {
     glClearColor(c.m_r, c.m_g, c.m_b, c.m_a);
     glClear(GL_COLOR_BUFFER_BIT);

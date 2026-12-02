@@ -27,7 +27,7 @@ namespace ENG
     MIX_Audio* audio;
     /// @brief SDL_mixer track used to play the audio.
     MIX_Track* track;
-    /// @brief Volume of the track. 1.0 is the original volume.
+    /// @brief SDL_mixer gain of the track (0..1). 1.0 is the original volume.
     float volume = 1.0f;
     /// @brief SDL properties with the options used to play the track
     ///        (for example, looping). 0 means default options.
@@ -84,14 +84,16 @@ namespace ENG
        * @brief Sets the volume of a music track.
        *
        * @param[in] key    Key the music was loaded with.
-       * @param[in] volume New volume. 1.0 is the original volume.
+       * @param[in] volume New volume in percent, clamped to 0..100.
+       *                   100 is the original volume of the file.
        */
       void SetVolume(const std::string& key, float volume);
       /**
        * @brief Returns the volume of a music track.
        *
        * @param[in] key Key the music was loaded with.
-       * @return The current volume of the track. 1.0 is the original volume.
+       * @return The current volume in percent (0..100), or -1 if the key
+       *         is not loaded.
        */
       float GetVolume(const std::string& key) const;
       /**
@@ -101,6 +103,18 @@ namespace ENG
        * @return true if a music track was loaded with that key, false otherwise.
        */
       bool IsMusicLoaded(const std::string& key);
+      /**
+       * @brief Unloads one music track and frees its audio data.
+       *
+       * Stops the track if it is playing, destroys it and calls
+       * MIX_DestroyAudio(). If it was the current music, GetCurrentMusic()
+       * becomes empty. Use it to drop music that is no longer needed (e.g.
+       * when leaving a level); load it again with LoadMusic() to play it.
+       *
+       * @param[in] key Key the music was loaded with.
+       * @return true if the music was loaded and has been removed.
+       */
+      bool UnloadMusic(const std::string& key);
       /**
        * @brief Releases the loaded music.
        *

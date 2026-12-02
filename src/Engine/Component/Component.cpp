@@ -5,6 +5,10 @@
 #include "Engine/Render/Image/AtlasData.hpp"
 #include "Engine/Render/Shaders/Shader.hpp"
 #include "Engine/Services/Services.hpp"
+#include "Engine/Services/AssetsManager.hpp"
+#include "Engine/Services/FontManager.hpp"
+#include "Engine/Services/ShaderManager.hpp"
+#include "Engine/Text/Font/Font.hpp"
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/RawGeometry.hpp"
 #include "Engine/Utils/Vector2.hpp"
@@ -112,8 +116,8 @@ namespace ENG
     SetAnimation(key);
   }
 
-  IAnimator::IAnimator(const std::string& atlas,const std::string& key, std::vector<ENG::Rectangle> _rects, float speed, int step, float scale)
-    : IComponent{}, m_keyAnimation{key}, m_keyAtlas{atlas}, m_rectangles{std::move(_rects)},
+  IAnimator::IAnimator(const std::string& atlas,const std::string& key, std::vector<ENG::Rectangle> rects, float speed, int step, float scale)
+    : IComponent{}, m_keyAnimation{key}, m_keyAtlas{atlas}, m_rectangles{std::move(rects)},
       m_frames{static_cast<int>(m_rectangles.size())}, m_step{step}, m_speed{speed}, m_scale{scale}
   { }
 
@@ -200,9 +204,9 @@ namespace ENG
     : IComponent{}, m_color{r,g,b,a}
   {}
 
-  void IColor::ChangeColor(const Color& _color)
+  void IColor::ChangeColor(const Color& color)
   {
-    this->m_color = _color;
+    this->m_color = color;
   }
 
   void IColor::ChangeColor(float r, float g, float b, float a)
@@ -221,15 +225,21 @@ namespace ENG
 
   Shader* IMaterial::GetShader() const
   {
-    if(!m_shader)
+    if(!m_shader && !m_key.empty())
     {
-      LOG_ERROR(" | << ERROR, GetShader cant return a shader, doesnt have one");
-      return nullptr;
+      m_shader = Services::Shaders().Get(m_key);
     }
     return this->m_shader;
   }
 
   IText::IText(const std::string& text)
-    : IComponent(), m_text(text), m_fontSize(0.0f), m_font(nullptr)
+    : IComponent(), m_text(text), m_fontId(), m_fontSize(0.0f)
   {}
+
+  Font* IText::GetFont() const
+  {
+    if(!m_font && !m_fontId.empty())
+      m_font = Services::Fonts().GetFont(m_fontId);
+    return m_font; // nullptr if there is no font: callers check it.
+  }
 }

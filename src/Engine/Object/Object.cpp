@@ -4,14 +4,19 @@
 #include "Engine/Render/Color/Color.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Render/Image/AtlasData.hpp"
+#include "Engine/Render/RenderSpace.hpp"
 #include "Engine/Services/Services.hpp"
+#include "Engine/Services/ClockManager.hpp"
+#include "Engine/Utils/Interpolation.hpp"
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/Vector2.hpp"
 #include "Engine/Component/Component.hpp"
 #include "Engine/Text/Font/Font.hpp"
 #include "Engine/Services/WorldSaver.hpp"
 #include "Engine/Component/ComponentSerializers.hpp"
+#include "nlohmann/json_fwd.hpp"
 // | -------------------------------
+#include <cstdint>
 #include <glm/common.hpp>
 #include <glm/ext/vector_float4.hpp>
 #include <glm/ext/vector_float2.hpp>
@@ -21,6 +26,7 @@
 #include <cstdlib>
 #include <typeindex>
 #include <unordered_set>
+#include <utility>
 #if defined(__GNUG__)
 #include <cxxabi.h>
 #endif
@@ -28,21 +34,19 @@
 
 namespace ENG
 {
-  int Object::s_countObject = 0;
-
   Object::Object(const std::string& name)
   {
-    m_name        = name;
+    m_name = name;
     LOG_INFO(" | << Object: " + m_name);
-    Object::s_countObject ++;
+    m_alive = true;
   }
   
-  void Object::Draw(Batcher& b) const
+  void Object::Draw(Batch& b) const
   {
     auto* sprite = this->GetComponent<ISprite>();
     if(!sprite)
       return;
-    glm::vec2 pos = this->GetPosition();
+    glm::vec2 pos = this->GetRenderPosition();
     glm::vec2 size = this->GetSizeSprite() * sprite->GetScale();
     glm::vec4 color = {1.0f,1.0f,1.0f,1.0f};
 
@@ -57,17 +61,23 @@ namespace ENG
       auto m = GetComponent<IMaterial>();
       b.SetMaterial(m->GetShader());
     }
+    else
+    {
+      b.SetMaterial(nullptr);
+    }
 
     if(sprite->IsAtlas())
     {
+      float effectMode = static_cast<float>(this->m_effectMode);
       const UVRect& uv = sprite->GetUV();
       glm::vec2 size = this->GetSizeSprite() * sprite->GetScale();
-      b.DrawAtlasSprite(pos, size, sprite->GetAtlasLayer(), uv.m_uvMin, uv.m_uvMax, color);
+      b.DrawAtlasSprite(pos, size, sprite->GetAtlasLayer(), uv.m_uvMin, uv.m_uvMax, color, effectMode);
     }
     else
     {
+      float effectMode = static_cast<float>(this->m_effectMode);
       glm::vec2 size = this->GetSizeSprite() * sprite->GetScale();
-      b.DrawTexture(pos, size, sprite->GetImage(), color);
+      b.DrawTexture(pos, size, sprite->GetImage(), color, effectMode);
     }
   }
 
@@ -85,16 +95,17 @@ namespace ENG
 
   void Object::SetPosition(float x, float y)
   {
-    m_transform.m_prev_position = m_transform.m_position;
+    m_transform.m_prevPosition = m_transform.m_position;
     m_transform.m_position.x = x;
     m_transform.m_position.y = y;
     if(auto box = this->GetComponent<ENG::IBoundingBox>())
       box->Update(m_transform.m_position);
   }
 
-  void Object::SetPosition(const Vector2& new_pos)
+  void Object::SetPosition(const Vector2& newPos)
   {
-    this->m_transform.m_position = new_pos;
+    m_transform.m_prevPosition = m_transform.m_position;
+    this->m_transform.m_position = newPos;
     if(auto box = this->GetComponent<ENG::IBoundingBox>())
       box->Update(m_transform.m_position);
   }
@@ -102,6 +113,17 @@ namespace ENG
   const Vector2& Object::GetPosition(void) const
   {
     return this->m_transform.m_position;
+  }
+
+  void Object::UpdateRenderPosition(void)
+  {
+    this->m_renderPrevPosition = m_transform.m_position;
+  }
+
+  Vector2 Object::GetRenderPosition(void) const
+  {
+    const float alpha = Services::Clock().GetFixedAlpha();
+    return Linear(m_renderPrevPosition, m_transform.m_position, alpha);
   }
 
   Vector2 Object::GetSizeSprite() const
@@ -124,10 +146,10 @@ namespace ENG
     auto& t = this->GetTransform();
     state.m_tData = {
       .m_position      = t.m_position,
-      .m_prev_position = t.m_prev_position,
+      .m_prevPosition = t.m_prevPosition,
       .m_velocity   = t.m_velocity,
       .m_direction  = t.m_direction,
-      .m_prev_direction = t.m_prev_direction,
+      .m_prevDirection = t.m_prevDirection,
       .m_angle      = t.m_angle
     };
 
@@ -175,8 +197,7 @@ namespace ENG
     // IText (the font is stored by key; empty if the text has no font yet)
     if(auto* tx = GetComponent<IText>())
     {
-      const Font* font = tx->GetFont();
-      state.m_txData = {tx->GetText(), tx->GetFontSize(), font ? font->GetName() : std::string{}};
+      state.m_txData = {tx->GetText(), tx->GetFontSize(), tx->GetFontId()};
     }
 
     // ICircleBox
@@ -206,17 +227,18 @@ namespace ENG
   {
     this->m_name  = state.m_name;
     this->m_layer = state.m_layer;
-    this->m_renderSpace = state.m_renderSpace == static_cast<uint8_t>(RenderSpace::Screen)
-                            ? RenderSpace::Screen : RenderSpace::World;
+    this->m_renderSpace = state.m_renderSpace == static_cast<uint8_t>(RenderSpace::Screen) ? RenderSpace::Screen : RenderSpace::World;
     this->m_visible = state.m_visible;
 
-    auto& t = GetTransform();
+    auto& t = m_transform;
     t.m_position  = state.m_tData.m_position;
     t.m_velocity  = state.m_tData.m_velocity;
     t.m_direction = state.m_tData.m_direction;
     t.m_angle     = state.m_tData.m_angle;
-    t.m_prev_position  = state.m_tData.m_prev_position;
-    t.m_prev_direction = state.m_tData.m_prev_direction;
+    t.m_prevPosition  = state.m_tData.m_prevPosition;
+    t.m_prevDirection = state.m_tData.m_prevDirection;
+
+    this->m_renderPrevPosition = t.m_position;
 
     if(state.m_spData)
     {
@@ -261,13 +283,10 @@ namespace ENG
 
     if(state.m_txData)
     {
-      Font* f = nullptr;
-      if(!state.m_txData->m_fontKey.empty())
-        f = Services::Fonts().GetFont(state.m_txData->m_fontKey);
       auto& tx = AddComponent<IText>("");
       tx.SetText(state.m_txData->m_text);
       tx.SetFontSize(state.m_txData->m_fontSize);
-      tx.SetFont(f);
+      tx.SetFont(state.m_txData->m_fontKey);
     }
 
     if(state.m_ccData)
@@ -315,7 +334,7 @@ namespace ENG
     // Warn once per type, not once per object.
     static std::unordered_set<std::type_index> warned;
 
-    components.ForEachType([&](std::type_index type)
+    m_components.ForEachType([&](std::type_index type)
     {
       for (const std::type_index& native : natives)
         if (type == native)

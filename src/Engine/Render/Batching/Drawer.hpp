@@ -37,64 +37,65 @@ namespace ENG
        *
        * @param[in] pInit     Start point.
        * @param[in] pEnd      End point.
-       * @param[in] _color    Color of the line.
+       * @param[in] color     Color of the line.
        * @param[in] thickness Thickness of the line. Defaults to 1.0.
        */
-      static void DrawLine(const Vector2& pInit, const Vector2& pEnd, const Color& _color, float thickness = 1.0f);
+      static void DrawLine(const Vector2& pInit, const Vector2& pEnd, const Color& color, float thickness = 1.0f);
 
       /**
        * @brief Draws a texture at a position with a given size.
        *
-       * @param[in] _position Position of the texture.
-       * @param[in] _size     Size to draw the texture with: { width, height }.
-       * @param[in] _texture  Texture to draw.
+       * @param[in] position  Position of the texture.
+       * @param[in] size      Size to draw the texture with: { width, height }.
+       * @param[in] texture   Texture to draw.
        */
-      static void DrawTexture(const Vector2& _position, const Vector2& _size, std::shared_ptr<RImage> _texture);
+      static void DrawTexture(const Vector2& position, const Vector2& size, std::shared_ptr<RImage> texture);
 
       /**
        * @brief Draws a texture inside a rectangle.
        *
-       * @param[in] _rectangle Area to draw the texture in: position { x, y }
+       * @param[in] rectangle  Area to draw the texture in: position { x, y }
        *                       and size { w, h }.
-       * @param[in] _texture   Texture to draw.
+       * @param[in] texture    Texture to draw.
        */
-      static void DrawTexture(const Rectangle& _rectangle, std::shared_ptr<RImage> _texture);
+      static void DrawTexture(const Rectangle& rectangle, std::shared_ptr<RImage> texture);
 
       /**
        * @brief Draws a filled rectangle.
        *
-       * @param[in] _position Position of the rectangle.
-       * @param[in] _size     Size of the rectangle: { width, height }.
-       * @param[in] _color    Fill color.
+       * @param[in] position  Position of the rectangle.
+       * @param[in] size      Size of the rectangle: { width, height }.
+       * @param[in] color     Fill color.
        */
-      static void DrawRectangle(const Vector2& _position, const Vector2& _size, const Color& _color);
+      static void DrawRectangle(const Vector2& position, const Vector2& size, const Color& color);
 
       /**
        * @brief Draws a filled rectangle.
        *
-       * @param[in] _rectangle Rectangle to draw: position { x, y } and size { w, h }.
-       * @param[in] _color     Fill color.
+       * @param[in] rectangle  Rectangle to draw: position { x, y } and size { w, h }.
+       * @param[in] color      Fill color.
        */
-      static void DrawRectangle(const Rectangle& _rectangle, const Color& _color);
+      static void DrawRectangle(const Rectangle& rectangle, const Color& color);
+
 
       /**
        * @brief Draws the outline of a rectangle.
        *
-       * @param[in] _rectangle Rectangle to draw: position { x, y } and size { w, h }.
-       * @param[in] _color     Color of the outline.
-       * @param[in] thickness  Thickness of the outline. Defaults to 1.0.
-       */
-      static void DrawRectangleOutline(const Rectangle& _rectangle, const Color& _color, float thickness = 1.0f);
-
-      /**
-       * @brief Draws the outline of a rectangle.
-       *
-       * @param[in] _position Position of the rectangle.
-       * @param[in] _size     Size of the rectangle: { width, height }.
-       * @param[in] _color    Color of the outline.
+       * @param[in] position  Position of the rectangle.
+       * @param[in] size      Size of the rectangle: { width, height }.
+       * @param[in] color     Color of the outline.
        * @param[in] thickness Thickness of the outline. Defaults to 1.0.
        */
-      static void DrawRectangleOutline(const Vector2& _position, const Vector2& _size, const Color& _color, float thickness = 1.0f);
+      static void DrawRectangleOutline(const Vector2& position, const Vector2& size, const Color& color, float thickness = 1.0f);
+
+      /**
+       * @brief Draws the outline of a rectangle.
+       *
+       * @param[in] rectangle  Rectangle to draw: position { x, y } and size { w, h }.
+       * @param[in] color      Color of the outline.
+       * @param[in] thickness  Thickness of the outline. Defaults to 1.0.
+       */
+      static void DrawRectangleOutline(const Rectangle& rectangle, const Color& color, float thickness = 1.0f);
 
       /**
        * @brief Draws a filled circle.
@@ -102,12 +103,12 @@ namespace ENG
        * The circle is approximated with a number of segments: more segments
        * give a smoother circle.
        *
-       * @param[in] _center   Center of the circle.
-       * @param[in] _radius   Radius of the circle.
-       * @param[in] _color    Fill color.
-       * @param[in] _segments Number of segments used to approximate the circle.
+       * @param[in] center    Center of the circle.
+       * @param[in] radius    Radius of the circle.
+       * @param[in] color     Fill color.
+       * @param[in] segments  Number of segments used to approximate the circle.
        */
-      static void DrawCircle(const Vector2& _center, float _radius, const Color& _color, uint32_t _segments);
+      static void DrawCircle(const Vector2& center, float radius, const Color& color, uint32_t segments);
 
       /**
        * @brief Draws the outline of a circle.
@@ -115,13 +116,13 @@ namespace ENG
        * The circle is approximated with a number of segments: more segments
        * give a smoother circle.
        *
-       * @param[in] _center   Center of the circle.
-       * @param[in] _radius   Radius of the circle.
-       * @param[in] _color    Color of the outline.
-       * @param[in] _segments Number of segments used to approximate the circle.
+       * @param[in] center    Center of the circle.
+       * @param[in] radius    Radius of the circle.
+       * @param[in] color     Color of the outline.
+       * @param[in] segments  Number of segments used to approximate the circle.
        * @param[in] thickness Thickness of the outline. Defaults to 1.0.
        */
-      static void DrawCircleOutLine(const Vector2& _center, float _radius, const Color& _color, uint32_t _segments, float thickness = 1.0f);
+      static void DrawCircleOutline(const Vector2& center, float radius, const Color& color, float thickness = 1.0f, uint32_t segments = 32);
 
       /**
        * @brief Draws a filled triangle from its three vertices.
@@ -129,17 +130,17 @@ namespace ENG
        * @param[in] pointA First vertex.
        * @param[in] pointB Second vertex.
        * @param[in] pointC Third vertex.
-       * @param[in] _color Fill color.
+       * @param[in] color  Fill color.
        */
-      static void DrawTriangle(const Vector2& pointA, const Vector2& pointB, const Vector2& pointC, const Color& _color);
+      static void DrawTriangle(const Vector2& pointA, const Vector2& pointB, const Vector2& pointC, const Color& color);
 
       /**
        * @brief Draws a filled triangle from a list of vertices.
        *
-       * @param[in] _points Vertices of the triangle. Three points are expected.
-       * @param[in] _color  Fill color.
+       * @param[in] points  Vertices of the triangle. Three points are expected.
+       * @param[in] color   Fill color.
        */
-      static void DrawTriangle(const std::vector<Vector2>& _points, const Color& _color);
+      static void DrawTriangle(const std::vector<Vector2>& points, const Color& color);
 
       /**
        * @brief Draws the outline of a triangle.
@@ -147,26 +148,26 @@ namespace ENG
        * @param[in] pointA    First vertex.
        * @param[in] pointB    Second vertex.
        * @param[in] pointC    Third vertex.
-       * @param[in] _color    Color of the outline.
+       * @param[in] color     Color of the outline.
        * @param[in] thickness Thickness of the outline. Defaults to 1.0.
        */
-      static void DrawTriangleOutline(const Vector2& pointA, const Vector2& pointB, const Vector2& pointC, const Color& _color, float thickness = 1.0f);
+      static void DrawTriangleOutline(const Vector2& pointA, const Vector2& pointB, const Vector2& pointC, const Color& color, float thickness = 1.0f);
 
       /**
        * @brief Draws a filled polygon.
        *
-       * @param[in] _points Vertices of the polygon, in order.
-       * @param[in] _color  Fill color.
+       * @param[in] points  Vertices of the polygon, in order.
+       * @param[in] color   Fill color.
        */
-      static void DrawPolygon(const std::vector<Vector2>& _points, const Color& _color);
+      static void DrawPolygon(const std::vector<Vector2>& points, const Color& color);
 
       /**
        * @brief Draws the outline of a polygon.
        *
-       * @param[in] _points   Vertices of the polygon, in order.
-       * @param[in] _color    Color of the outline.
+       * @param[in] points    Vertices of the polygon, in order.
+       * @param[in] color     Color of the outline.
        * @param[in] thickness Thickness of the outline. Defaults to 1.0.
        */
-      static void DrawPolygonOutline(const std::vector<Vector2>& _points, const Color& _color, float thickness = 1.0f);
+      static void DrawPolygonOutline(const std::vector<Vector2>& points, const Color& color, float thickness = 1.0f);
   };
 }

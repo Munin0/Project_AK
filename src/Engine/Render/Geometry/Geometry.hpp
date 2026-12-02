@@ -43,11 +43,11 @@ namespace ENG
       /// @brief Default destructor.
       ~GLine() override {}
       /**
-       * @brief Submits the line to the Batcher for rendering.
+       * @brief Submits the line to the Batch for rendering.
        *
-       * @param[in,out] batching Batcher that collects the draw data of this frame.
+       * @param[in,out] batching Batch that collects the draw data of this frame.
        */
-      void Draw(Batcher& batching) const override;
+      void Draw(Batch& batching) const override;
       /**
        * @brief Updates the line once per frame.
        *
@@ -90,7 +90,7 @@ namespace ENG
        * @param[in] h        Height.
        * @param[in] c        Fill color.
        * @param[in] outColor Outline color.
-       * @param[in] _thickness Outline thickness. Defaults to 1.0.
+       * @param[in] thickness Outline thickness. Defaults to 1.0.
        */
       GRectangle(float x, float y, float w, float h, const Color& c, const Color& outColor, float thickness = 1.0f);
 
@@ -112,9 +112,9 @@ namespace ENG
        * @param[in] wh       Value used for both the width and the height.
        * @param[in] c        Fill color.
        * @param[in] outColor Outline color.
-       * @param[in] _thickness Outline thickness. Defaults to 1.0.
+       * @param[in] thickness Outline thickness. Defaults to 1.0.
        */
-      GRectangle(float xy, float wh , const Color& c, const Color& outColor, float _thickness = 1.0f);
+      GRectangle(float xy, float wh , const Color& c, const Color& outColor, float thickness = 1.0f);
 
       /**
        * @brief Creates a filled rectangle from a position and a size.
@@ -133,19 +133,19 @@ namespace ENG
        * @param[in] size     Size of the rectangle: { width, height }.
        * @param[in] c        Fill color.
        * @param[in] outColor Outline color.
-       * @param[in] _thickness Outline thickness. Defaults to 1.0.
+       * @param[in] thickness Outline thickness. Defaults to 1.0.
        */
-      GRectangle(const Vector2& position, const Vector2& size, const Color& c, const Color& outColor, float _thickness = 1.0f);
+      GRectangle(const Vector2& position, const Vector2& size, const Color& c, const Color& outColor, float thickness = 1.0f);
 
       /// @brief Default destructor.
       ~GRectangle() override {}
 
       /**
-       * @brief Submits the rectangle to the Batcher for rendering.
+       * @brief Submits the rectangle to the Batch for rendering.
        *
-       * @param[in,out] batching Batcher that collects the draw data of this frame.
+       * @param[in,out] batching Batch that collects the draw data of this frame.
        */
-      void Draw(Batcher& batching) const override;
+      void Draw(Batch& batching) const override;
 
       /**
        * @brief Updates the rectangle once per frame.
@@ -168,7 +168,7 @@ namespace ENG
       Color m_color;
 
       /// @brief Outline color.
-      Color m_line_color;
+      Color m_lineColor;
   };
 
   /**
@@ -197,7 +197,7 @@ namespace ENG
        * @param[in] diameter Diameter of the circle.
        * @param[in] c        Fill color.
        * @param[in] outline  Outline color.
-       * @param[in] _thickness Outline thickness. Defaults to 1.0.
+       * @param[in] thickness Outline thickness. Defaults to 1.0.
        */
       GCircle(float x, float y, float diameter, const Color& c, const Color& outline, float thickness = 1.0f);
 
@@ -217,7 +217,7 @@ namespace ENG
        * @param[in] diameter Diameter of the circle.
        * @param[in] c        Fill color.
        * @param[in] outline  Outline color.
-       * @param[in] _thickness Outline thickness. Defaults to 1.0.
+       * @param[in] thickness Outline thickness. Defaults to 1.0.
        */
       GCircle(const Vector2& position, float diameter, const Color& c, const Color& outline, float thickness = 1.0f);
 
@@ -225,11 +225,11 @@ namespace ENG
       ~GCircle() override {}
 
       /**
-       * @brief Submits the circle to the Batcher for rendering.
+       * @brief Submits the circle to the Batch for rendering.
        *
-       * @param[in,out] batching Batcher that collects the draw data of this frame.
+       * @param[in,out] batching Batch that collects the draw data of this frame.
        */
-      void Draw(Batcher& batching) const override;
+      void Draw(Batch& batching) const override;
 
       /**
        * @brief Updates the circle once per frame.
@@ -252,7 +252,7 @@ namespace ENG
       Color m_color;
 
       /// @brief Outline color.
-      Color m_line_color;
+      Color m_lineColor;
   };
 
   /**
@@ -267,9 +267,9 @@ namespace ENG
        * @param[in] a      First vertex.
        * @param[in] b      Second vertex.
        * @param[in] c      Third vertex.
-       * @param[in] _color Fill color.
+       * @param[in] color Fill color.
        */
-      GTriangle(const Vector2& a, const Vector2& b, const Vector2& c, const Color& _color);
+      GTriangle(const Vector2& a, const Vector2& b, const Vector2& c, const Color& color);
 
       /**
        * @brief Creates a filled triangle with an outline.
@@ -277,21 +277,21 @@ namespace ENG
        * @param[in] a        First vertex.
        * @param[in] b        Second vertex.
        * @param[in] c        Third vertex.
-       * @param[in] _color   Fill color.
-       * @param[in] _outline Outline color.
-       * @param[in] _thickness Outline thickness. Defaults to 1.0.
+       * @param[in] color   Fill color.
+       * @param[in] outline Outline color.
+       * @param[in] thickness Outline thickness. Defaults to 1.0.
        */
-      GTriangle(const Vector2& a, const Vector2& b, const Vector2& c, const Color& _color, const Color& _outline, float _thickness = 1.0f);
+      GTriangle(const Vector2& a, const Vector2& b, const Vector2& c, const Color& color, const Color& outline, float thickness = 1.0f);
 
       /// @brief Default destructor.
       ~GTriangle() override {}
 
       /**
-       * @brief Submits the triangle to the Batcher for rendering.
+       * @brief Submits the triangle to the Batch for rendering.
        *
-       * @param[in,out] batching Batcher that collects the draw data of this frame.
+       * @param[in,out] batching Batch that collects the draw data of this frame.
        */
-      void Draw(Batcher& batching) const override;
+      void Draw(Batch& batching) const override;
 
       /**
        * @brief Updates the triangle once per frame.
@@ -331,61 +331,61 @@ namespace ENG
        *
        * @param[in] x          Horizontal position.
        * @param[in] y          Vertical position.
-       * @param[in] _sides     Number of sides of the polygon.
-       * @param[in] _color     Color of the polygon.
-       * @param[in] _thickness Line thickness. Defaults to 1.0.
+       * @param[in] sides     Number of sides of the polygon.
+       * @param[in] color     Color of the polygon.
+       * @param[in] thickness Line thickness. Defaults to 1.0.
        */
-      GPolygon(float x, float y, int _sides, const Color& _color, float _thickness = 1.0f);
+      GPolygon(float x, float y, int sides, const Color& color, float thickness = 1.0f);
 
       /**
        * @brief Creates a polygon at a position.
        *
-       * @param[in] _position  Position of the polygon.
-       * @param[in] _sides     Number of sides of the polygon.
-       * @param[in] _color     Color of the polygon.
-       * @param[in] _thickness Line thickness. Defaults to 1.0.
+       * @param[in] position  Position of the polygon.
+       * @param[in] sides     Number of sides of the polygon.
+       * @param[in] color     Color of the polygon.
+       * @param[in] thickness Line thickness. Defaults to 1.0.
        */
-      GPolygon(const Vector2& _position, int _sides, const Color& _color, float _thickness = 1.0f);
+      GPolygon(const Vector2& position, int sides, const Color& color, float thickness = 1.0f);
 
       /**
        * @brief Creates a polygon with an outline at a position.
        *
        * @param[in] x          Horizontal position.
        * @param[in] y          Vertical position.
-       * @param[in] _sides     Number of sides of the polygon.
-       * @param[in] _color     Fill color.
-       * @param[in] _outline   Outline color.
-       * @param[in] _thickness Outline thickness. Defaults to 1.0.
+       * @param[in] sides     Number of sides of the polygon.
+       * @param[in] color     Fill color.
+       * @param[in] outline   Outline color.
+       * @param[in] thickness Outline thickness. Defaults to 1.0.
        */
-      GPolygon(float x, float y, int _sides, const Color& _color, const Color& _outline,  float _thickness = 1.0f);
+      GPolygon(float x, float y, int sides, const Color& color, const Color& outline,  float thickness = 1.0f);
 
       /**
        * @brief Creates a polygon with an outline at a position.
        *
-       * @param[in] _position  Position of the polygon.
-       * @param[in] _sides     Number of sides of the polygon.
-       * @param[in] _color     Fill color.
-       * @param[in] _outline   Outline color.
-       * @param[in] _thickness Outline thickness. Defaults to 1.0.
+       * @param[in] position  Position of the polygon.
+       * @param[in] sides     Number of sides of the polygon.
+       * @param[in] color     Fill color.
+       * @param[in] outline   Outline color.
+       * @param[in] thickness Outline thickness. Defaults to 1.0.
        */
-      GPolygon(const Vector2& _position, int _sides, const Color& _color, const Color& _outline,  float _thickness = 1.0f);
+      GPolygon(const Vector2& position, int sides, const Color& color, const Color& outline,  float thickness = 1.0f);
 
       /// @brief Default destructor.
       ~GPolygon() override {}
 
       /**
-       * @brief Submits the polygon to the Batcher for rendering.
+       * @brief Submits the polygon to the Batch for rendering.
        *
-       * @param[in,out] batching Batcher that collects the draw data of this frame.
+       * @param[in,out] batching Batch that collects the draw data of this frame.
        */
-      void Draw(Batcher& batching) const override;
+      void Draw(Batch& batching) const override;
 
       /**
-       * @brief Submits only the outline of the polygon to the Batcher.
+       * @brief Submits only the outline of the polygon to the Batch.
        *
-       * @param[in,out] b Batcher that collects the draw data of this frame.
+       * @param[in,out] b Batch that collects the draw data of this frame.
        */
-      void DrawOutLine(Batcher& b) const;
+      void DrawOutLine(Batch& b) const;
 
       /**
        * @brief Updates the polygon once per frame.

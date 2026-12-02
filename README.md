@@ -1,6 +1,6 @@
 # Project_AK
 
-**Alpha 0.05**
+**Alpha 0.06**
 
 A 2D game engine built from scratch in **C++20**, with **OpenGL 4.6 Core (DSA)** rendering and window, input and audio through **SDL3**.
 
@@ -13,9 +13,10 @@ The main systems are in place. The road to **v1** is not about missing features 
 ## Current state
 
 ### Rendering
-- **Batched renderer** (`Batcher`): quads, circles, triangles, lines, polygons and textured sprites go into one dynamic VAO/VBO/EBO and are drawn with one call per flush. Vertices are built in CPU arrays and uploaded with `glNamedBufferSubData`. View/projection, time and screen size live in a `std140` UBO; samplers are bound with `layout(binding=N)` in the shaders. Up to 16 texture slots plus a reserved `TextureArray` unit for atlas sprites. A per-object `IMaterial` can override the default shader, and a per-vertex effect mode drives shader effects.
+- **Batched renderer** (`Batch`): quads, circles, triangles, lines, polygons and textured sprites go into one dynamic VAO/VBO/EBO and are drawn with one call per flush. Vertices are built in CPU arrays and uploaded with `glNamedBufferSubData`. View/projection, time and screen size live in a `std140` UBO; samplers are bound with `layout(binding=N)` in the shaders. Up to 16 texture slots plus a reserved `TextureArray` unit for atlas sprites. A per-object `IMaterial` can override the default shader (set per draw, so it never leaks to the next object or to tile maps), and a per-vertex effect mode drives shader effects.
 - **Draw order** (`RenderEntry`): objects are sorted by layer, then render space, then shader. The queue is cached and only rebuilt when objects are added or removed. Layer convention in `Render/Layers.hpp` (ground, collision, world, player, top, fx, UI).
-- **World and screen space** (`RenderSpace`): each object is drawn either with the camera (`World`) or in fixed screen pixels (`Screen`: HUD, menus), in the same scene.
+- **World and screen space** (`RenderSpace`): each object is drawn either with the camera (`World`) or fixed on screen (`Screen`: HUD, menus), in the same scene.
+- **UI canvas**: `Screen` objects are laid out on a fixed reference resolution (`"canvas"` in `config/eng.json`, 1920x1080 by default) that is scaled uniformly and centered in the window, so the UI keeps its place when the window is resized or leaves fullscreen. The world camera follows the real window size.
 - **Camera** (`Camera2D`): position, zoom, smooth `Follow(position, dt)`, `ScreenToWorld`. A scene has a main camera and can switch to others.
 - **Text**: fonts baked with `stb_truetype` (`BakerFont`) and drawn through the batcher by `TextAPI`. Text is **UTF-8** (accents, ñ, ¿¡), decoded to codepoints (`Text/Utf8.hpp`).
 
@@ -39,10 +40,10 @@ The main systems are in place. The road to **v1** is not about missing features 
 - **`PollEvent`**: keyboard, mouse (buttons, wheel) and Press/Down/Release queries per frame.
   - **Click consumption**: an object that takes a click claims it until release, so objects below and the world don't see it.
   - **Text input**: SDL-composed UTF-8 text (keyboard layout, accents), editing keys with OS repeat and modifiers; the keyboard is captured while typing.
-- **Widgets** (`GUI/`), living in the scene pool like any object:
+- **Widgets** (`GUI/`), living in the scene pool like any object. All derive from `Widget`: one rectangle (click area = what is drawn), states (normal, hover, pressed, focused, disabled), a `WidgetStyle` (colors per state or an atlas texture) and automatic re-layout when they move or resize:
   - `Button`: detects and consumes its own click, runs a callback.
   - `TextBox`: focus, placeholder, caret with ←/→/Home/End, Backspace/Delete by character, Ctrl+A select all, horizontal scroll, max length, submit callback on Enter.
-  - `Label`: text with alignment, background and a letter-by-letter reveal (`TextReveal`).
+  - `Label`: text with alignment (kept when it moves or the text changes) and a letter-by-letter reveal (`TextReveal`).
 
 ### Physics
 - Free collision functions (`Physics/Collision.hpp`): AABB, circle, point/rectangle, and object vs. `CollisionGrid` for tile maps.
@@ -60,10 +61,11 @@ The main systems are in place. The road to **v1** is not about missing features 
 
 ## Where it's headed
 
-The next milestone is a small but **complete game** (menu plus a couple of levels) that exercises the systems together; it is the gate before v1. Open work, tracked in [`docs/Diagnostico.md`](./docs/Diagnostico.md) (Spanish):
+The next milestone is a small but **complete game** (menu plus a couple of levels) that exercises the systems together; it is the gate before v1. Open work is tracked in [`docs/Diagnostico.md`](./docs/Diagnostico.md), what is already fixed in [`docs/Historial.md`](./docs/Historial.md) and planned features in [`docs/Ideas.md`](./docs/Ideas.md) (all in Spanish):
 
-- A real fixed time step for `UpdateFixed`, pause, and UI anchors when the window is resized.
-- Physics clean-up: a single rule for moving objects (always through `SetPosition`) and the remaining collision fixes.
+- A real fixed time step for `UpdateFixed`, pause, and UI anchors to the real window edges (outside the 16:9 canvas).
+- Robustness: a non-copyable `Shader`, a consistent error-handling policy, and correct `Interpolation` formulas.
+- Enforcing the movement rule (a read-only `GetTransform()`, always move through `SetPosition`).
 - Gamepad support (the `PollEvent` gamepad queries are still stubs) and remappable input.
 - Clipboard and mouse selection in `TextBox`.
 - Tests for the GL-free parts (`ObjectPool`, collisions, `CollisionGrid`, UTF-8, serialization, importer) and a Debug job in CI with sanitizers.
@@ -94,8 +96,8 @@ The next milestone is a small but **complete game** (menu plus a couple of level
 ```
 Project_AK/
 ├── assets/              # Game resources: Atlas/, Font/, Map/ (Tiled), Dialogs/ (CSV), Music/, SFX/...
-├── config/              # eng.json: window title, size, fullscreen.
-├── docs/                # Diagnostico.md: project review, open bugs and roadmap (Spanish).
+├── config/              # eng.json: window title, size, UI canvas, fullscreen.
+├── docs/                # Spanish: Diagnostico.md (open issues and roadmap), Historial.md (resolved issues).
 ├── external/glad/       # Vendored OpenGL loader.
 ├── shaders/             # GLSL shaders.
 ├── src/
@@ -103,14 +105,14 @@ Project_AK/
 │   ├── Engine/          # The engine.
 │   │   ├── Component/   # Components, ComponentStorage, ComponentSerializers.
 │   │   ├── Extern/      # Vendored headers (stb, rapidcsv).
-│   │   ├── GUI/         # Button, Label, TextBox, TextReveal.
+│   │   ├── GUI/         # Widget (base), Button, Label, TextBox, TextReveal.
 │   │   ├── Inputs/      # PollEvent, Mouse.
 │   │   ├── Layer/       # GameLayer and Scene (base interfaces).
 │   │   ├── Map/         # MapData, SceneMap, TileMap, CollisionGrid, MapLayerRules.
 │   │   ├── Modules/     # BakerFont (font baking).
 │   │   ├── Object/      # Object, ObjectPool, PoolSystems.
 │   │   ├── Physics/     # Collision functions.
-│   │   ├── Render/      # Render, Batcher, Camera2D, shaders, images, atlases, layers.
+│   │   ├── Render/      # Render, Batch, Camera2D, shaders, images, atlases, layers.
 │   │   ├── Services/    # Service locator and managers.
 │   │   ├── Text/        # Font, TextAPI, UTF-8 helpers.
 │   │   └── Utils/       # Vector2, Log, Path, Config, interpolation.
@@ -119,7 +121,7 @@ Project_AK/
 ├── CMakeLists.txt       # Root CMake: options, dependencies (FetchContent), post-build copy.
 ├── CHANGELOG.md         # Version history.
 ├── CLAUDE.md            # Architecture notes for contributors and AI tools.
-├── runner.sh            # Configure (if needed), build Debug and run, logging to logs/.
+├── runner.sh            # Configure (if needed), build a config (default Debug) and run, logging to logs/.
 └── valgrindTest.sh      # Separate build without sanitizers, run under Valgrind.
 ```
 
@@ -161,10 +163,11 @@ cmake --build build --config Debug --target Project_AK
 ./build/Debug/Project_AK          # Windows: build\Debug\Project_AK.exe
 ```
 
-Or use the script (Linux, macOS, or Git Bash on Windows), which configures if needed, builds Debug, runs the game and saves the output in `logs/`:
+Or use the script (Linux, macOS, or Git Bash on Windows), which configures if needed, builds the given config (Debug by default, case-insensitive), runs the game and saves the output in `logs/run_<Config>_<timestamp>.log`:
 
 ```bash
-./runner.sh
+./runner.sh            # Debug
+./runner.sh release    # or Release / RelWithDebInfo
 ```
 
 Notes:

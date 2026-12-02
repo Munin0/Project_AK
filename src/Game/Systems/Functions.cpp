@@ -1,29 +1,32 @@
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Functions.hpp"
-/// | ------------------------------------ |
+// | ------------------------------------ |
 #include "Engine/Inputs/PollEvent.hpp"
 #include "Engine/Services/ScenesManager.hpp"
 #include "Engine/Services/Services.hpp"
-/// | ------------------------------------ |
+#include "Engine/Utils/Log.hpp"
+// | ------------------------------------ |
 #include <any>
 #include <string>
-/// | ------------------------------------ |
+// | ------------------------------------ |
 
 
 namespace APP
 {
-  void ChangeSceneButton(std::any _)
+  void ChangeSceneButton(std::any data)
   {
-    if(auto* idScene = std::any_cast<std::string>(&_))
+    auto* idScene = std::any_cast<std::string>(&data);
+    if(!idScene)
     {
-      ENG::Services::Scenes().SetPedingScene(*idScene);
+      LOG_ERROR(" | << Button: expected std::string, got " + std::string(data.type().name()));
+      return;
     }
+    ENG::Services::Scenes().SetPendingScene(*idScene);
   }
 
-  void QuitGameButton(std::any _)
+  void QuitGameButton(std::any data)
   {
-    (void)_;
+    (void)data;
     ENG::PollEvent::s_statusApp = true;
   }
-  
 }
