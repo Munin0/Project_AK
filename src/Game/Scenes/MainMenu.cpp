@@ -155,7 +155,7 @@ namespace APP
     auto* version = static_cast<ENG::Label*>(
       m_pool.Get(m_pool.Add(std::make_unique<ENG::Label>("Version", ENG::Vector2{240.0f, 40.0f}))));
     version->SetFont(*font);
-    version->SetText("Alpha 0.07c");
+    version->SetText("Alpha 0.07d");
     version->SetFontSize(24);
     version->SetColorText(ENG::Color::Black);
     version->SetTextAlign(ENG::AlignText::TEXT_ALIGN_DOWNR);
