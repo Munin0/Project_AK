@@ -22,11 +22,11 @@
 namespace ENG
 {
   ITransform::ITransform()
-    : IComponent{}, m_position(0.0f,0.0f), m_velocity(0.0f,0.0f), m_angle(0.0f)
+    : IComponent{}, m_position(0.0f,0.0f), m_angle(0.0f)
   {}
 
-  ITransform::ITransform(const Vector2& pos, const Vector2& vel, float ang)
-    : IComponent{}, m_position(pos), m_velocity(vel), m_angle(ang)
+  ITransform::ITransform(const Vector2& pos)
+    : IComponent{}, m_position(pos)
   {}
  
   ISprite::ISprite(const std::string& keyName, float scale)
@@ -110,15 +110,15 @@ namespace ENG
     m_height = static_cast<int>(m_uv.m_pixelSize.y);
   }
 
-  IAnimator::IAnimator(const std::string& atlas, const std::string& key,  float speed, int step, float scale)
-    : IComponent{}, m_keyAtlas{atlas}, m_step{step}, m_speed{speed}, m_scale{scale}
+  IAnimator::IAnimator(const std::string& atlas, const std::string& key,  float speed, int step)
+    : IComponent{}, m_keyAtlas{atlas}, m_step{step}, m_speed{speed}
   {
     SetAnimation(key);
   }
 
-  IAnimator::IAnimator(const std::string& atlas,const std::string& key, std::vector<ENG::Rectangle> rects, float speed, int step, float scale)
+  IAnimator::IAnimator(const std::string& atlas,const std::string& key, std::vector<ENG::Rectangle> rects, float speed, int step)
     : IComponent{}, m_keyAnimation{key}, m_keyAtlas{atlas}, m_rectangles{std::move(rects)},
-      m_frames{static_cast<int>(m_rectangles.size())}, m_step{step}, m_speed{speed}, m_scale{scale}
+      m_frames{static_cast<int>(m_rectangles.size())}, m_step{step}, m_speed{speed}
   { }
 
   bool IAnimator::SetAnimation(const std::string& keyAnim)

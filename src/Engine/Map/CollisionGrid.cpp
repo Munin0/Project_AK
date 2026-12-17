@@ -13,10 +13,7 @@
 namespace ENG
 {
   CollisionGrid::CollisionGrid(const MapData& map, float scale)
-    : m_orientation{map.m_orientation},
-      m_cellSize{map.m_tileSize * scale},
-      m_width{map.m_width},
-      m_height{map.m_height}
+    : m_orientation{map.m_orientation}, m_cellSize{map.m_tileSize * scale}, m_width{map.m_width}, m_height{map.m_height}
   {
     if (m_width > 0 && m_height > 0)
       m_cells.assign(static_cast<size_t>(m_width) * static_cast<size_t>(m_height), 0);

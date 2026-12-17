@@ -22,6 +22,8 @@ namespace ENG
       LOG_ERROR( " | << Can't found music >PlayMusic(): " + key);
       return;
     }
+    if (!m_current.empty())
+      this->StopMusic(m_current);
     this->m_current = key;
     auto p = it->second;
     MIX_PlayTrack(p.track, p.options);
@@ -39,25 +41,35 @@ namespace ENG
     MIX_StopTrack(p.track, 0);
   }
 
-  void MusicManager::LoadMusic(const std::string& path, const std::string& key, SDL_PropertiesID options)
+  bool MusicManager::LoadMusic(const std::string& path, const std::string& key, SDL_PropertiesID options)
   {
     if (m_music.contains(key))
     {
       // LOG_ERROR( " | << Can't load music, already loaded >LoadMusic(): " + key);
-      return;
+      return false;
     }
 
     auto pathComplete = Path::Get().AssetsPath / path;
     MusicTrack mT;
     mT.audio = MIX_LoadAudio(this->m_mixer, pathComplete.string().c_str(), false);
     if (!mT.audio)
+    {
       LOG_ERROR(std::string(" | << MIX_LoadAudio failed: ") + SDL_GetError());
+      return false;
+    }
     mT.options = options;
     mT.track = MIX_CreateTrack(m_mixer);
+    if (!mT.track)
+    {
+      LOG_ERROR(std::string(" | << MIX_CreateTrack failed: ") + SDL_GetError());
+      MIX_DestroyAudio(mT.audio);
+      return false;
+    }
     MIX_SetTrackAudio(mT.track, mT.audio);
 
     m_music[key] = mT;
     LOG_INFO(" | <<    ->"+pathComplete.string());
+    return true;
   }
 
   bool MusicManager::IsMusicLoaded(const std::string& key)

@@ -75,8 +75,11 @@ namespace ENG
        * @param[in] maxTracksMemory Maximum number of tracks in the pool of
        *                            this effect, that is, how many playbacks
        *                            of it can overlap.
+       * @return true if the sound effect was loaded; false if the key was
+       *         already loaded or the audio could not be loaded (nothing is
+       *         stored then).
        */
-      void LoadSFX(const std::string& path, const std::string& key, size_t maxTracksMemory);
+      bool LoadSFX(const std::string& path, const std::string& key, size_t maxTracksMemory);
       /**
        * @brief Sets the volume of a sound effect.
        *

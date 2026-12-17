@@ -67,9 +67,9 @@ namespace ENG
        * The window is created fullscreen only when the configuration asks for it.
        *
        * @param[in] config Engine configuration (title, window size, fullscreen).
-       * @return Non-zero on success, 0 if SDL, the window or the GL context failed.
+       * @return true on success, false if SDL, the window or the GL context failed.
        */
-      int InitWindowSDLContext(const EngineConfig& config);
+      bool InitWindowSDLContext(const EngineConfig& config);
       /**
        * @brief Initializes the render context from the engine configuration.
        *

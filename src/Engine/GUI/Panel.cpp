@@ -11,9 +11,11 @@
 #include "SDL3/SDL_mouse.h"
 // | -------------------------------
 #include <algorithm>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 // | -------------------------------
 
 namespace ENG
@@ -25,12 +27,32 @@ namespace ENG
   // | ====================================================== |
   // | Widget hooks                                           |
   // | ====================================================== |
+  void Panel::OnStartWidget(void)
+  {
+    BeginChildLoop();
+    for (const auto& child : m_children)
+      if (child->IsAlive() && !child->HasStarted())
+        child->RunStart();
+    EndChildLoop();
+  }
+
+  void Panel::OnDestroyWidget(void)
+  {
+    BeginChildLoop();
+    for (const auto& child : m_children)
+      child->RunDestroy();   // only the started ones get OnDestroy()
+    EndChildLoop();
+  }
+
   void Panel::UpdateWidget(float dt)
   {
     // The panel's layout is already refreshed (Widget::Update), so anchored
     // children are placed against its current rectangle.
+    BeginChildLoop();
     for (const auto& child : m_children)
-      child->Update(dt);
+      if (child->IsAlive())
+        child->Update(dt);
+    EndChildLoop();
   }
 
   void Panel::OnPointerWidget(const Vector2& mouse)
@@ -38,15 +60,17 @@ namespace ENG
     // Children see the pointer as covered when something above the panel covers
     // it, or when it is outside the panel and the children are clipped.
     bool covered = IsPointerCovered() || (m_clip && !CollisionPointRect(mouse, GetRect()));
+    BeginChildLoop();   // a child's callback may add / remove children (e.g. a "Close" button)
     for (auto it = m_children.rbegin(); it != m_children.rend(); ++it)   // last drawn = on top
     {
       Widget* child = it->get();
-      if (!child->IsVisible())
+      if (!child->IsAlive() || !child->IsVisible())
         continue;
       child->OnPointer(mouse, covered);
-      if (!covered && child->CoversPointer(mouse))
+      if (!covered && child->IsAlive() && child->CoversPointer(mouse))
         covered = true;
     }
+    EndChildLoop();
 
     // A click on the empty area of the panel stops here: the world below does not get it.
     if (IsHover() && BlocksPointer())
@@ -62,7 +86,7 @@ namespace ENG
     if (m_clip)
       b.PushClipRect({rect.x, rect.y, rect.w, rect.h});
     for (const auto& child : m_children)
-      if (child->IsVisible())
+      if (child->IsAlive() && child->IsVisible())
         child->Draw(b);   // each child sets its own material
     if (m_clip)
       b.PopClipRect();
@@ -70,8 +94,11 @@ namespace ENG
 
   void Panel::OnEnabledChanged(bool enabled)
   {
+    BeginChildLoop();   // a child's OnEnabledChanged may add / remove children
     for (const auto& child : m_children)
-      child->NotifyParentEnabled(enabled);
+      if (child->IsAlive())
+        child->NotifyParentEnabled(enabled);
+    EndChildLoop();
   }
 
   bool Panel::CoversPointer(const Vector2& mouse) const
@@ -81,7 +108,7 @@ namespace ENG
     if (m_clip)
       return false;   // clipped children are never outside the panel
     for (const auto& child : m_children)
-      if (child->IsVisible() && child->CoversPointer(mouse))
+      if (child->IsAlive() && child->IsVisible() && child->CoversPointer(mouse))
         return true;
     return false;
   }
@@ -89,17 +116,17 @@ namespace ENG
   // | ====================================================== |
   // | Own methods                                            |
   // | ====================================================== |
-  void Panel::AddChildWidget(std::unique_ptr<Widget> child)
+  bool Panel::AddChildWidget(std::unique_ptr<Widget> child)
   {
     if (!child)
     {
       LOG_ERROR(" | << Panel '" + GetName() + "': AddChild with a null widget");
-      return;
+      return false;
     }
     if (child->m_parent)
     {
       LOG_ERROR(" | << Panel '" + GetName() + "': '" + child->GetName() + "' already has a parent");
-      return;
+      return false;
     }
 
     child->m_parent = this;
@@ -107,30 +134,84 @@ namespace ENG
     if (child->GetAnchor() == Anchor::None)
       child->SetAnchor(Anchor::TopLeft, child->GetPosition());
     child->MarkLayoutDirty();
-    m_children.push_back(std::move(child));
+    // Always through the pending list: added now if no walk is running, else
+    // when the walk ends. It is started there if the panel already started.
+    m_pendingChildren.push_back(std::move(child));
+    if (m_walking == 0)
+      ApplyChildChanges();
+    return true;
   }
 
   Widget* Panel::FindChild(const std::string& name) const
   {
     for (const auto& child : m_children)
-      if (child->GetName() == name)
+      if (child->IsAlive() && child->GetName() == name)
+        return child.get();
+    for (const auto& child : m_pendingChildren)
+      if (child->IsAlive() && child->GetName() == name)
         return child.get();
     return nullptr;
   }
 
   bool Panel::RemoveChild(const std::string& name)
   {
-    auto it = std::find_if(m_children.begin(), m_children.end(),
-                           [&name](const std::unique_ptr<Widget>& c) { return c->GetName() == name; });
-    if (it == m_children.end())
+    Widget* child = FindChild(name);
+    if (!child)
       return false;
-    m_children.erase(it);
+
+    child->RunDestroy();
+    child->m_alive = false;   // skipped by every walk from now on
+    m_hasRemoved = true;
+    if (m_walking == 0)
+      ApplyChildChanges();
     return true;
   }
 
   void Panel::ClearChildren(void)
   {
-    m_children.clear();
+    for (auto* list : {&m_children, &m_pendingChildren})
+      for (const auto& child : *list)
+        if (child->IsAlive())
+        {
+          child->RunDestroy();
+          child->m_alive = false;
+        }
+    m_hasRemoved = true;
+    if (m_walking == 0)
+      ApplyChildChanges();
+  }
+
+  void Panel::EndChildLoop(void)
+  {
+    if (--m_walking == 0 && (m_hasRemoved || !m_pendingChildren.empty()))
+      ApplyChildChanges();
+  }
+
+  void Panel::ApplyChildChanges(void)
+  {
+    if (m_hasRemoved)
+    {
+      std::erase_if(m_children, [](const std::unique_ptr<Widget>& c) { return !c->IsAlive(); });
+      m_hasRemoved = false;
+    }
+
+    std::vector<Widget*> added;
+    for (auto& child : std::exchange(m_pendingChildren, {}))
+      if (child->IsAlive())   // removed before it was added: dropped
+      {
+        added.push_back(child.get());
+        m_children.push_back(std::move(child));
+      }
+
+    // A child's OnStart() may add / remove children: deferred like in any walk.
+    if (HasStarted() && !added.empty())
+    {
+      BeginChildLoop();
+      for (Widget* child : added)
+        if (child->IsAlive() && !child->HasStarted())
+          child->RunStart();
+      EndChildLoop();
+    }
   }
 
   void Panel::SetPadding(float padding)

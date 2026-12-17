@@ -2,36 +2,46 @@
 #pragma once
 // | ------------------------------------ |
 #include "Engine/Object/Object.hpp"
+#include "Engine/Object/ObjectID.hpp"
 #include "Engine/Render/Batching/RenderEntry.hpp"
 // | ------------------------------------ |
-#include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <memory>
-#include <utility>
 #include <unordered_map>
 #include <vector>
 // | ------------------------------------ |
 
 namespace ENG
 {
-  /// @brief Unique identifier of an object inside an ObjectPool.
-  using ObjectID = uint32_t;
-
-  /// @brief ID that does not belong to any object. Valid IDs start at 1.
-  constexpr ObjectID NULL_ID = 0;
-
   /**
    * @brief Owns the objects of the world and gives access to them by ID.
    *
    * ObjectPool stores its objects contiguously (a "dense" list) and keeps a
    * map from each ObjectID to the position of its object (a "sparse" map).
-   * This makes adding, looking up and removing objects fast, and keeps
-   * iteration over all the objects cache-friendly.
+   * This makes looking up objects fast and keeps iteration over all the
+   * objects cache-friendly.
    *
-   * The pool owns the objects: they are destroyed when they are removed or
-   * when the pool is cleared. Pointers returned by Get() stay valid while
-   * the object is in the pool, even if other objects are added or removed.
+   * Adds and removes are deferred: Add() and Remove() only write down the
+   * change, and PushObjects() applies them. The Engine calls PushObjects() on
+   * the current scene's pool at fixed points of the frame, where nobody is
+   * iterating over the pool (see ScenesManager::PushCurrentObjects), so any
+   * loop over GetAllIDs() or Sort() can call Add() / Remove() safely: the list
+   * it walks never changes under it.
+   *
+   * Object lifecycle:
+   * - Add(): the object gets its ID (Object::GetID()) and Get() already finds
+   *   it, so it can be set up right away; it is not updated, drawn nor given
+   *   the pointer yet.
+   * - PushObjects(): it enters the pool and Object::OnStart() is called, before
+   *   its first Update / UpdateFixed / Draw.
+   * - Remove(): from that moment Get() returns nullptr for it and the pool
+   *   systems skip it (Object::IsAlive() is false), but it stays in memory.
+   * - PushObjects(): Object::OnDestroy() is called and it is destroyed.
+   * - Clear(): OnDestroy() on every started object, then everything is destroyed.
+   *
+   * The objects live on the heap (std::unique_ptr), so they never move in
+   * memory: a pointer from Get() stays valid until the object is destroyed by
+   * PushObjects() / Clear(). Between frames keep the ObjectID, not the pointer.
    *
    * It also builds a render queue (see Sort()) with the objects ordered by
    * layer, render space and shader, so they can be drawn in the right order
@@ -39,15 +49,185 @@ namespace ENG
    *
    * Usage:
    * @code
-   * ENG::ObjectPool pool;
-   * ENG::ObjectID id = pool.Add(std::make_unique<ENG::Object>("player"));
-   * pool.Get(id)->SetPosition(10.0f, 20.0f);
-   * pool.Remove(id);
+   * ENG::ObjectID id = m_pool.Add(std::make_unique<ENG::Object>("player"));
+   * m_pool.Get(id)->SetPosition(10.0f, 20.0f);   // set up before it starts
+   * // ... the Engine calls PushObjects(): OnStart(), then Update() every frame
+   * m_pool.Remove(id);                           // destroyed by the next PushObjects()
    * @endcode
    */
   class ObjectPool
   {
+    public:
+      /// @brief Default constructor.
+      ObjectPool() = default;
+
+      /// @brief Objects know their pool (Object::GetPool()), so the pool can not be copied or moved.
+      ObjectPool(const ObjectPool&) = delete;
+      ObjectPool& operator=(const ObjectPool&) = delete;
+
+      /**
+       * @brief Destroys the objects without calling their OnDestroy().
+       *
+       * Call Clear() first (usually in Scene::Destroy()) for OnDestroy() to run.
+       */
+      ~ObjectPool() = default;
+
+      /**
+       * @brief Returns the render queue, sorted for drawing.
+       *
+       * The entries are ordered by layer (ascending) and, within the same
+       * layer, by render space and then by shader, so objects that use the
+       * same camera and shader are drawn together. Entries with the same
+       * layer, space and shader are ordered by ObjectID (creation order), so
+       * the objects added later are drawn on top, and removing an object does
+       * not change the order of the others.
+       *
+       * The queue is cached: it is rebuilt after PushObjects() / Clear()
+       * changed the pool, or when an object's layer, render space or shader no
+       * longer matches its entry (checked on every call). It holds the objects
+       * of the pool only (not the pending ones), removed ones included until
+       * PushObjects(): check Get() for nullptr.
+       *
+       * @return Constant reference to the sorted render queue. It is
+       *         invalidated by the next call to Sort() that rebuilds it.
+       */
+      const std::vector<RenderEntry>& Sort();
+
+      /**
+       * @brief Adds an object to the pool (deferred).
+       *
+       * The pool takes ownership of the object and gives it its ID and pool
+       * (Object::GetID() / GetPool()). Get() finds it at once, but it enters
+       * the pool, and gets OnStart(), at the next PushObjects(). Safe to call
+       * from anywhere, also from an Update or a loop over the pool.
+       *
+       * @param[in] obj Object to add. It must not be nullptr.
+       * @return The ID given to the object, or NULL_ID if obj is nullptr (logged).
+       */
+      ObjectID Add(std::unique_ptr<Object> obj);
+
+      /**
+       * @brief Returns an object by ID.
+       *
+       * Finds the objects of the pool and the ones added but not pushed yet.
+       *
+       * @param[in] id ID of the object.
+       * @return Pointer to the object, or nullptr if there is no object with
+       *         that ID or it was removed (Remove()). The object is owned by
+       *         the pool and the pointer becomes invalid when it is destroyed.
+       */
+      Object* Get(ObjectID id);
+
+      /**
+       * @brief Returns the IDs of the objects in the pool.
+       *
+       * The IDs are in the internal storage order, which is not necessarily
+       * the order in which the objects were added. Objects added but not
+       * pushed yet are not in the list; removed ones still are until
+       * PushObjects(), and Get() returns nullptr for them.
+       *
+       * @return Constant reference to the list of IDs. Only PushObjects() and
+       *         Clear() change it, so it can be iterated while calling Add()
+       *         and Remove().
+       */
+      const std::vector<ObjectID>& GetAllIDs() const
+      {
+        return m_denseID;
+      }
+
+      /**
+       * @brief Removes an object (deferred).
+       *
+       * From now on Get() returns nullptr for it and the pool systems skip it;
+       * it gets OnDestroy() (if it had started) and is destroyed at the next
+       * PushObjects(). An object removed before it was pushed is dropped
+       * without OnStart() / OnDestroy(). Does nothing if there is no object
+       * with that ID or it was already removed. Safe to call from anywhere,
+       * also from the object's own Update.
+       *
+       * @param[in] id ID of the object to remove.
+       */
+      void Remove(ObjectID id);
+
+      /**
+       * @brief Applies the pending adds and removes.
+       *
+       * First the removes (OnDestroy(), then the object is destroyed), then
+       * the adds (all of them enter the pool, then each one gets OnStart(),
+       * so an OnStart() can Get() an object added in the same frame). If an
+       * OnStart() / OnDestroy() adds or removes more objects, they are applied
+       * in further passes (at most MAX_PUSH_PASSES; what is left waits for the
+       * next call, with an error logged).
+       *
+       * Called by the Engine on the current scene's pool; a pool that is not
+       * a scene's m_pool needs its owner to call it. It must not be called
+       * from inside a loop over the pool.
+       */
+      void PushObjects(void);
+
+      /// @brief Whether there are adds or removes waiting for PushObjects().
+      bool HasPending(void) const
+      {
+        return !m_toAdd.empty() || !m_toRemove.empty();
+      }
+
+      /**
+       * @brief Removes and destroys every object of the pool, at once.
+       *
+       * OnDestroy() is called on every started object first (they can still
+       * Get() each other), then all the objects, the pending ones included,
+       * are destroyed. Objects added from an OnDestroy() are dropped too.
+       *
+       * The ID counter is kept, so an old ObjectID never points to a new
+       * object. The cached render queue is emptied too. It must not be called
+       * from inside a loop over the pool.
+       */
+      void Clear();
+
+      /**
+       * @brief Forces the render queue to be rebuilt on the next Sort().
+       *
+       * Optional: Sort() already notices layer, render space and shader
+       * changes, and PushObjects() / Clear() invalidate it on their own.
+       */
+      void InvalidateQueue()
+      {
+        m_sortedQueue = false;
+      }
+
+      /**
+       * @brief Returns the number of objects in the pool.
+       * @return The number of objects, removed ones included until
+       *         PushObjects() and pending adds not included.
+       */
+      int Size() const
+      {
+        return static_cast<int>(m_dense.size());
+      }
+
+      /// @brief Most passes of one PushObjects() (an OnStart / OnDestroy may add or remove more).
+      static constexpr int MAX_PUSH_PASSES = 8;
+
     private:
+      /// @brief Object added with Add() that waits for PushObjects().
+      struct PendingAdd
+      {
+        ObjectID m_id;                   ///< ID already given to it.
+        std::unique_ptr<Object> m_obj;   ///< The object (never nullptr).
+      };
+
+      /// @brief Object of the pool (removed ones included), or nullptr.
+      Object* Find(ObjectID id) const;
+
+      /// @brief Puts a pending object into the dense list and the sparse map.
+      void InsertNow(ObjectID id, std::unique_ptr<Object> obj);
+
+      /// @brief Swap-and-pop removal from the dense list and the sparse map.
+      void EraseNow(ObjectID id);
+
+      /// @brief Drops a pending add with this ID. @return true if there was one.
+      bool DropPending(ObjectID id);
+
       /// @brief Objects owned by the pool, stored contiguously.
       std::vector<std::unique_ptr<ENG::Object>> m_dense;
 
@@ -56,6 +236,12 @@ namespace ENG
 
       /// @brief Position in `dense` of the object with each ID.
       std::unordered_map<ObjectID, size_t>      m_sparse;
+
+      /// @brief Objects added and not pushed yet, in add order.
+      std::vector<PendingAdd>                   m_toAdd;
+
+      /// @brief IDs removed and not pushed yet.
+      std::vector<ObjectID>                     m_toRemove;
 
       /// @brief Cached render queue built by Sort().
       std::vector<ENG::RenderEntry> m_renderQueue;
@@ -66,181 +252,8 @@ namespace ENG
       /// @brief Whether `renderQueue` is up to date with the objects of the pool.
       bool m_sortedQueue = false;
 
-    public:
-      /**
-       * @brief Returns the render queue, sorted for drawing.
-       *
-       * The entries are ordered by layer (ascending) and, within the same
-       * layer, by render space and then by shader, so objects that use the
-       * same camera and shader are drawn together. Entries with the same
-       * layer, space and shader keep the order of the objects in the pool's
-       * internal storage.
-       *
-       * The queue is cached: it is rebuilt after an object has been added or
-       * removed, or when an object's layer, render space or shader no longer
-       * matches its entry (checked on every call).
-       *
-       * @return Constant reference to the sorted render queue. It is
-       *         invalidated by the next call that changes the pool.
-       */
-      const std::vector<RenderEntry>& Sort()
-      {
-        if (m_sortedQueue)
-        {
-          for (const RenderEntry& e : m_renderQueue)
-          {
-            const Object* obj = Get(e.m_id);
-            if (obj->GetLayer() != e.m_layer || obj->GetRenderSpace() != e.m_space || obj->GetShader() != e.m_shader)
-            {
-              m_sortedQueue = false;
-              break;
-            }
-          }
-        }
-
-        if(!m_sortedQueue)
-        {
-          m_renderQueue.clear();
-          for (ENG::ObjectID id : m_denseID)
-          {
-            auto obj = Get(id);
-            m_renderQueue.push_back({ id, obj->GetLayer(), obj->GetRenderSpace(), obj->GetShader()});
-          }
-
-          std::stable_sort(m_renderQueue.begin(), m_renderQueue.end(),
-            [](const ENG::RenderEntry& a, const ENG::RenderEntry& b)
-          {
-            // layer -> space -> shader: inside a layer, World and Screen objects are
-            // grouped, so the camera only changes (and flushes) once per group.
-            if(a.m_layer != b.m_layer)
-              return a.m_layer < b.m_layer;
-            if(a.m_space != b.m_space)
-              return a.m_space < b.m_space;
-            return a.m_shader < b.m_shader;
-          });
-          m_sortedQueue = true;
-        }
-        return m_renderQueue;
-      }
-
-      /**
-       * @brief Adds an object to the pool.
-       *
-       * The pool takes ownership of the object.
-       *
-       * @param[in] obj Object to add. It must not be nullptr.
-       * @return The ID given to the object.
-       */
-      ObjectID Add(std::unique_ptr<Object> obj)
-      {
-        ObjectID id = m_nextID++;
-        size_t index = m_dense.size();
-
-        m_dense.push_back(std::move(obj));
-        m_denseID.push_back(id);
-        m_sparse[id] = index;
-
-        m_sortedQueue = false;
-        return id;
-      }
-
-      /**
-       * @brief Returns an object by ID.
-       *
-       * @param[in] id ID of the object.
-       * @return Pointer to the object, or nullptr if there is no object with
-       *         that ID. The object is owned by the pool and the pointer
-       *         becomes invalid when the object is removed.
-       */
-      ENG::Object* Get(ObjectID id)
-      {
-        auto it = m_sparse.find(id);
-        if (it == m_sparse.end())
-          return nullptr;
-        return m_dense[it->second].get();
-      }
-
-      /**
-       * @brief Returns the IDs of all the objects in the pool.
-       *
-       * The IDs are in the internal storage order, which is not necessarily
-       * the order in which the objects were added.
-       *
-       * @return Constant reference to the list of IDs. It is invalidated by
-       *         Add(), Remove() and Clear(), so do not add or remove
-       *         objects while iterating over it.
-       */
-      const std::vector<ObjectID>& GetAllIDs() const
-      {
-        return m_denseID;
-      }
-
-      /**
-       * @brief Removes an object from the pool and destroys it.
-       *
-       * Does nothing if there is no object with that ID. The last object of
-       * the pool takes the place of the removed one, so the internal order
-       * of the objects changes.
-       *
-       * @param[in] id ID of the object to remove.
-       */
-      void Remove(ObjectID id)
-      {
-        auto it = m_sparse.find(id);
-        if (it == m_sparse.end()) return;
-
-        size_t index     = it->second;
-        size_t lastIndex = m_dense.size() - 1;
-
-        std::swap(m_dense[index],    m_dense[lastIndex]);
-        std::swap(m_denseID[index], m_denseID[lastIndex]);
-
-        if(index != lastIndex)
-          m_sparse[m_denseID[index]] = index;
-
-        m_dense.back().reset();
-        m_dense.pop_back();
-        m_denseID.pop_back();
-        m_sparse.erase(id);
-        m_sortedQueue = false;
-      }
-
-      /**
-       * @brief Removes and destroys every object of the pool.
-       *
-       * The ID counter is reset, so the next object added gets the ID 1
-       * again.
-       *
-       * The cached render queue is emptied too.
-       */
-      void Clear()
-      {
-        m_dense.clear();
-        m_denseID.clear();
-        m_sparse.clear();
-        m_renderQueue.clear();
-        m_sortedQueue = false;
-      }
-
-      /**
-       * @brief Forces the render queue to be rebuilt on the next Sort().
-       *
-       * Optional: Sort() already notices layer, render space and shader
-       * changes, and Add/Remove/Clear invalidate it on their own.
-       */
-      void InvalidateQueue()
-      {
-        m_sortedQueue = false;
-      }
-
-      /**
-       * @brief Returns the number of objects in the pool.
-       * @return The number of objects.
-       */
-      int Size() const
-      {
-        return m_dense.size();
-      }
+      /// @brief Whether PushObjects() is running (it must not be re-entered from an OnStart / OnDestroy).
+      bool m_pushing = false;
   };
 
 }

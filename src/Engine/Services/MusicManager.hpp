@@ -78,8 +78,11 @@ namespace ENG
        * @param[in] options SDL properties with the options used to play the
        *                    track (for example, looping). 0 means default
        *                    options.
+       * @return true if the music was loaded; false if the key was already
+       *         loaded or the audio or its track could not be created
+       *         (nothing is stored then).
        */
-      void LoadMusic(const std::string& path, const std::string& key, SDL_PropertiesID options = 0);
+      bool LoadMusic(const std::string& path, const std::string& key, SDL_PropertiesID options = 0);
       /**
        * @brief Sets the volume of a music track.
        *

@@ -50,7 +50,9 @@ namespace ENG
    * Panels (View menu; which ones are open and the UI scale are kept in
    * config/imgui.ini with the window layout):
    * - Performance: FPS, frame-time and CPU-time graphs, fixed steps per
-   *   frame, what the Batch sent to the GPU, window / canvas sizes.
+   *   frame, time controls (scale, game pause, freeze, step) and the running
+   *   timers, what the Batch sent to the GPU, window / canvas sizes. Freeze /
+   *   Step are also in the menu bar.
    * - Debug draw: overlays on top of the game (collision grid of the maps
    *   drawn this frame, bounding boxes, widget rectangles, the selected
    *   object, clip rectangles) and the visibility of each draw layer (see
@@ -200,6 +202,14 @@ namespace ENG
        * @param[in,out] obj Object shown in the Inspector.
        */
       void DrawGameComponents(Object& obj);
+
+      /**
+       * @brief List of every component of the object, with how it is saved
+       *        (native, registered key, ignored or not saved).
+       *
+       * @param[in] obj Object shown in the Inspector.
+       */
+      void DrawComponentList(const Object& obj);
 
       /// @brief Resources panel: texture array, atlases, textures, shaders.
       void DrawResourcesPanel(void);

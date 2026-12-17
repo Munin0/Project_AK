@@ -19,58 +19,6 @@
 
 namespace ENG
 {
-  bool CollisionObjectGrid(Object& object, const CollisionGrid& grid, bool resolution)
-  {
-    IBoundingBox* box = object.GetComponent<ENG::IBoundingBox>();
-    if (!box) return false;
-
-    // Against the map, the whole sprite frame is used (if there is one) instead
-    // of the box: the box may be smaller and centered for combat, but walls must
-    // still block the same.
-    Vector2 size   = box->GetSize();
-    Vector2 boxPos = box->GetPosition();
-    if (auto* sprite = object.GetComponent<ENG::ISprite>())
-    {
-      size   = {(float)sprite->GetWidth(), (float)sprite->GetHeight()};
-      boxPos = object.GetPosition();
-    }
-
-    const float footWidth  = size.x * 0.4f;
-    const float footHeight = std::max(2.0f, size.y * 0.12f);
-
-    auto blockedAt = [&](const Vector2& boxPos)
-    {
-      const float x = boxPos.x + (size.x - footWidth) * 0.5f;
-      const float y = boxPos.y + size.y - footHeight;
-      const Vector2 s[4] = {
-        {x, y}, {x + footWidth, y},
-        {x, y + footHeight}, {x + footWidth, y + footHeight}
-      };
-      for (const auto& p : s)
-        if (grid.IsBlockedAtWorld(p)) return true;
-      return false;
-    };
-
-    if (!blockedAt(boxPos)) return false;
-
-    if (resolution)
-    {
-      const Vector2 cur  = object.GetPosition();
-      const Vector2 prev = object.GetTransform().m_prevPosition;
-
-      Vector2 tryX = {prev.x, cur.y};
-      Vector2 tryY = {cur.x,  prev.y};
-
-      Vector2 offX = boxPos + (tryX - cur);
-      Vector2 offY = boxPos + (tryY - cur);
-
-      if (!blockedAt(offX))      object.SetPosition(tryX);
-      else if (!blockedAt(offY)) object.SetPosition(tryY);
-      else                       object.SetPosition(prev);
-    }
-    return true;
-  }
-
   bool CollisionAABB(const IBoundingBox& source, const IBoundingBox& target)
   {
     const Vector2 posA  = source.GetPosition();
@@ -106,8 +54,7 @@ namespace ENG
   {
     /// @brief Push that moves a circle out of a convex quad (vertices in order).
     /// @return false if they don't overlap (touching is not overlapping).
-    bool PushCircleOutOfQuad(const std::array<glm::vec2, 4>& quad, glm::vec2 center, float radius,
-                             glm::vec2& push)
+    bool PushCircleOutOfQuad(const std::array<glm::vec2, 4>& quad, glm::vec2 center, float radius, glm::vec2& push)
     {
       const glm::vec2 centroid = (quad[0] + quad[1] + quad[2] + quad[3]) * 0.25f;
 

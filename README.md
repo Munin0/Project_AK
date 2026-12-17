@@ -1,6 +1,6 @@
 # Project_AK
 
-**Alpha 0.07d**
+**Alpha 0.07e**
 
 A 2D game engine built from scratch in **C++20**, with **OpenGL 4.6 Core (DSA)** rendering and window, input and audio through **SDL3**.
 
@@ -56,7 +56,7 @@ The main systems are in place. The road to **v1** is not about missing features 
 - Free collision functions (`Physics/Collision.hpp`): AABB, circle, point/rectangle, and object vs. `CollisionGrid` for tile maps.
 
 ### Services and utilities
-- **Service locator** (`Services`): `AssetsManager` (images into a GPU `TextureArray` + atlas JSON with animations and tiles), `FontManager`, `ShaderManager`, `ScenesManager`, `MusicManager` and `SFXManager` (SDL3_mixer, pooled overlapping effects, a master volume each kept in `eng.json`), `ClockManager` (delta time clamped to 0.05 s, fixed 1/60 s step with interpolation alpha, total time, FPS, CPU time of the frame), `CSVManager` (rapidcsv; used for dialog texts, one column per language), `WorldSaver`.
+- **Service locator** (`Services`): `AssetsManager` (images into a GPU `TextureArray` + atlas JSON with animations and tiles), `FontManager`, `ShaderManager`, `ScenesManager`, `MusicManager` and `SFXManager` (SDL3_mixer, pooled overlapping effects, a master volume each kept in `eng.json`), `ClockManager` (delta time clamped to 0.05 s, fixed 1/60 s step with interpolation alpha, total time, FPS, CPU time of the frame; game pause and time scale with a separate real-time clock for the UI; timers and tweens with easing curves), `CSVManager` (rapidcsv; used for dialog texts, one column per language), `WorldSaver`.
 - **Application layer** (`GameLayer`): the only seam between the engine and a game.
 - **Utilities**: `Vector2`, `Log` (`LOG_INFO`/`LOG_DEBUG`/`LOG_ERROR`/`LOG_FATAL`, with an in-memory history), `Path` (everything relative to the executable), interpolation, Bézier.
 - **Error policy**: loaders don't throw; a recoverable failure returns `bool`/`std::optional` and is logged where it happens, and only unrecoverable ones (no window, no default shader) are fatal.
@@ -64,7 +64,7 @@ The main systems are in place. The road to **v1** is not about missing features 
 ### Debug tools
 - **Debug UI** (Dear ImGui, docking), only in Debug and RelWithDebInfo builds (`ENABLE_DEBUG_UI`); Release builds none of it.
   - **F1**: panels over the game. **F2**: editor mode, Unity-like: the game in a "Game" panel in the middle, panels around it. Each mode keeps its own layout (`config/imgui.ini`); *View → Reset layout* restores it.
-  - **Performance**: FPS, frame-time and CPU-time graphs, fixed steps, draw calls / vertices / triangles of the batch.
+  - **Performance**: FPS, frame-time and CPU-time graphs, fixed steps, time controls (scale, game pause, freeze, step one fixed step; also Freeze/Step in the menu bar) and the running timers, draw calls / vertices / triangles of the batch.
   - **Scene**: change or restart scenes, the pool of the current scene with a name filter.
   - **Inspector**: edit the selected object (position, layer, space, visibility, native components, widget state and anchor, panel children, game components through their JSON).
   - **Debug draw**: collision grid, bounding boxes, widget and clip rectangles, the selected object, and per-layer visibility.
@@ -81,7 +81,6 @@ The main systems are in place. The road to **v1** is not about missing features 
 
 The next milestone is a small but **complete game** (menu plus a couple of levels) that exercises the systems together; it is the gate before v1. Planned work:
 
-- Pause (update the world by layer range or an active flag) and a time panel in the debug UI (pause, time scale, step one frame).
 - Physics with solids and triggers, and an event queue; triggers placed in Tiled.
 - Gamepad support (the `PollEvent` gamepad queries are still stubs) and remappable input.
 - Clipboard and mouse selection in `TextBox`.

@@ -7,8 +7,10 @@
 #include "Engine/Map/SceneMap.hpp"
 #include "Engine/Object/ObjectPool.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
+#include "Engine/Services/TimerManager.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | ------------------------------------ |
+#include "Game/Components/Platformer.hpp"
 #include "Game/Dialog/DialogRunner.hpp"
 // | ------------------------------------ |
 #include <string>
@@ -27,6 +29,8 @@ namespace APP
    * - WASD / arrows: move the player. It collides with the solid cells.
    * - G: show / hide the collision cells.
    * - E: start the test dialog / advance it (the player does not move while it is open).
+   * - P: pause / resume (game time stops; the "PAUSA" label keeps pulsing in real time).
+   * - T: bullet time: slow motion for 2 real seconds (tweens of the time scale + a timer).
    * - Backspace: back to the main menu.
    */
   class GameScene : public ENG::Scene
@@ -54,15 +58,45 @@ namespace APP
       /// @return Its ObjectID, or NULL_ID if the font is missing.
       ENG::ObjectID CreateDialogBox();
 
+      /// @brief Creates the "PAUSA" label: hidden, Screen space, centered.
+      /// @return Its ObjectID, or NULL_ID if the font is missing.
+      ENG::ObjectID CreatePauseLabel();
+
+      /// @brief Pauses / resumes the game time and shows the pulsing "PAUSA" label.
+      void SetGamePaused(bool paused);
+
+      /// @brief Slow motion for a while: tweens the time scale down, a timer brings it back.
+      void StartBulletTime();
+
+      /// @brief Tweens the time scale to @p target in real time (replaces the running one).
+      void TweenTimeScale(float target, float duration);
+      /**
+       * @brief Camera center for @p target, kept inside the map.
+       *
+       * @param[in] target Point to center the view on (the player).
+       * @return The clamped center.
+       */
+      ENG::Vector2 ClampCamera(const ENG::Vector2& target) const;
+
     private:
       /// @brief The level: tile layers + collision grid.
       ENG::SceneMap                   m_map;
       std::vector<ENG::MapObjectData> m_objects;
       ENG::ObjectID                   m_playerId      = ENG::NULL_ID;
-      ENG::Vector2                    m_moveDir{0.0f, 0.0f};
       bool                            m_showCollision = false;
+      /// @brief Player input, filled in Inputs() and used by the next fixed step.
+      PlatformerInput                 m_input;
+
+      /// @brief Sprite transform demo: a crate that spins (angle, pivot, scale).
+      ENG::ObjectID                   m_spinCrateId   = ENG::NULL_ID;
 
       /// @brief Runs the conversations; its box is a Label in m_pool.
       DialogRunner                    m_dialog;
+
+      // | Time demo (pause / bullet time)
+      ENG::ObjectID                   m_pauseLabelId = ENG::NULL_ID;
+      ENG::TimerID                    m_pausePulse   = ENG::NULL_TIMER;   ///< Label alpha, real time.
+      ENG::TimerID                    m_scaleTween   = ENG::NULL_TIMER;   ///< Time scale, real time.
+      ENG::TimerID                    m_bulletEnd    = ENG::NULL_TIMER;   ///< Ends the bullet time.
   };
 }

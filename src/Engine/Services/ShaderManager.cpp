@@ -23,8 +23,14 @@ namespace ENG
 
   bool ShaderManager::Load(const std::string& frag, const std::string& vert, const std::string& idKey)
   {
-    if(m_shaders.contains(idKey))
-      return true;
+    if(auto it = m_files.find(idKey); it != m_files.end())
+    {
+      if(it->second.first == frag && it->second.second == vert)
+        return true;
+      LOG_ERROR(" | << Shader '" + idKey + "' not loaded: key already used by " + it->second.first +
+                " / " + it->second.second);
+      return false;
+    }
 
     auto& path = Path::Get();
     const auto fSource = path.ReadFileString(path.ShadersPath / frag);

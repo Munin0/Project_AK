@@ -124,9 +124,9 @@ namespace ENG
 
     // Shader
     // Without the default shader nothing can be drawn: nothing to recover.
-    if(!Services::Shaders().Load("gl/texture.fs","gl/texture.vs", "Default"))
+    if(!Services::Shaders().Load("gl/texture.fs","gl/texture.vs", ShaderManager::DEFAULT_KEY))
       LOG_FATAL(" | << Batch: default shader (gl/texture) could not be loaded");
-    this->m_shader = Services::Shaders().Get("Default");
+    this->m_shader = Services::Shaders().Get(ShaderManager::DEFAULT_KEY);
     this->m_defaultShader = this->m_shader;
     glUseProgram(this->m_shader->GetProgram());
 
@@ -158,6 +158,7 @@ namespace ENG
     glDeleteVertexArrays(1, &m_vao);
     glDeleteBuffers(1, &m_vbo);
     glDeleteBuffers(1, &m_ebo);
+    glDeleteBuffers(1, &m_frameUBO);
     glDeleteTextures(1, &m_whiteTexture);
     delete [] m_vertexBufferBase;
     delete [] m_indexBufferBase;
@@ -401,6 +402,8 @@ namespace ENG
   void Batch::DrawQuadOutline(const glm::vec2& pos, const glm::vec2& size, const glm::vec4& color, float thickness)
   {
     const float x = pos.x, y = pos.y, w = size.x, h = size.y;
+    // Thicker than half the rect: the sides would get a negative height.
+    thickness = std::min(thickness, std::min(w, h) * 0.5f);
 
     DrawQuad({x, y}, {w, thickness}, color);                                                // Top
     DrawQuad({x, y + h - thickness}, {w, thickness}, color);                              // Bottom
@@ -457,6 +460,40 @@ namespace ENG
     PushQuadIndices(base);
   }
 
+  void Batch::DrawAtlasSprite(const glm::vec2& pos, const glm::vec2& size, int layer, const glm::vec2& uvMin, const glm::vec2& uvMax, const SpriteTransform& xf, const glm::vec4& tint, float effectMode)
+  {
+    EnsureCapacity(4, 6);
+
+    glm::vec2 uv0 = uvMin, uv1 = uvMax;
+    ApplySpriteFlip(uv0, uv1, xf);
+    PushTexturedQuad(ComputeSpriteCorners(pos, size, xf), uv0, uv1, tint, 0.0f, static_cast<float>(layer), effectMode);
+  }
+
+  void Batch::DrawTexture(const glm::vec2& pos, const glm::vec2& size, std::shared_ptr<RImage> texture, const SpriteTransform& xf, const glm::vec4& tint, float effectMode)
+  {
+    if(!texture)
+      return;
+
+    // Capacity first: see DrawGlyph().
+    EnsureCapacity(4, 6);
+    float textureIndex = GetTextureIndex(*texture);
+
+    glm::vec2 uv0{0.0f, 0.0f}, uv1{1.0f, 1.0f};
+    ApplySpriteFlip(uv0, uv1, xf);
+    PushTexturedQuad(ComputeSpriteCorners(pos, size, xf), uv0, uv1, tint, textureIndex, -1.0f, effectMode);
+  }
+
+  void Batch::PushTexturedQuad(const SpriteCorners& corners, const glm::vec2& uvMin, const glm::vec2& uvMax,
+      const glm::vec4& tint, float texIndex, float arrayLayer, float effectMode)
+  {
+    uint32_t base = m_vertexCount;
+    PushVertex(corners[0], tint, {uvMin.x, uvMin.y}, texIndex, arrayLayer, effectMode);
+    PushVertex(corners[1], tint, {uvMax.x, uvMin.y}, texIndex, arrayLayer, effectMode);
+    PushVertex(corners[2], tint, {uvMax.x, uvMax.y}, texIndex, arrayLayer, effectMode);
+    PushVertex(corners[3], tint, {uvMin.x, uvMax.y}, texIndex, arrayLayer, effectMode);
+    PushQuadIndices(base);
+  }
+
   void Batch::DrawAtlasIsometric(int atlasLayer, const UVRect& rect, const glm::vec2& pos, const glm::vec2& size, float offset)
   {
     glm::vec2 drawPos = pos - glm::vec2(0.0f, offset);
@@ -466,7 +503,7 @@ namespace ENG
   void Batch::DrawCircle(const glm::vec2& center, float radius, const glm::vec4& color, uint32_t segments)
   {
     if(segments < 3)
-      return;
+      segments = 3;
 
     float angleIncrement = 2.0f * glm::pi<float>() / static_cast<float>(segments);
 
@@ -491,6 +528,9 @@ namespace ENG
 
   void Batch::DrawCircleOutline(const glm::vec2& center, float radius, const glm::vec4& outcolor, float thickness, uint32_t segments)
   {
+    if(segments < 3)
+      segments = 3;
+
     float angleIncrement = 2.0f * glm::pi<float>() / static_cast<float>(segments);
 
     for (uint32_t i = 0; i < segments; ++i)

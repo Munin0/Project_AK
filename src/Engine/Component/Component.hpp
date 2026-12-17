@@ -6,7 +6,6 @@
 #include "Engine/Render/Color/Color.hpp"
 #include "Engine/Render/Shaders/Shader.hpp"
 #include "Engine/Text/Font/Font.hpp"
-#include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/RawGeometry.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | ------------------------------------ |
@@ -25,25 +24,25 @@ namespace ENG
       virtual ~IComponent()=default;
   };
 
-  /// ITransform, control movement, velocity, direction of the Object.
+  /// ITransform, control movement, direction of the Object.
   /// ALL objects have it mandatory
   class ITransform: public IComponent
   {
     public:
       /// Default constructor.
       ITransform();
-      /// Constructor with Position, Velocity and Angle.
-      ITransform(const Vector2& pos, const Vector2& vel, float ang);
+      /// Constructor with Position and Angle.
+      ITransform(const Vector2& pos);
       /// Default destructor
       ~ITransform() override {}
 
     public:
-      Vector2 m_position;         ///< The Actual position of the Object.
-      Vector2 m_prevPosition;    ///< The prev position of the Object (1 Frame behind).
-      Vector2 m_velocity;         ///< Velocity from the object, (X, Y).
-      Vector2 m_direction;        ///< Direction from the object, (X , Y).
-      Vector2 m_prevDirection;   ///< Prev direction from the object, (X , Y).
-      float   m_angle;            ///< Rotation of the object (NOT WORKING RIGHT NOW)
+      Vector2 m_position = {0.0f, 0.0f};          ///< The Actual position of the Object.
+      Vector2 m_prevPosition = {0.0f, 0.0f};      ///< The prev position of the Object (1 Frame behind).
+      Vector2 m_direction = {0.0f, 0.0f};         ///< Direction from the object, (X , Y).
+      Vector2 m_prevDirection = {0.0f, 0.0f};     ///< Prev direction from the object, (X , Y).
+      float   m_angle = 0.0f;                     ///< Rotation of the drawn sprite, in degrees (clockwise). Visual only: boxes do not rotate.
+      Vector2 m_scale = {1.0f, 1.0f};             ///< Scale of the drawn sprite, X/Y (on top of ISprite's scale). Visual only. Negative = mirrored.
   };
 
   /// ISprite, control the graphics to draw on the engine, this are only reference to the sprites.
@@ -83,6 +82,28 @@ namespace ENG
 
       /// Set the actual frame form the animation to draw and Update the UVRect to draw.
       void SetFrame(const std::string& animKey, int frameIndex);
+
+      /// Mirror the sprite horizontally when drawn (the frame and the boxes do not move).
+      void SetFlipX(bool flip) { m_flipX = flip; }
+      /// Mirror the sprite vertically when drawn (the frame and the boxes do not move).
+      void SetFlipY(bool flip) { m_flipY = flip; }
+      /// Whether the sprite is drawn mirrored horizontally.
+      bool IsFlipX(void) const { return m_flipX; }
+      /// Whether the sprite is drawn mirrored vertically.
+      bool IsFlipY(void) const { return m_flipY; }
+
+      /**
+       * @brief Sets the point the sprite rotates and scales around (ITransform::m_angle / m_scale).
+       *
+       * Normalized over the frame: {0,0} top-left (default), {0.5,0.5} center,
+       * {1,1} bottom-right. The object's position stays the top-left corner of
+       * the unrotated frame, so changing the pivot does not move the sprite.
+       *
+       * @param[in] pivot Normalized pivot.
+       */
+      void SetPivot(const Vector2& pivot) { m_pivot = pivot; }
+      /// Normalized pivot (see SetPivot()).
+      const Vector2& GetPivot(void) const { return m_pivot; }
     private:
       std::string             m_keyTexture; ///< String Key to take the original texture from the Service::Assets().
       std::shared_ptr<RImage> m_image;      ///< Shared_ptr.
@@ -96,6 +117,10 @@ namespace ENG
       UVRect  m_uv{};                 ///< Secction of the Atlas to draw.
       std::string m_animationKey;     ///< Key of the animation to draw.
       std::string m_tileID;           ///< Tile of the atlas to draw.
+
+      bool    m_flipX = false;         ///< Drawn mirrored horizontally.
+      bool    m_flipY = false;         ///< Drawn mirrored vertically.
+      Vector2 m_pivot = {0.0f, 0.0f};  ///< Rotation/scale center, normalized over the frame.
   };
     
   /// IAnimator, takes the logic of how the animation works.
@@ -105,9 +130,9 @@ namespace ENG
   {
     public:
       /// Constructor "Default", this create automatic the rectangles to draw.
-      IAnimator(const std::string& atlas, const std::string& key, float speed, int step = 1, float scale = 1.0f);
+      IAnimator(const std::string& atlas, const std::string& key, float speed, int step = 1);
       /// Constructor needs the rectables to manage the animation.
-      IAnimator(const std::string& atlas, const std::string& key, std::vector<ENG::Rectangle> rects, float speed, int step = 1, float scale = 1.0f);
+      IAnimator(const std::string& atlas, const std::string& key, std::vector<ENG::Rectangle> rects, float speed, int step = 1);
       /// Default destructor.
       ~IAnimator() override {}
 
@@ -141,8 +166,6 @@ namespace ENG
       int GetStep(void) const    { return this->m_step;    }
       /// Get the speed of the animation.
       float GetSpeed(void) const { return this->m_speed;   }
-      /// Get the scale to draw the animation (Texture scale).
-      float GetScale(void) const { return this->m_scale;   }
 
     private:
       std::string m_keyAnimation;                 ///< Key to get the animation, from the Service::Assets().
@@ -151,7 +174,6 @@ namespace ENG
       int         m_frames        = 0;            ///< Amount of animation to draw.
       int         m_step          = 1;            ///< How many frames advance.
       float       m_speed         = 0.0f;         ///< Speed of the animation.
-      float       m_scale         = 1.0f;         ///< Scale of the animation to draw.
       float       m_elapsed       = 0.0f;         ///< How much time passed between last frame to the actual to meet the animation schedule.
       bool        m_playing       = false;        ///< If the animation is playing.
       int         m_currentFrame  = 0;         ///< Current frame of the animation.
@@ -328,5 +350,60 @@ namespace ENG
       std::string   m_fontId;             ///< Font key in Services::Fonts().
       mutable Font* m_font = nullptr;     ///< Cache of m_fontId; reset by SetFont().
       float         m_fontSize = 0.0f;    ///< Font size.
+  };
+
+  // Enum class for the IRigidBody type
+  enum class BodyType : uint8_t 
+  {
+    Static,
+    Kinematic,
+    Dynamic
+  };
+
+  /// What a body touched in its last physics step (written by ENG::StepPhysics).
+  struct MoveContacts
+  {
+    bool m_ground   = false;   ///< Solid right under the feet (also while standing still).
+    bool m_ceiling  = false;   ///< Hit something above.
+    bool m_wallL    = false;   ///< Hit a wall on the left.
+    bool m_wallR    = false;   ///< Hit a wall on the right.
+  };
+
+  // IRigidBody, this class used for the physics system.
+  class IRigidBody : public IComponent
+  {
+    public:
+      IRigidBody()
+        : IComponent{}
+      {}
+
+      void SetContacts(const MoveContacts& moveContacts)  {this->m_moveContacts = moveContacts;}
+      void SetBodyType(const BodyType& bodyType)          {this->m_type = bodyType;}
+      void SetVelocity(const Vector2& velocity)           {this->m_velocity = velocity;}
+      void SetForce(const Vector2& force)                 {this->m_force = force;}
+      void SetRebound(float rebound)                      {this->m_rebound = rebound;}
+      void SetGravity(float gravity)                      {this->m_gravity = gravity;}
+      void SetDrag(float drag)                            {this->m_drag = drag;}
+      void SetMass(float mass)                            {this->m_mass = mass;}
+
+
+      MoveContacts GetMoveContacts(void) const    { return this->m_moveContacts;}
+      BodyType GetBodyType(void) const            {return this->m_type;}
+      Vector2 GetVelocity(void) const             {return this->m_velocity;}
+      Vector2 GetForce(void) const                {return this->m_force;}
+      float GetDrag(void) const                   {return this->m_drag;}
+      float GetGravity(void) const                {return this->m_gravity;}
+      float GetMass(void) const                   {return this->m_mass;}
+      float GetRebound(void) const                {return this->m_rebound;}
+
+    private:
+      BodyType m_type     = BodyType::Dynamic;
+      MoveContacts m_moveContacts;   ///< Runtime only: not saved.
+      Vector2 m_velocity  = {0.0f, 0.0f};
+      Vector2 m_force     = {0.0f, 0.0f};
+      float m_drag        = 0.0f;
+      float m_gravity     = 0.0f;
+      float m_mass        = 1.0f;
+      float m_rebound     = 0.0f;
   };
 }

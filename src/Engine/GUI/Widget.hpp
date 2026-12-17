@@ -80,6 +80,7 @@ namespace ENG
    * - OnPointer() (final): hover (only if nothing above covers the pointer),
    *                        skip if disabled, then OnPointerWidget(mouse).
    * - Draw() (final):      background/outline for the state, then DrawContent(b).
+   * - OnStart() / OnDestroy() (final): OnStartWidget() / OnDestroyWidget().
    *
    * @code
    * class Checkbox : public ENG::Widget
@@ -109,6 +110,8 @@ namespace ENG
 
       /// @name Object hooks (fixed order; derived classes use the *Widget hooks)
       /// @{
+      void OnStart(void) final;
+      void OnDestroy(void) final;
       void Update(float dt) final;
       void OnPointer(const Vector2& mouse, bool covered) final;
       void Draw(Batch& b) const final;
@@ -251,6 +254,12 @@ namespace ENG
       /// @}
 
     protected:
+      /// @brief The widget entered its pool (or its Panel started): see Object::OnStart().
+      virtual void OnStartWidget(void) {}
+
+      /// @brief The widget is about to be destroyed: see Object::OnDestroy().
+      virtual void OnDestroyWidget(void) {}
+
       /// @brief Per-frame logic of the widget (Label reveal, TextBox typing...).
       virtual void UpdateWidget(float dt) { (void)dt; }
 

@@ -54,8 +54,12 @@ namespace ENG
    * auto* slider = static_cast<ENG::Panel*>(m_pool.Get(m_optionsId))->GetChild<ENG::Slider>("Music");
    * @endcode
    *
-   * @warning Do not add or remove children from inside a child's callback or
-   *          OnPointer (the panel is walking them); hide them instead.
+   * Children can be added or removed at any time, also from a child's
+   * callback or OnPointer: while the panel walks its children the change is
+   * deferred and applied when the walk ends (a removed child is skipped at
+   * once). Lifecycle: the panel calls OnStart() on its children when it
+   * starts (or when they are added to a started panel) and OnDestroy() when
+   * they are removed or the panel itself is destroyed.
    */
   class Panel : public Widget
   {
@@ -81,15 +85,14 @@ namespace ENG
        * @param[in] child Widget to add. Without an anchor, its position is taken
        *                  as the offset from the top-left of the content area.
        * @return The child, to set it up (valid while it is in the panel), or
-       *         nullptr if @p child was null.
+       *         nullptr if @p child was null or already had a parent (logged).
        */
       template<typename T>
       T* AddChild(std::unique_ptr<T> child)
       {
         static_assert(std::is_base_of_v<Widget, T>, "Panel children must be Widgets");
         T* raw = child.get();
-        AddChildWidget(std::move(child));
-        return raw;
+        return AddChildWidget(std::move(child)) ? raw : nullptr;
       }
 
       /**
@@ -110,15 +113,19 @@ namespace ENG
       /**
        * @brief Removes (destroys) a child.
        *
+       * It gets OnDestroy() at once (if it had started); if the panel is
+       * walking its children, the child is skipped from now on and destroyed
+       * when the walk ends.
+       *
        * @param[in] name Name of the child.
        * @return false if there is no child with that name.
        */
       bool RemoveChild(const std::string& name);
 
-      /// @brief Removes (destroys) every child.
+      /// @brief Removes (destroys) every child, like RemoveChild().
       void ClearChildren(void);
 
-      /// @brief Number of children.
+      /// @brief Number of children (a removed one counts until the walk that removed it ends).
       size_t GetChildCount(void) const { return m_children.size(); }
 
       /**
@@ -161,6 +168,12 @@ namespace ENG
       bool CoversPointer(const Vector2& mouse) const override;
 
     protected:
+      /// @brief Starts the children. A derived panel that overrides it must call it.
+      void OnStartWidget(void) override;
+
+      /// @brief Calls OnDestroy() on the children. A derived panel that overrides it must call it.
+      void OnDestroyWidget(void) override;
+
       /// @brief Updates the children.
       void UpdateWidget(float dt) override;
 
@@ -175,12 +188,25 @@ namespace ENG
 
     private:
       /// @brief Non-template part of AddChild(): stores it and sets its parent and anchor.
-      void AddChildWidget(std::unique_ptr<Widget> child);
+      /// @return false if @p child is null or already has a parent (logged; it is destroyed).
+      bool AddChildWidget(std::unique_ptr<Widget> child);
+
+      /// @brief Starts a walk over the children: changes are deferred until EndChildLoop().
+      void BeginChildLoop(void) { ++m_walking; }
+
+      /// @brief Ends a walk; the last one applies the deferred changes.
+      void EndChildLoop(void);
+
+      /// @brief Drops removed children, adds the pending ones and starts them (if the panel started).
+      void ApplyChildChanges(void);
 
       /// @brief Direct child called @p name, or nullptr.
       Widget* FindChild(const std::string& name) const;
 
       std::vector<std::unique_ptr<Widget>> m_children;  ///< Children, in draw order.
+      std::vector<std::unique_ptr<Widget>> m_pendingChildren;  ///< Added during a walk, not in m_children yet.
+      int                                  m_walking = 0;      ///< Nested walks over m_children running.
+      bool                                 m_hasRemoved = false;  ///< m_children holds removed children to drop.
       float                                m_padding = 0.0f;  ///< SetPadding().
       bool                                 m_clip    = true;  ///< SetClip().
   };

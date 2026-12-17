@@ -46,9 +46,14 @@ namespace ENG
     const float cw = static_cast<float>(atlas.m_containerWidth);
     const float ch = static_cast<float>(atlas.m_containerHeight);
 
+    // Pull the edges a tiny bit inside the region: at sub-pixel positions the rounding
+    // of the interpolated UV can land exactly on the border and GL_NEAREST then picks
+    // the texel of the neighbour region (visible seams between tiles). A small fraction
+    // of a texel never changes which texel the inside of the region shows.
+    constexpr float INSET = 0.01f;   // texels
     return UVRect{
-      glm::vec2(x / cw,         y / ch),
-      glm::vec2((x + w) / cw,   (y + h) / ch),
+      glm::vec2((x + INSET) / cw,       (y + INSET) / ch),
+      glm::vec2((x + w - INSET) / cw,   (y + h - INSET) / ch),
       glm::vec2(static_cast<float>(w), static_cast<float>(h))
     };
   }

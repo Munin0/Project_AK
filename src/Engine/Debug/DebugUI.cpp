@@ -23,6 +23,7 @@
 #include "Engine/Render/Camera/Camera2D.hpp"
 #include "Engine/Render/Image/AtlasData.hpp"
 #include "Engine/Render/Image/Image.hpp"
+#include "Engine/Render/Image/SpriteTransform.hpp"
 #include "Engine/Render/Shaders/Shader.hpp"
 #include "Engine/Render/Layers.hpp"
 #include "Engine/Render/Render.hpp"
@@ -32,9 +33,12 @@
 #include "Engine/Services/ScenesManager.hpp"
 #include "Engine/Services/ShaderManager.hpp"
 #include "Engine/Services/Services.hpp"
+#include "Engine/Services/TimeMode.hpp"
+#include "Engine/Services/TimerManager.hpp"
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/Path.hpp"
 #include "Engine/Utils/RawGeometry.hpp"
+#include "Engine/Utils/TypeName.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
 #include "imgui.h"
@@ -54,6 +58,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <typeindex>
 #include <vector>
 // | -------------------------------
 
@@ -63,6 +68,13 @@ namespace
   const char* const ANCHORS[] = {"None", "TopLeft", "Top", "TopRight", "Left", "Center",
                                  "Right", "BottomLeft", "Bottom", "BottomRight"};
   const char* const SPACES[] = {"World", "Screen"};
+  const char* const BODY_TYPES[] = {"Static", "Kinematic", "Dynamic"};   // BodyType order
+
+  /// Inspector section with an arrow to fold it; open by default. Returns whether it is open.
+  bool Section(const char* name)
+  {
+    return ImGui::CollapsingHeader(name, ImGuiTreeNodeFlags_DefaultOpen);
+  }
 
   /// Name of a LAYER_* constant (Layers.hpp), or nullptr.
   const char* LayerName(int layer)
@@ -396,7 +408,17 @@ namespace ENG
         ImGui::MarkIniSettingsDirty();   // our [AKDebug] section is saved with the layout
     }
     ImGui::Separator();
-    const auto& clock = Services::Clock();
+    // Time controls, always at hand: freeze the whole game and step it one fixed step.
+    auto& clock = Services::Clock();
+    if (ImGui::MenuItem(clock.IsDebugPaused() ? "Resume" : "Freeze", nullptr, clock.IsDebugPaused()))
+      clock.SetDebugPaused(!clock.IsDebugPaused());
+    if (ImGui::MenuItem("Step", nullptr, false, clock.IsDebugPaused() || clock.IsPaused()))
+      clock.StepFrame();
+    if (clock.IsPaused())
+      ImGui::TextDisabled("(game paused)");
+    if (clock.GetTimeScale() != 1.0f)
+      ImGui::TextDisabled("x%.2f", clock.GetTimeScale());
+    ImGui::Separator();
     const float fps   = clock.GetFPS();
     ImGui::Text("%.1f FPS (%.2f ms)  CPU %.2f ms", fps, fps > 0.0f ? 1000.0f / fps : 0.0f,
                 clock.GetWorkTime() * 1000.0f);
@@ -470,6 +492,88 @@ namespace ENG
     ImGui::Text("Steps this frame: %d / %d", clock.GetFixedSteps(), ClockManager::MAX_FIXED_STEPS);
     ImGui::Text("Alpha: %.2f   dt: %.2f ms (max %.0f)", clock.GetFixedAlpha(), clock.GetDT() * 1000.0f,
                 ClockManager::MAX_DT * 1000.0f);
+
+    ImGui::SeparatorText("Time");
+    {
+      float scale = clock.GetTimeScale();
+      ImGui::SetNextItemWidth(-60.0f);
+      if (ImGui::SliderFloat("Scale", &scale, 0.0f, ClockManager::MAX_TIME_SCALE, "x%.2f"))
+        clock.SetTimeScale(scale);
+      for (const float preset : {0.1f, 0.25f, 0.5f, 1.0f, 2.0f})
+      {
+        char label[16];
+        std::snprintf(label, sizeof(label), "x%g", preset);
+        if (ImGui::SmallButton(label))
+          clock.SetTimeScale(preset);
+        ImGui::SameLine();
+      }
+      ImGui::NewLine();
+
+      bool paused = clock.IsPaused();
+      if (ImGui::Checkbox("Game pause", &paused))
+        clock.SetPaused(paused);
+      ImGui::SetItemTooltip("ClockManager::SetPaused: game time stops, the UI goes on.");
+      ImGui::SameLine();
+      bool frozen = clock.IsDebugPaused();
+      if (ImGui::Checkbox("Freeze", &frozen))
+        clock.SetDebugPaused(frozen);
+      ImGui::SetItemTooltip("ClockManager::SetDebugPaused: real time stops too (UI included).");
+      ImGui::SameLine();
+      ImGui::BeginDisabled(!paused && !frozen);
+      if (ImGui::SmallButton("Step"))
+        clock.StepFrame();
+      ImGui::EndDisabled();
+
+      ImGui::Text("Game time: %.2f s   dt %.2f ms", clock.GetTime(), clock.GetDT() * 1000.0f);
+      ImGui::Text("Real time: %.2f s   dt %.2f ms", clock.GetUnscaledTime(),
+                  clock.GetUnscaledDT() * 1000.0f);
+
+      // Running timers / tweens
+      std::vector<TimerManager::Info> timers;
+      clock.Timers().GetInfo(timers);
+      if (ImGui::TreeNode("##timers", "Timers / tweens: %zu", timers.size()))
+      {
+        constexpr ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
+                                          ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingFixedFit;
+        const float height = ImGui::GetTextLineHeightWithSpacing() * 8.0f;
+        if (!timers.empty() && ImGui::BeginTable("##timerTable", 6, flags, ImVec2(0.0f, height)))
+        {
+          ImGui::TableSetupScrollFreeze(0, 1);
+          ImGui::TableSetupColumn("ID");
+          ImGui::TableSetupColumn("Kind");
+          ImGui::TableSetupColumn("Clock");
+          ImGui::TableSetupColumn("Left (s)");
+          ImGui::TableSetupColumn("Loops");
+          ImGui::TableSetupColumn("Owner", ImGuiTableColumnFlags_WidthStretch);
+          ImGui::TableHeadersRow();
+          for (const TimerManager::Info& t : timers)
+          {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::Text("%u", t.m_id);
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(t.m_tween ? "tween" : "timer");
+            ImGui::TableNextColumn();
+            ImGui::Text("%s%s", t.m_time == TimeMode::Scaled ? "game" : "real",
+                        t.m_paused ? " (p)" : "");
+            ImGui::TableNextColumn();
+            ImGui::Text("%.2f", t.m_remaining);
+            ImGui::TableNextColumn();
+            if (t.m_loopsLeft == 0)
+              ImGui::TextUnformatted("inf");
+            else
+              ImGui::Text("%d", t.m_loopsLeft);
+            ImGui::TableNextColumn();
+            if (t.m_owner)
+              ImGui::Text("%p", t.m_owner);
+            else
+              ImGui::TextDisabled("global");
+          }
+          ImGui::EndTable();
+        }
+        ImGui::TreePop();
+      }
+    }
 
     ImGui::SeparatorText("Batch (last frame)");
     const Batch::FrameStats& stats = Render::Get().GetBatcher().GetFrameStats();
@@ -577,11 +681,12 @@ namespace ENG
         ImGui::TableNextColumn();
         char idText[16];
         std::snprintf(idText, sizeof(idText), "%u", id);
-        // The whole row selects the object, except the Vis checkbox.
+        // The whole row selects the object, except the Vis checkbox. Clicking the selected
+        // row again deselects it (with a Panel child selected, it goes back to the panel).
         if (ImGui::Selectable(idText, m_selectedId == id,
                               ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap))
         {
-          m_selectedId    = id;
+          m_selectedId    = (m_selectedId == id && !m_selectedChild) ? NULL_ID : id;
           m_selectedChild = nullptr;
         }
         ImGui::TableNextColumn();
@@ -624,6 +729,14 @@ namespace ENG
     }
 
     ImGui::Text("%s", obj->GetName().c_str());
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Deselect"))
+    {
+      m_selectedId    = NULL_ID;
+      m_selectedChild = nullptr;
+      ImGui::End();
+      return;
+    }
     if (m_selectedChild)
     {
       // A child of a Panel: not in the pool, reached through its parents.
@@ -649,6 +762,15 @@ namespace ENG
       obj->SetPosition(position);
       obj->UpdateRenderPosition();   // placed at once: do not slide (render interpolation)
     }
+    float angle = obj->GetAngle();
+    if (ImGui::DragFloat("Angle", &angle, 1.0f, -360.0f, 360.0f, "%.1f deg"))
+    {
+      obj->SetAngle(angle);
+      obj->UpdateRenderPosition();   // turned at once: no interpolation
+    }
+    Vector2 scale = obj->GetScale();
+    if (ImGui::DragFloat2("Scale", &scale.x, 0.01f, -16.0f, 16.0f, "%.2f"))
+      obj->SetScale(scale);
     int layer = obj->GetLayer();
     if (ImGui::SliderInt("Layer", &layer, 0, 255))
       obj->SetLayer(static_cast<uint8_t>(layer));
@@ -659,49 +781,81 @@ namespace ENG
     if (ImGui::Checkbox("Visible", &visible))
       obj->SetVisible(visible);
 
-    // | Components (the native ones; game components are not listed)
-    if (auto* box = obj->GetComponent<IBoundingBox>())
+    DrawComponentList(*obj);
+
+    // | Components (the native ones; game components: DrawGameComponents)
+    if (auto* box = obj->GetComponent<IBoundingBox>(); box && Section("IBoundingBox"))
     {
-      ImGui::SeparatorText("IBoundingBox");
       Vector2 size = box->GetSize();
       if (ImGui::DragFloat2("Size", &size.x, 1.0f, 0.0f, 100000.0f))
         box->ChangeSize(size);
       ImGui::Text("Offset: %.1f, %.1f   %s", box->GetOffset().x, box->GetOffset().y,
                   box->IsTrigger() ? "trigger" : "solid");
     }
-    if (auto* color = obj->GetComponent<IColor>())
+    if (auto* color = obj->GetComponent<IColor>(); color && Section("IColor"))
     {
-      ImGui::SeparatorText("IColor");
       const Color& c = color->GetColor();
       float rgba[4] = {c.m_r, c.m_g, c.m_b, c.m_a};
       if (ImGui::ColorEdit4("Color", rgba))
         color->ChangeColor(rgba[0], rgba[1], rgba[2], rgba[3]);
     }
-    if (const auto* sprite = obj->GetComponent<ISprite>())
+    if (auto* sprite = obj->GetComponent<ISprite>(); sprite && Section("ISprite"))
     {
-      ImGui::SeparatorText("ISprite");
       ImGui::Text("Texture: %s", sprite->GetKeyName().c_str());
       ImGui::Text("Size: %d x %d   scale %.2f", sprite->GetWidth(), sprite->GetHeight(), sprite->GetScale());
       if (sprite->IsAtlas())
         ImGui::Text("Atlas layer %d   anim '%s'   tile '%s'", sprite->GetAtlasLayer(),
                     sprite->GetAnimationKey().c_str(), sprite->GetTileID().c_str());
+      bool flipX = sprite->IsFlipX();
+      if (ImGui::Checkbox("Flip X", &flipX))
+        sprite->SetFlipX(flipX);
+      ImGui::SameLine();
+      bool flipY = sprite->IsFlipY();
+      if (ImGui::Checkbox("Flip Y", &flipY))
+        sprite->SetFlipY(flipY);
+      Vector2 pivot = sprite->GetPivot();
+      if (ImGui::SliderFloat2("Pivot", &pivot.x, 0.0f, 1.0f, "%.2f"))
+        sprite->SetPivot(pivot);
     }
-    if (const auto* anim = obj->GetComponent<IAnimator>())
+    if (const auto* anim = obj->GetComponent<IAnimator>(); anim && Section("IAnimator"))
     {
-      ImGui::SeparatorText("IAnimator");
       ImGui::Text("%s / %s", anim->GetKeyAtlas().c_str(), anim->GetKeyAnimation().c_str());
       ImGui::Text("Frame %d / %d   speed %.2f", anim->GetCurrentFrame(), anim->GetFrames(), anim->GetSpeed());
     }
-    if (const auto* material = obj->GetComponent<IMaterial>())
+    if (const auto* material = obj->GetComponent<IMaterial>(); material && Section("IMaterial"))
     {
-      ImGui::SeparatorText("IMaterial");
       ImGui::Text("Shader: %s", material->GetKey().c_str());
+    }
+    if (auto* rb = obj->GetComponent<IRigidBody>(); rb && Section("IRigidBody"))
+    {
+      ImGui::PushID("IRigidBody");
+      int type = static_cast<int>(rb->GetBodyType());
+      if (ImGui::Combo("Type", &type, BODY_TYPES, IM_ARRAYSIZE(BODY_TYPES)))
+        rb->SetBodyType(static_cast<BodyType>(type));
+      Vector2 velocity = rb->GetVelocity();
+      if (ImGui::DragFloat2("Velocity", &velocity.x, 1.0f))
+        rb->SetVelocity(velocity);
+      Vector2 force = rb->GetForce();
+      if (ImGui::DragFloat2("Force", &force.x, 1.0f))
+        rb->SetForce(force);
+      float drag = rb->GetDrag();
+      if (ImGui::DragFloat("Drag", &drag, 0.01f, 0.0f, 100.0f))
+        rb->SetDrag(drag);
+      float gravity = rb->GetGravity();
+      if (ImGui::DragFloat("Gravity", &gravity, 1.0f))
+        rb->SetGravity(gravity);
+      float mass = rb->GetMass();
+      if (ImGui::DragFloat("Mass", &mass, 0.05f, 0.001f, 100000.0f))
+        rb->SetMass(mass);
+      float rebound = rb->GetRebound();
+      if (ImGui::SliderFloat("Rebound", &rebound, 0.0f, 1.0f))
+        rb->SetRebound(rebound);
+      ImGui::PopID();
     }
 
     // | Widget
-    if (auto* widget = dynamic_cast<Widget*>(obj))
+    if (auto* widget = dynamic_cast<Widget*>(obj); widget && Section("Widget"))
     {
-      ImGui::SeparatorText("Widget");
       ImGui::Text("State: %s", WIDGET_STATES[static_cast<int>(widget->GetState())]);
       const Rectangle rect = widget->GetRect();
       ImGui::Text("Rect: %.0f, %.0f  %.0f x %.0f", rect.x, rect.y, rect.w, rect.h);
@@ -721,9 +875,8 @@ namespace ENG
         if (ImGui::DragFloat2("Anchor offset", &offset.x, 1.0f))
           widget->SetAnchorOffset(offset);
       }
-      if (const auto* panel = dynamic_cast<Panel*>(widget))
+      if (const auto* panel = dynamic_cast<Panel*>(widget); panel && Section("Panel"))
       {
-        ImGui::SeparatorText("Panel");
         ImGui::Text("%zu children, padding %.0f, clip %s", panel->GetChildCount(), panel->GetPadding(),
                     panel->GetClip() ? "on" : "off");
         DrawChildTree(*panel);
@@ -788,6 +941,65 @@ namespace ENG
     }
   }
 
+  void DebugUI::DrawComponentList(const Object& obj)
+  {
+    struct Entry
+    {
+      std::string m_name;    ///< Readable type name.
+      std::string m_save;    ///< How Save() handles it.
+      ImU32       m_color;   ///< Color of m_save.
+    };
+    std::vector<Entry> entries;
+    obj.GetListComponents().ForEachType([&](std::type_index type)
+    {
+      Entry e{TypeName(type), "", IM_COL32(150, 150, 150, 255)};
+      if (Object::IsNativeComponent(type))
+        e.m_save = "native";
+      else if (ComponentSerializers::IsIgnored(type))
+        e.m_save = "runtime only";
+      else
+      {
+        for (const ComponentSerializer& s : ComponentSerializers::GetAll())
+          if (s.m_type == type)
+          {
+            e.m_save  = "saved as '" + s.m_key + "'";
+            e.m_color = IM_COL32(120, 220, 140, 255);
+          }
+        if (e.m_save.empty())
+        {
+          e.m_save  = "not saved";
+          e.m_color = IM_COL32(255, 110, 110, 255);
+        }
+      }
+      entries.push_back(std::move(e));
+    });
+    // The storage is a hash map: sort so the list does not jump around.
+    std::sort(entries.begin(), entries.end(),
+              [](const Entry& a, const Entry& b) { return a.m_name < b.m_name; });
+
+    // +1: ITransform is a member of every object, not in the storage.
+    const std::string title = "Components (" + std::to_string(entries.size() + 1) + ")";
+    // "###" keeps the same ID (and open state) when the count changes.
+    if (!Section((title + "###Components").c_str()))
+      return;
+    if (!ImGui::BeginTable("##components", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+      return;
+    auto row = [](const std::string& name, const std::string& save, ImU32 color)
+    {
+      ImGui::TableNextRow();
+      ImGui::TableNextColumn();
+      ImGui::TextUnformatted(name.c_str());
+      ImGui::TableNextColumn();
+      ImGui::PushStyleColor(ImGuiCol_Text, color);
+      ImGui::TextUnformatted(save.c_str());
+      ImGui::PopStyleColor();
+    };
+    row("ENG::ITransform", "native (always)", IM_COL32(150, 150, 150, 255));
+    for (const Entry& e : entries)
+      row(e.m_name, e.m_save, e.m_color);
+    ImGui::EndTable();
+  }
+
   void DebugUI::DrawGameComponents(Object& obj)
   {
     // Game components registered with ComponentSerializers, shown through their JSON:
@@ -799,7 +1011,8 @@ namespace ENG
       if (!serializer.m_save(obj, j))
         continue;
 
-      ImGui::SeparatorText(serializer.m_key.c_str());
+      if (!Section(serializer.m_key.c_str()))
+        continue;
       ImGui::PushID(serializer.m_key.c_str());
       bool changed = false;
       if (!j.is_object())
@@ -995,23 +1208,30 @@ namespace ENG
       {
         const glm::mat4 viewProj = SpaceViewProj(obj->GetRenderSpace(), camera);
         const ImU32     color    = IM_COL32(255, 255, 255, 255);
-        if (const auto* widget = dynamic_cast<const Widget*>(obj))
-          DrawRect(list, viewProj, widget->GetRect(), color, 2.0f);
-        else if (const auto* box = obj->GetComponent<IBoundingBox>())
-          DrawRect(list, viewProj, box->GetRectangleBB(), color, 2.0f);
-        else
+        const auto* widget = dynamic_cast<const Widget*>(obj);
+        const auto* box    = obj->GetComponent<IBoundingBox>();
+        SpriteCorners corners;
+        const bool hasSprite = !widget && obj->GetSpriteCorners(corners);
+        if (hasSprite)
         {
-          // No size known: the sprite if any, otherwise a cross on the position.
-          const Vector2 pos  = obj->GetRenderPosition();
-          const Vector2 size = obj->GetSizeSprite();
-          if (size.x > 0.0f && size.y > 0.0f)
-            DrawRect(list, viewProj, Rectangle{pos.x, pos.y, size.x, size.y}, color, 2.0f);
-          else
-          {
-            const ImVec2 p = Project(viewProj, pos.x, pos.y);
-            list->AddLine({p.x - 8.0f, p.y}, {p.x + 8.0f, p.y}, color, 2.0f);
-            list->AddLine({p.x, p.y - 8.0f}, {p.x, p.y + 8.0f}, color, 2.0f);
-          }
+          // The sprite as drawn (rotated / scaled); dimmer when the box is outlined too.
+          ImVec2 points[4];
+          for (int i = 0; i < 4; ++i)
+            points[i] = Project(viewProj, corners[i].x, corners[i].y);
+          list->AddPolyline(points, 4, box ? IM_COL32(255, 255, 255, 110) : color,
+                            ImDrawFlags_Closed, box ? 1.0f : 2.0f);
+        }
+        if (widget)
+          DrawRect(list, viewProj, widget->GetRect(), color, 2.0f);
+        else if (box)
+          DrawRect(list, viewProj, box->GetRectangleBB(), color, 2.0f);
+        else if (!hasSprite)
+        {
+          // No size known: a cross on the position.
+          const Vector2 pos = obj->GetRenderPosition();
+          const ImVec2  p   = Project(viewProj, pos.x, pos.y);
+          list->AddLine({p.x - 8.0f, p.y}, {p.x + 8.0f, p.y}, color, 2.0f);
+          list->AddLine({p.x, p.y - 8.0f}, {p.x, p.y + 8.0f}, color, 2.0f);
         }
       }
     }

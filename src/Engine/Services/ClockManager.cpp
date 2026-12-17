@@ -19,6 +19,12 @@ namespace ENG
     m_fpsFrames = 0;
     m_fixedAccumulator = 0.0f;
     m_fixedSteps = 0;
+    m_unscaledDeltaTime = 0.0f;
+    m_unscaledTotalTime = 0.0f;
+    m_timeScale     = 1.0f;
+    m_paused        = false;
+    m_debugPaused   = false;
+    m_stepRequested = false;
   }
 
   void ClockManager::Clear()
@@ -32,17 +38,39 @@ namespace ENG
     m_fpsFrames = 0;
     m_fixedAccumulator = 0.0f;
     m_fixedSteps = 0;
+    m_unscaledDeltaTime = 0.0f;
+    m_unscaledTotalTime = 0.0f;
+    m_timeScale     = 1.0f;
+    m_paused        = false;
+    m_debugPaused   = false;
+    m_stepRequested = false;
+    m_timers.Clear();
   }
 
   void ClockManager::Tick()
   {
-    // Update DeltaTime && Time
-    m_actualFrame = std::chrono::steady_clock::now();
-    m_deltaTime = std::chrono::duration_cast<std::chrono::duration<float>>(m_actualFrame - m_lastFrame).count();
+    // Real time of the frame, clamped against stalls
+    m_actualFrame  = std::chrono::steady_clock::now();
     m_rawDeltaTime = std::chrono::duration<float>(m_actualFrame - m_lastFrame).count();
-    m_lastFrame = m_actualFrame;
-    m_deltaTime = std::min(m_deltaTime, MAX_DT);
-    m_totalTime += m_deltaTime;
+    m_lastFrame    = m_actualFrame;
+    const float realDt = std::min(m_rawDeltaTime, MAX_DT);
+
+    // Unscaled (real) and game time. A requested step gives exactly one fixed
+    // step to both clocks while time is stopped.
+    const bool stopped = m_debugPaused || m_paused || m_timeScale <= 0.0f;
+    if (m_stepRequested && stopped)
+    {
+      m_unscaledDeltaTime = FIXED_DT;
+      m_deltaTime         = FIXED_DT;
+    }
+    else
+    {
+      m_unscaledDeltaTime = m_debugPaused ? 0.0f : realDt;
+      m_deltaTime         = stopped ? 0.0f : realDt * m_timeScale;
+    }
+    m_stepRequested = false;
+    m_unscaledTotalTime += m_unscaledDeltaTime;
+    m_totalTime         += m_deltaTime;
 
     // Fixed step: this frame's time, handed out later by StepFixed()
     m_fixedAccumulator += m_deltaTime;
@@ -57,6 +85,22 @@ namespace ENG
       m_fpsAccum  = 0.f;
       m_fpsFrames = 0;
     }
+  }
+
+  void ClockManager::SetTimeScale(float scale)
+  {
+    m_timeScale = std::clamp(scale, 0.0f, MAX_TIME_SCALE);
+  }
+
+  void ClockManager::StepFrame()
+  {
+    if (m_debugPaused || m_paused || m_timeScale <= 0.0f)
+      m_stepRequested = true;
+  }
+
+  void ClockManager::UpdateTimers()
+  {
+    m_timers.Update(m_deltaTime, m_unscaledDeltaTime);
   }
 
   void ClockManager::EndFrameWork()

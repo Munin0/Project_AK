@@ -31,6 +31,8 @@ namespace ENG
     const std::string func      = loc.function_name();
     Record(level, timestamp, message, file, line);
 
+    // One message at a time on the console (Record has its own mutex).
+    std::lock_guard lock(m_printMutex);
     switch (level)
     {
       case LogLevel::INFO:
@@ -71,9 +73,16 @@ namespace ENG
 
   std::string Logger::GetTimestamp()
   {
-    std::time_t now = std::time(nullptr);
+    // std::localtime shares a static buffer between threads: use the reentrant versions.
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+#if defined(_WIN32)
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
     char buf[10];
-    std::strftime(buf, sizeof(buf), "%H:%M:%S", std::localtime(&now));
+    std::strftime(buf, sizeof(buf), "%H:%M:%S", &local);
     return buf;
   }
 
@@ -112,11 +121,11 @@ namespace ENG
       << "══════════════════════════════════════════════════"
       << RESET  << "\n"
       << RED    << BOLD
-      << "  Mensaje  : " << RESET << RED << msg  << "\n"
+      << "  Message  : " << RESET << RED << msg  << "\n"
       << RED    << BOLD
-      << "  Archivo  : " << RESET << file << ":" << line    << "\n"
+      << "  File     : " << RESET << file << ":" << line    << "\n"
       << RED    << BOLD
-      << "  Función  : " << RESET << func                   << "\n"
+      << "  Function : " << RESET << func                   << "\n"
       << RED    << BOLD
       << "  Timestamp: " << RESET << ts                     << "\n"
       << RED_BG

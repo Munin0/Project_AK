@@ -1,0 +1,19 @@
+// Tileset of the platformer test level (GameScene).
+// The id of each tile is row * 4 + col: the same local id Tiled gives it in
+// Map/Scenes/platformer.json, so the map and the atlas line up.
+{
+  "name": "Platformer",
+  "texture": "Platformer.png",
+  "tileSize": 16,
+  "tiles":
+  {
+    "GrassTop": {"id":0, "col":0, "row":0},
+    "Dirt":     {"id":1, "col":1, "row":0},
+    "Stone":    {"id":2, "col":2, "row":0},
+    "Crate":    {"id":3, "col":3, "row":0},
+    "Tuft":     {"id":4, "col":0, "row":1},
+    "Flower":   {"id":5, "col":1, "row":1},
+    "Bush":     {"id":6, "col":2, "row":1},
+    "Rock":     {"id":7, "col":3, "row":1}
+  }
+}

@@ -6,6 +6,7 @@
 #include "Engine/Utils/Vector2.hpp"
 #include "Engine/Render/Color/Color.hpp"
 #include "Engine/Render/Image/Image.hpp"
+#include "Engine/Render/Image/SpriteTransform.hpp"
 // | -------------------------------
 #include <memory>
 #include <vector>
@@ -50,6 +51,16 @@ namespace ENG
        * @param[in] texture   Texture to draw.
        */
       static void DrawTexture(const Vector2& position, const Vector2& size, std::shared_ptr<RImage> texture);
+
+      /**
+       * @brief Draws a texture rotated and/or mirrored.
+       *
+       * @param[in] position  Top-left corner of the texture before rotating.
+       * @param[in] size      Size to draw the texture with: { width, height }.
+       * @param[in] texture   Texture to draw.
+       * @param[in] xf        Rotation (degrees, around xf.m_pivot) and mirroring.
+       */
+      static void DrawTexture(const Vector2& position, const Vector2& size, std::shared_ptr<RImage> texture, const SpriteTransform& xf);
 
       /**
        * @brief Draws a texture inside a rectangle.

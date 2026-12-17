@@ -34,7 +34,7 @@ namespace IMP
    * that case an error is logged and the layer is skipped.
    *
    * @code
-   * auto map = IMP::TiledLoader::Load("Map/Scenes/expIsometrico.json");
+   * auto map = IMP::TiledLoader::Load("Map/Scenes/platformer.json");
    * if (!map) return;
    * @endcode
    */

@@ -14,9 +14,7 @@
 
 namespace APP
 {
-  std::optional<ENG::Vector2> FindSpawnPoint(const ENG::CollisionGrid& grid,
-                                             const std::vector<ENG::MapObjectData>& objects,
-                                             const std::string& spawnName)
+  std::optional<ENG::Vector2> FindSpawnPoint(const ENG::CollisionGrid& grid, const std::vector<ENG::MapObjectData>& objects, const std::string& spawnName)
   {
     // 1) A spawn object placed in the editor.
     for (const auto& obj : objects)

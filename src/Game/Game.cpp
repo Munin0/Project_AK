@@ -14,6 +14,7 @@
 #include "Engine/Services/ShaderManager.hpp"
 #include "Engine/Render/Render.hpp"
 // | ------------------------------------ |
+#include "Game/Components/Platformer.hpp"
 #include "Game/Components/Stats.hpp"
 #include "Game/Scenes/GameScene.hpp"
 #include "Game/Scenes/MainMenu.hpp"
@@ -37,6 +38,8 @@ namespace APP
 
     // Game components saved / loaded by the engine
     ENG::ComponentSerializers::Register<IStats>("stats");
+    // Runtime only: never saved
+    ENG::ComponentSerializers::Ignore<IPlatformer>();
     
     // Load All Fonts
     ENG::Services::Fonts().LoadFont(std::make_unique<ENG::Font>("PottaOne"));

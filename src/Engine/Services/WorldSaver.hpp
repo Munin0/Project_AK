@@ -1,6 +1,7 @@
 // | -------------------------------
 #pragma once
 // | -------------------------------
+#include "Engine/Component/Component.hpp"
 #include "Engine/Services/KeyHash.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
@@ -72,10 +73,9 @@ namespace ENG
     int m_step = 1;
     /// @brief Playback speed of the animation.
     float m_speed = 0.0f;
-    /// @brief Scale applied to the animation.
-    float m_scale = 1.0f;
-    /// @brief Enables JSON conversion of all the members.
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(IAnimatorData,m_key,m_keyAtlas,m_frames,m_step,m_speed,m_scale)
+    /// @brief Enables JSON conversion of all the members (an old save's "m_scale" is ignored:
+    ///        the drawn scale comes from ISprite).
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(IAnimatorData,m_key,m_keyAtlas,m_frames,m_step,m_speed)
   };
 
   /**
@@ -95,9 +95,15 @@ namespace ENG
     std::string m_animKey;
     /// @brief Atlas tile the sprite was built from (empty if none).
     std::string m_tileID;
+    /// @brief Drawn mirrored horizontally.
+    bool m_flipX = false;
+    /// @brief Drawn mirrored vertically.
+    bool m_flipY = false;
+    /// @brief Normalized rotation/scale center.
+    Vector2 m_pivot{0.0f, 0.0f};
     /// @brief Enables JSON conversion of all the members. Missing keys keep
     ///        their default value, so older saves still load.
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ISpriteData,m_keyName,m_width,m_height,m_scale,m_animKey,m_tileID)
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ISpriteData,m_keyName,m_width,m_height,m_scale,m_animKey,m_tileID,m_flipX,m_flipY,m_pivot)
   };
 
   /**
@@ -109,17 +115,43 @@ namespace ENG
     Vector2 m_position{0.0f, 0.0f};
     /// @brief Position in the previous frame.
     Vector2 m_prevPosition{0.0f, 0.0f};
-    /// @brief Current velocity.
-    Vector2 m_velocity{0.0f, 0.0f};
     /// @brief Direction the object is facing or moving in.
     Vector2 m_direction{0.0f, 0.0f};
     /// @brief Direction in the previous frame.
     Vector2 m_prevDirection{0.0f, 0.0f};
-    /// @brief Rotation angle of the object.
+    /// @brief Rotation of the drawn sprite, in degrees.
     float   m_angle = 0.0f;
+    /// @brief Scale of the drawn sprite, X/Y.
+    Vector2 m_scale{1.0f, 1.0f};
     /// @brief Enables JSON conversion of all the members. Missing keys keep
     ///        their default value, so older saves still load.
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ITransformData, m_position,m_prevPosition,m_velocity,m_direction,m_prevDirection,m_angle)
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ITransformData, m_position,m_prevPosition,m_direction,m_prevDirection,m_angle,m_scale)
+  };
+
+
+  /**
+   * @brief Serializable for the BodyType enum
+   */
+  NLOHMANN_JSON_SERIALIZE_ENUM(BodyType, {
+    {BodyType::Dynamic,   "dynamic"},
+    {BodyType::Static,    "static"},
+    {BodyType::Kinematic, "kinematic"},
+  })
+
+  /**
+   * @brief Serializable for RigidBody controller for physics.
+   */
+  struct IRigidBodyData
+  {
+    /// @brief 
+    BodyType m_type     = BodyType::Dynamic;
+    Vector2 m_velocity  = {0.0f, 0.0f};
+    Vector2 m_force     = {0.0f, 0.0f};
+    float m_drag        = 0.0f;
+    float m_gravity     = 0.0f;
+    float m_mass        = 1.0f;
+    float m_rebound     = 0.0f;
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(IRigidBodyData,m_type,m_velocity,m_force,m_drag,m_gravity,m_mass,m_rebound)
   };
 
   /**
@@ -183,6 +215,8 @@ namespace ENG
     bool              m_visible = true;
     /// @brief Transform data of the object.
     ITransformData    m_tData;
+    /// @brief RigidBody data, if the object has a physics system.
+    std::optional<IRigidBodyData>   m_rbData;
     /// @brief Sprite data, if the object has a sprite.
     std::optional<ISpriteData>      m_spData;
     /// @brief Animator data, if the object has an animator.
@@ -260,8 +294,15 @@ namespace ENG
     private:
       /// @brief Converts the stored object states into the JSON document.
       void to_json();
-      /// @brief Fills the stored object states from the JSON document.
-      void from_json();
+      /**
+       * @brief Fills the stored object states from the JSON document.
+       *
+       * Objects with missing or wrongly typed fields are logged and skipped.
+       *
+       * @return false (states left untouched) if the document has no
+       *         "objects" array, true otherwise.
+       */
+      bool from_json();
     private:
       /// @brief Stored object states, indexed by key.
       std::unordered_map<std::string, ObjectState, StringHash, std::equal_to<>> m_objectStates;

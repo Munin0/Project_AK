@@ -34,10 +34,19 @@ namespace ENG
   {
     public:
       /**
+       * @brief Key of the engine's default shader (gl/texture), loaded by Batch::Init().
+       *
+       * It is a normal entry (Get(), Reload(), IMaterial work with it); the prefix keeps games
+       * from colliding with it by accident.
+       */
+      static constexpr const char* DEFAULT_KEY = "ENG_Default";
+
+      /**
        * @brief Destroys every stored shader.
        *
        * Any pointer previously returned by Get() becomes invalid after this
-       * call.
+       * call, including the default shader the Batch holds: only for the engine's
+       * shutdown (Engine::OnDestroy), never while the Batch can still draw.
        */
       void Clear();
       /**
@@ -50,9 +59,11 @@ namespace ENG
        * @param[in] vert  Vertex shader file to load.
        * @param[in] idKey Key used to refer to this shader in the other
        *                  functions of the manager.
-       * @return true if the shader is available under @p idKey (loaded now or
-       *         before); false if a file is missing or it does not compile/link
-       *         (logged; nothing is stored, so Get() returns nullptr).
+       * @return true if the shader is available under @p idKey (loaded now, or
+       *         before with the same files); false if a file is missing, it does
+       *         not compile/link (logged; nothing is stored, so Get() returns
+       *         nullptr) or @p idKey is already taken by other files (logged; the
+       *         stored shader is kept).
        */
       bool Load(const std::string& frag, const std::string& vert, const std::string& idKey);
       /**

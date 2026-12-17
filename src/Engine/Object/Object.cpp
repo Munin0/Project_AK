@@ -4,14 +4,15 @@
 #include "Engine/Render/Color/Color.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Render/Image/AtlasData.hpp"
+#include "Engine/Render/Image/SpriteTransform.hpp"
 #include "Engine/Render/RenderSpace.hpp"
 #include "Engine/Services/Services.hpp"
 #include "Engine/Services/ClockManager.hpp"
 #include "Engine/Utils/Interpolation.hpp"
 #include "Engine/Utils/Log.hpp"
+#include "Engine/Utils/TypeName.hpp"
 #include "Engine/Utils/Vector2.hpp"
 #include "Engine/Component/Component.hpp"
-#include "Engine/Text/Font/Font.hpp"
 #include "Engine/Services/WorldSaver.hpp"
 #include "Engine/Component/ComponentSerializers.hpp"
 #include "nlohmann/json_fwd.hpp"
@@ -21,15 +22,13 @@
 #include <glm/ext/vector_float4.hpp>
 #include <glm/ext/vector_float2.hpp>
 // | -------------------------------
+#include <cmath>
 #include <memory>
 #include <string>
-#include <cstdlib>
+#include <sys/stat.h>
 #include <typeindex>
 #include <unordered_set>
 #include <utility>
-#if defined(__GNUG__)
-#include <cxxabi.h>
-#endif
 // | -------------------------------
 
 namespace ENG
@@ -38,18 +37,37 @@ namespace ENG
   {
     m_name = name;
     LOG_INFO(" | << Object: " + m_name);
-    m_alive = true;
   }
-  
+
+  void Object::OnStart(void)
+  { }
+
+  void Object::OnDestroy(void)
+  { }
+
+  void Object::Update(float dt)
+  {
+    if(auto* anim = this->GetComponent<IAnimator>())
+    {
+      anim->Advance(dt);
+      // An invalid animator (missing atlas/animation) was already reported once; skip it
+      // so SetFrame() does not log the same error every frame.
+      if(auto* sprite = this->GetComponent<ISprite>(); sprite && anim->IsValid())
+        sprite->SetFrame(anim->GetKeyAnimation(), anim->GetCurrentFrame());
+    }
+  }
+
   void Object::Draw(Batch& b) const
   {
     auto* sprite = this->GetComponent<ISprite>();
     if(!sprite)
       return;
-    glm::vec2 pos = this->GetRenderPosition();
-    glm::vec2 size = this->GetSizeSprite() * sprite->GetScale();
-    glm::vec4 color = {1.0f,1.0f,1.0f,1.0f};
 
+    glm::vec2       pos, size;
+    SpriteTransform xf;
+    ComputeSpriteQuad(*sprite, pos, size, xf);
+
+    glm::vec4 color = {1.0f,1.0f,1.0f,1.0f};
     if(HasComponent<IColor>())
     {
       auto c = GetComponent<IColor>();
@@ -66,31 +84,58 @@ namespace ENG
       b.SetMaterial(nullptr);
     }
 
+    const float effectMode = static_cast<float>(this->m_effectMode);
     if(sprite->IsAtlas())
     {
-      float effectMode = static_cast<float>(this->m_effectMode);
       const UVRect& uv = sprite->GetUV();
-      glm::vec2 size = this->GetSizeSprite() * sprite->GetScale();
-      b.DrawAtlasSprite(pos, size, sprite->GetAtlasLayer(), uv.m_uvMin, uv.m_uvMax, color, effectMode);
+      b.DrawAtlasSprite(pos, size, sprite->GetAtlasLayer(), uv.m_uvMin, uv.m_uvMax, xf, color, effectMode);
     }
     else
     {
-      float effectMode = static_cast<float>(this->m_effectMode);
-      glm::vec2 size = this->GetSizeSprite() * sprite->GetScale();
-      b.DrawTexture(pos, size, sprite->GetImage(), color, effectMode);
+      b.DrawTexture(pos, size, sprite->GetImage(), xf, color, effectMode);
     }
   }
 
-  void Object::Update(float dt)
+  void Object::ComputeSpriteQuad(const ISprite& sprite, glm::vec2& pos, glm::vec2& size, SpriteTransform& xf) const
   {
-    if(auto* anim = this->GetComponent<IAnimator>())
-    {
-      anim->Advance(dt);
-      // An invalid animator (missing atlas/animation) was already reported once; skip it
-      // so SetFrame() does not log the same error every frame.
-      if(auto* sprite = this->GetComponent<ISprite>(); sprite && anim->IsValid())
-        sprite->SetFrame(anim->GetKeyAnimation(), anim->GetCurrentFrame());
-    }
+    // The frame (GetSizeSprite(), already with ISprite's scale) is what the
+    // position and the boxes refer to; ITransform's scale grows it around the
+    // pivot, so the pivot point stays where it is in the frame.
+    const glm::vec2 frame = GetSizeSprite();
+    const glm::vec2 scale = m_transform.m_scale;
+    const glm::vec2 pivot = sprite.GetPivot();
+    size = {frame.x * std::abs(scale.x), frame.y * std::abs(scale.y)};
+    pos  = glm::vec2(GetRenderPosition()) + pivot * frame - pivot * size;
+
+    xf.m_angle = GetRenderAngle();
+    xf.m_pivot = pivot;
+    xf.m_flipX = sprite.IsFlipX() != (scale.x < 0.0f);   // a negative scale mirrors too
+    xf.m_flipY = sprite.IsFlipY() != (scale.y < 0.0f);
+  }
+
+  bool Object::GetSpriteCorners(SpriteCorners& corners) const
+  {
+    const auto* sprite = GetComponent<ISprite>();
+    if(!sprite)
+      return false;
+
+    glm::vec2       pos, size;
+    SpriteTransform xf;
+    ComputeSpriteQuad(*sprite, pos, size, xf);
+    corners = ComputeSpriteCorners(pos, size, xf);
+    return true;
+  }
+
+  void Object::SetFlipX(bool flip)
+  {
+    if(auto* sprite = GetComponent<ISprite>())
+      sprite->SetFlipX(flip);
+  }
+
+  void Object::SetFlipY(bool flip)
+  {
+    if(auto* sprite = GetComponent<ISprite>())
+      sprite->SetFlipY(flip);
   }
 
   void Object::SetPosition(float x, float y)
@@ -118,6 +163,7 @@ namespace ENG
   void Object::UpdateRenderPosition(void)
   {
     this->m_renderPrevPosition = m_transform.m_position;
+    this->m_renderPrevAngle    = m_transform.m_angle;
   }
 
   Vector2 Object::GetRenderPosition(void) const
@@ -126,10 +172,21 @@ namespace ENG
     return Linear(m_renderPrevPosition, m_transform.m_position, alpha);
   }
 
+  float Object::GetRenderAngle(void) const
+  {
+    const float current = m_transform.m_angle;
+    if(current == m_renderPrevAngle)
+      return current;
+    // Shortest way: 350 -> 10 turns 20 degrees, not -340. Works for angles
+    // that keep growing (spinning) too, as long as a step turns < 180.
+    const float delta = std::remainder(current - m_renderPrevAngle, 360.0f);
+    return current - delta * (1.0f - Services::Clock().GetFixedAlpha());
+  }
+
   Vector2 Object::GetSizeSprite() const
   {
     if(auto s = GetComponent<ISprite>())
-      return {(float)s->GetWidth(), (float)s->GetHeight()};
+      return {(float)s->GetWidth() * s->GetScale(), (float)s->GetHeight() * s->GetScale()};
     return {0.0f,0.0f};
   }
   
@@ -147,10 +204,10 @@ namespace ENG
     state.m_tData = {
       .m_position      = t.m_position,
       .m_prevPosition = t.m_prevPosition,
-      .m_velocity   = t.m_velocity,
       .m_direction  = t.m_direction,
       .m_prevDirection = t.m_prevDirection,
-      .m_angle      = t.m_angle
+      .m_angle      = t.m_angle,
+      .m_scale      = t.m_scale
     };
 
     // ISprite
@@ -162,7 +219,10 @@ namespace ENG
         .m_height  = sp->GetHeight(),
         .m_scale   = sp->GetScale(),
         .m_animKey = sp->GetAnimationKey(),
-        .m_tileID  = sp->GetTileID()};
+        .m_tileID  = sp->GetTileID(),
+        .m_flipX   = sp->IsFlipX(),
+        .m_flipY   = sp->IsFlipY(),
+        .m_pivot   = sp->GetPivot()};
     }
 
     // IAnimator
@@ -173,8 +233,7 @@ namespace ENG
         .m_keyAtlas = an->GetKeyAtlas(),
         .m_frames = an->GetFrames(),
         .m_step = an->GetStep(),
-        .m_speed = an->GetSpeed(),
-        .m_scale = an->GetScale()};
+        .m_speed = an->GetSpeed()};
     }
 
     // IColor
@@ -192,6 +251,19 @@ namespace ENG
         .m_height    = bb->GetSize().y,
         .m_isTrigger = bb->GetTrigger(),
         .m_offset    = bb->GetOffset()};
+    }
+
+    if(auto* rb = GetComponent<IRigidBody>())
+    {
+      state.m_rbData = {
+        .m_type = rb->GetBodyType(),
+        .m_velocity = rb->GetVelocity(),
+        .m_force = rb->GetForce(),
+        .m_drag = rb->GetDrag(),
+        .m_gravity = rb->GetGravity(),
+        .m_mass = rb->GetMass(),
+        .m_rebound = rb->GetRebound()
+      };
     }
 
     // IText (the font is stored by key; empty if the text has no font yet)
@@ -232,13 +304,14 @@ namespace ENG
 
     auto& t = m_transform;
     t.m_position  = state.m_tData.m_position;
-    t.m_velocity  = state.m_tData.m_velocity;
     t.m_direction = state.m_tData.m_direction;
     t.m_angle     = state.m_tData.m_angle;
+    t.m_scale     = state.m_tData.m_scale;
     t.m_prevPosition  = state.m_tData.m_prevPosition;
     t.m_prevDirection = state.m_tData.m_prevDirection;
 
     this->m_renderPrevPosition = t.m_position;
+    this->m_renderPrevAngle    = t.m_angle;
 
     if(state.m_spData)
     {
@@ -249,6 +322,12 @@ namespace ENG
         AddComponent<ISprite>(sp.m_keyName, sp.m_animKey, 0, sp.m_scale);   // IAnimator sets the frame
       else
         AddComponent<ISprite>(sp.m_keyName, sp.m_scale);
+      if(auto* sprite = GetComponent<ISprite>())
+      {
+        sprite->SetFlipX(sp.m_flipX);
+        sprite->SetFlipY(sp.m_flipY);
+        sprite->SetPivot(sp.m_pivot);
+      }
     }
 
     if(state.m_anData)
@@ -257,8 +336,7 @@ namespace ENG
           state.m_anData->m_keyAtlas,
           state.m_anData->m_key,
           state.m_anData->m_speed,
-          state.m_anData->m_step,
-          state.m_anData->m_scale
+          state.m_anData->m_step
           );
     }
 
@@ -279,6 +357,18 @@ namespace ENG
           state.m_bbData->m_isTrigger);
       bb.SetOffset(state.m_bbData->m_offset);
       bb.Update(t.m_position);
+    }
+
+    if(state.m_rbData)
+    {
+      auto& rb = AddComponent<IRigidBody>();
+      rb.SetBodyType(state.m_rbData->m_type);
+      rb.SetVelocity(state.m_rbData->m_velocity);
+      rb.SetForce(state.m_rbData->m_force);
+      rb.SetDrag(state.m_rbData->m_drag);
+      rb.SetGravity(state.m_rbData->m_gravity);
+      rb.SetMass(state.m_rbData->m_mass);
+      rb.SetRebound(state.m_rbData->m_rebound);
     }
 
     if(state.m_txData)
@@ -308,37 +398,28 @@ namespace ENG
     }
   }
 
-#ifndef NDEBUG
-  namespace
-  {
-    /// Readable name of a type ("APP::IFoo" instead of "N3APP4IFooE") where the ABI allows it.
-    std::string TypeName(std::type_index type)
-    {
-#if defined(__GNUG__)
-      int status = 0;
-      std::unique_ptr<char, void (*)(void*)> name(
-        abi::__cxa_demangle(type.name(), nullptr, nullptr, &status), std::free);
-      if (status == 0 && name)
-        return name.get();
-#endif
-      return type.name();
-    }
-  }
-
-  void Object::WarnUnsavedComponents() const
+  bool Object::IsNativeComponent(std::type_index type)
   {
     // Components the engine saves by itself in Save() / Load().
     static const std::type_index natives[] = {
       typeid(ISprite), typeid(IAnimator), typeid(IColor), typeid(IBoundingBox),
-      typeid(ICircleBox), typeid(IText), typeid(IMaterial)};
+      typeid(ICircleBox), typeid(IText), typeid(IMaterial), typeid(IRigidBody)};
+    for (const std::type_index& native : natives)
+      if (type == native)
+        return true;
+    return false;
+  }
+
+#ifndef NDEBUG
+  void Object::WarnUnsavedComponents() const
+  {
     // Warn once per type, not once per object.
     static std::unordered_set<std::type_index> warned;
 
     m_components.ForEachType([&](std::type_index type)
     {
-      for (const std::type_index& native : natives)
-        if (type == native)
-          return;
+      if (IsNativeComponent(type))
+        return;
       if (ComponentSerializers::IsRegistered(type) || ComponentSerializers::IsIgnored(type))
         return;
       if (warned.insert(type).second)

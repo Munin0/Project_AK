@@ -14,6 +14,7 @@
 #include "Engine/Render/RenderSpace.hpp"
 #include "Engine/Services/AssetsManager.hpp"
 #include "Engine/Services/Services.hpp"
+#include "Engine/Services/TimeMode.hpp"
 #include "Engine/Utils/RawGeometry.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
@@ -28,6 +29,7 @@ namespace ENG
     AddComponent<IBoundingBox>(size);
     SetLayer(LAYER_UI);
     SetRenderSpace(RenderSpace::Screen);
+    SetTimeMode(TimeMode::Unscaled);   // UI keeps running in a pause menu
   }
 
   namespace
@@ -52,9 +54,7 @@ namespace ENG
     }
   }
 
-  // | ====================================================== |
-  // | Object hooks                                           |
-  // | ====================================================== |
+  /// Object hooks
   void Widget::ApplyAnchor(void)
   {
     if (m_anchor == Anchor::None)
@@ -95,12 +95,23 @@ namespace ENG
     }
   }
 
+  void Widget::OnStart(void)
+  {
+    OnStartWidget();
+  }
+
+  void Widget::OnDestroy(void)
+  {
+    OnDestroyWidget();
+  }
+
   void Widget::Update(float dt)
   {
     RefreshLayout();
 
+    // hidden (or its Panel is): nobody gives it the pointer, do not keep a stale hover
     if (!IsShown())
-      m_hover = false;   // hidden (or its Panel is): nobody gives it the pointer, do not keep a stale hover
+      m_hover = false;
 
     UpdateWidget(dt);
   }
@@ -140,9 +151,7 @@ namespace ENG
     DrawContent(b);
   }
 
-  // | ====================================================== |
-  // | Geometry                                               |
-  // | ====================================================== |
+  /// Geometry
   void Widget::SetSize(const Vector2& size)
   {
     if (auto* box = GetComponent<IBoundingBox>())

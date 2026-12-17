@@ -331,6 +331,13 @@ namespace ENG
         this->y *= v.y;
         return *this;
       }
+
+      Vector2& operator*=(float value)
+      {
+        this->x *= value;
+        this->y *= value;
+        return *this;
+      }
       /**
        * @brief Divides this vector component-wise by another vector.
        *

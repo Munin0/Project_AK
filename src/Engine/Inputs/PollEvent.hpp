@@ -1,6 +1,8 @@
 // | -------------------------------
 #pragma once
 // | -------------------------------
+#include "Engine/Inputs/ButtonSet.hpp"
+// | -------------------------------
 #include "SDL3/SDL_events.h"
 #include "SDL3/SDL_keycode.h"
 #include "SDL3/SDL_scancode.h"
@@ -118,7 +120,8 @@ namespace ENG
        * @brief Tells whether a key went down in this frame.
        *
        * @param[in] key Scancode of the key.
-       * @return true only in the frame in which the key is pressed.
+       * @return true only in the frame in which the key is pressed, even if
+       *         it was also released in that frame (IsKeyDown() is then false).
        *         Always false while the text input is active.
        */
       bool IsKeyPress(SDL_Scancode key);
@@ -191,8 +194,9 @@ namespace ENG
        * It only looks, it does not consume (see ConsumeMouseButtonPress()).
        *
        * @param[in] button Mouse button (for example, SDL_BUTTON_LEFT).
-       * @return true only in the frame in which the button is pressed, and
-       *         only if nobody consumed that press.
+       * @return true only in the frame in which the button is pressed (even
+       *         if it was also released in that frame), and only if nobody
+       *         consumed that press.
        */
       bool IsMouseButtonPress(SDL_MouseButton button);
 
@@ -368,26 +372,25 @@ namespace ENG
       /// @brief Pointer to the global PollEvent instance. nullptr while no instance exists.
       static inline PollEvent* m_pollEvent = nullptr;
 
-      /// @brief Keys held down in the current frame.
-      std::unordered_set<SDL_Scancode> m_keyMap;
-
-      /// @brief Keys held down in the previous frame.
-      std::unordered_set<SDL_Scancode> m_prevkeyMap;
-
-      /// @brief Mouse buttons held down in the current frame, with their last event.
-      std::unordered_map<SDL_MouseButton,SDL_MouseButtonEvent> m_mouseMap;
-
-      /// @brief Mouse buttons held down in the previous frame, with their last event.
-      std::unordered_map<SDL_MouseButton,SDL_MouseButtonEvent> m_prevmouseMap;
-
       /// @brief Text typed in this frame (SDL_EVENT_TEXT_INPUT). Cleared every frame.
       std::string m_textInput;
+
+      /// @brief Owner of the text input, nullptr if it is off.
+      const void* m_textOwner = nullptr;
+
+      ////// KEYS
+      /// @brief Keys down / pressed / released in this frame.
+      ButtonSet<SDL_Scancode> m_keys;
 
       /// @brief Keys pressed in this frame, with repeats. Cleared every frame.
       std::vector<TypedKey> m_typedKeys;
 
-      /// @brief Owner of the text input, nullptr if it is off.
-      const void* m_textOwner = nullptr;
+      ///// MOUSE
+      /// @brief Mouse buttons down / pressed / released in this frame.
+      ButtonSet<SDL_MouseButton> m_mouse;
+
+      /// @brief Consecutive clicks of the last press of each button (for IsMouseButtonRepeat()).
+      std::unordered_map<SDL_MouseButton, int> m_mouseClicks;
 
       /// @brief Buttons whose press was consumed in this frame. Cleared every frame.
       std::unordered_set<SDL_MouseButton> m_consumedPress;

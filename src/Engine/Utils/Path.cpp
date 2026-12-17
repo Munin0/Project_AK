@@ -30,14 +30,26 @@ namespace ENG
   std::filesystem::path Path::GetExecutableDir() const
   {
 #if defined(_WIN32)
-    char result[MAX_PATH];
-    DWORD count = GetModuleFileNameA(nullptr, result, MAX_PATH);
-    if(count == 0)
+    // Wide version (UTF-16, non-ASCII folders) with a buffer that grows: when the
+    // path does not fit, GetModuleFileNameW truncates it and returns the buffer size.
+    std::wstring result(MAX_PATH, L'\0');
+    DWORD count = 0;
+    while (true)
     {
-      // Without it no asset, shader or config can be found: nothing to recover.
-      LOG_FATAL(" | << Path: failed to resolve executable path (Win32)");
+      count = GetModuleFileNameW(nullptr, result.data(), static_cast<DWORD>(result.size()));
+      if (count == 0)
+      {
+        // Without it no asset, shader or config can be found: nothing to recover.
+        LOG_FATAL(" | << Path: failed to resolve executable path (Win32)");
+      }
+      if (count < result.size())
+        break;
+      if (result.size() >= 32768)   // longest path Windows allows
+        LOG_FATAL(" | << Path: executable path too long (Win32)");
+      result.resize(result.size() * 2);
     }
-    return std::filesystem::path(std::string(result, count)).parent_path();
+    result.resize(count);
+    return std::filesystem::path(result).parent_path();
 
 #elif defined(__linux__)
     char result[PATH_MAX];

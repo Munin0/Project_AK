@@ -6,6 +6,7 @@
 #include "Engine/Utils/Vector2.hpp"
 #include "Engine/Render/Color/Color.hpp"
 #include "Engine/Render/Image/Image.hpp"
+#include "Engine/Render/Image/SpriteTransform.hpp"
 // | -------------------------------
 #include <cstddef>
 #include <glm/ext/vector_float2.hpp>
@@ -33,6 +34,11 @@ namespace ENG
   void Drawer::DrawTexture(const Vector2& position, const Vector2& size, std::shared_ptr<RImage> texture)
   {
     Render::Get().GetBatcher().DrawTexture(ToVec2(position), ToVec2(size), texture);
+  }
+
+  void Drawer::DrawTexture(const Vector2& position, const Vector2& size, std::shared_ptr<RImage> texture, const SpriteTransform& xf)
+  {
+    Render::Get().GetBatcher().DrawTexture(ToVec2(position), ToVec2(size), texture, xf);
   }
 
   void Drawer::DrawTexture(const Rectangle& rectangle, std::shared_ptr<RImage> texture)

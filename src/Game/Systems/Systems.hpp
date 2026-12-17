@@ -1,23 +1,23 @@
 // | ------------------------------------ |
 #pragma once
 // | ------------------------------------ |
-#include "Engine/Map/CollisionGrid.hpp"
 #include "Engine/Object/Object.hpp"
-#include "Engine/Utils/Vector2.hpp"
+// | ------------------------------------ |
+#include "Game/Components/Platformer.hpp"
 // | ------------------------------------ |
 
 namespace APP
 {
-  [[maybe_unused]] void System_PlayerMovement(ENG::Object& o, float dt);
-
   /**
-   * @brief Moves an object in a direction and resolves it against a CollisionGrid.
+   * @brief One fixed step of a platformer character: run and jump.
    *
-   * @param[in,out] o     Object to move (needs an IBoundingBox to collide).
-   * @param[in]     dir   Direction; it does not need to be normalized. {0,0} = no movement.
-   * @param[in]     speed Speed, in world units per second.
-   * @param[in]     grid  Collision of the map.
-   * @param[in]     dt    Delta time.
+   * Only sets the velocity of the ENG::IRigidBody (Dynamic): ENG::StepPhysics() then adds
+   * gravity and moves it against the map, so call this one first. Needs an IPlatformer;
+   * whether it stands on the ground comes from IRigidBody::GetMoveContacts().
+   *
+   * @param[in,out] o     Object to move.
+   * @param[in]     input What the player asked for since the last fixed step.
+   * @param[in]     dt    Fixed delta time.
    */
-  [[maybe_unused]] void System_MoveOnGrid(ENG::Object& o, ENG::Vector2 dir, float speed, const ENG::CollisionGrid& grid, float dt);
+  void System_Platformer(ENG::Object& o, const PlatformerInput& input, float dt);
 }

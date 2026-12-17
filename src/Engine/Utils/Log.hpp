@@ -172,6 +172,7 @@ namespace ENG
       static inline Logger* m_instance = nullptr;
 
       mutable std::mutex   m_historyMutex;  ///< Guards m_history and m_nextSeq.
+      std::mutex           m_printMutex;    ///< Keeps the console lines of two threads from mixing.
       std::deque<LogEntry> m_history;       ///< Last HISTORY_SIZE messages, oldest first.
       uint64_t             m_nextSeq = 1;   ///< Sequence number of the next message.
     public:

@@ -112,6 +112,8 @@ namespace ENG
       // The debug UI reads and edits the pool (scene panel). Only it: game code
       // reaches a scene's objects from inside the scene.
       friend class DebugUI;
+      // Applies the pending adds / removes of m_pool (PushCurrentObjects), called by the Engine.
+      friend class ScenesManager;
 
       /// @brief Objects of the scene. Owned by the scene.
       ObjectPool m_pool;

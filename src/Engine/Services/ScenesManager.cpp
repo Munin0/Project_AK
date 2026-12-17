@@ -3,6 +3,8 @@
 // | -------------------------------
 #include "Engine/Layer/Scene.hpp"
 #include "Engine/Render/Render.hpp"
+#include "Engine/Services/ClockManager.hpp"
+#include "Engine/Services/Services.hpp"
 #include "Engine/Utils/Log.hpp"
 // | -------------------------------
 #include <algorithm>
@@ -49,8 +51,15 @@ namespace ENG
     }
 
     it->second->Destroy();
+    Services::Clock().Timers().CancelOwner(it->second.get());
     m_scenesMap.erase(it);
     return true;
+  }
+
+  void ScenesManager::PushCurrentObjects(void)
+  {
+    if (m_sceneCurrent && m_sceneCurrent->m_pool.HasPending())
+      m_sceneCurrent->m_pool.PushObjects();
   }
 
   Scene* ScenesManager::GetCurrent()
@@ -77,6 +86,12 @@ namespace ENG
     }
 
     Render::Get().GetBatcher().SetCamera2D(nullptr);
+    // Timers of the scene that is left would call into it after its Destroy(),
+    // and a pause / slow motion of that scene must not carry over.
+    auto& clock = Services::Clock();
+    clock.Timers().CancelOwner(m_sceneCurrent);
+    clock.SetPaused(false);
+    clock.SetTimeScale(1.0f);
     m_sceneCurrent = it->second.get();
     m_pending.clear();
     m_hasPending = false;

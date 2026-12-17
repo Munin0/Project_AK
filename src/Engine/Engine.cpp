@@ -78,6 +78,8 @@ namespace ENG
     m_debugUI.Init();
     // Init Game app
     m_game->OnInit();
+    // The first scene's objects (added in its Init) start before the first frame.
+    Services::Scenes().PushCurrentObjects();
     return true;
   }
 
@@ -87,6 +89,9 @@ namespace ENG
 
     // Create DeltaTime
     auto& clock = Services::Clock();
+    // Pending adds / removes of the current scene's pool are applied (OnStart /
+    // OnDestroy) at fixed points of the frame, outside any pool loop.
+    auto& scenes = Services::Scenes();
     // Create Render 
     auto& r = Render::Get();
     auto& p = PollEvent::Get();
@@ -100,12 +105,24 @@ namespace ENG
 
       // Inputs first, so the fixed steps of this frame already see this frame's input.
       m_game->OnInputs(dt);
+      // What the clicks created / removed (DispatchPointer, buttons).
+      scenes.PushCurrentObjects();
 
       // Fixed step: 0..N times per frame, as much as the clock has accumulated.
       while (clock.StepFixed())
+      {
         m_game->OnUpdateFixed(ClockManager::FIXED_DT);
+        // An object created in this step already exists (started) in the next one.
+        scenes.PushCurrentObjects();
+      }
+
+      // Timers and tweens: after physics, before Update / Render, outside any pool loop.
+      clock.UpdateTimers();
 
       m_game->OnUpdate(dt);
+      // Timers, Update and a scene change (the new scene's Init): what is drawn
+      // next is already in the pool and started.
+      scenes.PushCurrentObjects();
 
       // Update Render
       r.UpdateRender();

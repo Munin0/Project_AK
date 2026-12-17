@@ -32,24 +32,28 @@ namespace ENG
     MIX_PlayTrack(track, 0);
   }
 
-  void SFXManager::LoadSFX(const std::string& path, const std::string& key, size_t maxTracksMemory)
+  bool SFXManager::LoadSFX(const std::string& path, const std::string& key, size_t maxTracksMemory)
   {
     if (m_sfx.contains(key))
     {
       // LOG_ERROR(" | << SFX cant load a sfx >LoadSFX(): " + key);
-      return;
+      return false;
     }
     auto pathComplete = Path::Get().AssetsPath / path;
     
     auto audio = MIX_LoadAudio(this->m_mixer, pathComplete.string().c_str(), false);
     if (!audio)
+    {
       LOG_ERROR(std::string(" | << MIX_LoadAudio failed: ") + SDL_GetError());
+      return false;
+    }
     
     SFXPool p;
     p.m_audio = audio;
     p.m_maxTracksMemory = maxTracksMemory;
     m_sfx[key] = p;
     LOG_INFO(" | <<    ->"+pathComplete.string());
+    return true;
   }
 
   float SFXManager::GetVolume(const std::string& key) const

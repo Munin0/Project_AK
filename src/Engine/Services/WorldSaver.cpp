@@ -88,15 +88,14 @@ namespace ENG
     }
   }
 
-  void WorldSaver::from_json()
+  bool WorldSaver::from_json()
   {
-    m_objectStates.clear();
-
-    if(!data.contains("objects"))
+    if (!data.is_object() || !data.contains("objects") || !data.at("objects").is_array())
     {
-      LOG_ERROR(" | << Error, JSON has no \"objects\" array");
-      return;
+      LOG_ERROR(" | << Error, save has no \"objects\" array");
+      return false;   // m_objectStates is left untouched
     }
+    m_objectStates.clear();
 
     for(auto& item:data.at("objects"))
     {
@@ -106,43 +105,51 @@ namespace ENG
         continue;
       }
       ObjectState objState;
-      objState.m_name = item.at("name").get<std::string>();
-      objState.m_layer = item.at("layer").get<decltype(objState.m_layer)>();
-      objState.m_renderSpace = item.value("space", static_cast<uint8_t>(0));   // older saves: World
-      objState.m_visible = item.value("visible", true);
-      objState.m_tData = item.at("trans").get<ITransformData>();
+      try {
 
-      if(item.contains("sprt"))
-        objState.m_spData = item.at("sprt").get<ISpriteData>();
+        objState.m_name         = item.at("name").get<std::string>();
+        objState.m_layer        = item.at("layer").get<decltype(objState.m_layer)>();
+        objState.m_renderSpace  = item.value("space", static_cast<uint8_t>(0));   // older saves: World
+        objState.m_visible      = item.value("visible", true);
+        objState.m_tData        = item.at("trans").get<ITransformData>();
 
-      if(item.contains("anim"))
-        objState.m_anData = item.at("anim").get<IAnimatorData>();
+        if(item.contains("sprt"))
+          objState.m_spData = item.at("sprt").get<ISpriteData>();
 
-      if(item.contains("color"))
-        objState.m_cData = item.at("color").get<IColorData>();
+        if(item.contains("anim"))
+          objState.m_anData = item.at("anim").get<IAnimatorData>();
 
-      if (item.contains("bbox"))
-        objState.m_bbData = item.at("bbox").get<IBoundingBoxData>();
+        if(item.contains("color"))
+          objState.m_cData = item.at("color").get<IColorData>();
 
-      if(item.contains("text"))
-        objState.m_txData = item.at("text").get<ITextData>();
+        if (item.contains("bbox"))
+          objState.m_bbData = item.at("bbox").get<IBoundingBoxData>();
 
-      if(item.contains("circle"))
-        objState.m_ccData = item.at("circle").get<ICircleBoxData>();
+        if(item.contains("text"))
+          objState.m_txData = item.at("text").get<ITextData>();
 
-      if(item.contains("mat"))
-        objState.m_mtData = item.at("mat").get<IMaterialData>();
+        if(item.contains("circle"))
+          objState.m_ccData = item.at("circle").get<ICircleBoxData>();
 
-      if(item.contains("comps") && item.at("comps").is_object())
-        for(auto& [key, value] : item.at("comps").items())
-          objState.m_components[key] = value;
+        if(item.contains("mat"))
+          objState.m_mtData = item.at("mat").get<IMaterialData>();
 
-      // Saves made before ComponentSerializers kept the stats at this level.
-      if(item.contains("stats") && !item.at("stats").is_null() && !objState.m_components.contains("stats"))
-        objState.m_components["stats"] = item.at("stats");
+        if(item.contains("comps") && item.at("comps").is_object())
+          for(auto& [key, value] : item.at("comps").items())
+            objState.m_components[key] = value;
 
+        // Saves made before ComponentSerializers kept the stats at this level.
+        if(item.contains("stats") && !item.at("stats").is_null() && !objState.m_components.contains("stats"))
+          objState.m_components["stats"] = item.at("stats");
+
+      } catch (nlohmann::json::exception& e) {
+        std::string error = e.what();
+        LOG_ERROR(" | << Error with: " + error);
+        continue;
+      }
       m_objectStates[objState.m_name] = objState;
     }
+    return true;
   }
 
   bool WorldSaver::SaveToDisk(const std::string& path)
@@ -172,11 +179,16 @@ namespace ENG
       LOG_ERROR(" | << File cant be open");
       return false;
     }
-    // Convert the data binary to json struct
-    std::vector<uint8_t> bin((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-    data = nlohmann::json::from_cbor(bin);
 
-    from_json();
-    return true;
+    try {
+      // Convert the data binary to json struct
+      std::vector<uint8_t> bin((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+      data = nlohmann::json::from_cbor(bin);
+    } catch (nlohmann::json::exception& e) {
+      std::string error = e.what();
+      LOG_ERROR(" | << Error with: " + error);
+      return false;
+    }
+    return from_json();
   }
 }

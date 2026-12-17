@@ -44,18 +44,21 @@ namespace ENG
       return false;
     }
 
-    nlohmann::json j;
+    // Both the read and the field access are inside the try: a valid JSON
+    // with a field of the wrong type (e.g. "lineHeight": "32") throws
+    // type_error, which must not escape the engine either.
     try
     {
-        jsonFile >> j;
+      nlohmann::json j;
+      jsonFile >> j;
+      return ParseFontJSON(j);
     }
-    catch (const nlohmann::json::parse_error& e)
+    catch (const nlohmann::json::exception& e)
     {
-        LOG_ERROR(" | << ERROR: Font JSON parse failed: " + std::string(e.what()));
-        return false;
+      LOG_ERROR(" | << ERROR: Font JSON invalid (" + jsonPath.string() + "): " + std::string(e.what()));
+      m_glyphs.clear();
+      return false;
     }
-
-    return ParseFontJSON(j);
   }
 
   bool Font::ParseFontJSON(const nlohmann::json& j)

@@ -15,13 +15,17 @@
  * does not need to know the Batch, the camera or the input. A scene calls
  * them on its m_pool:
  * @code
- * void MyScene::Inputs(float dt) { ENG::DispatchPointer(m_pool); ... }
- * void MyScene::Update(float dt) { ENG::UpdateObjects(m_pool, dt); }
+ * void MyScene::Inputs(float dt)      { ENG::DispatchPointer(m_pool); ... }
+ * void MyScene::UpdateFixed(float dt) { ENG::UpdateObjectsFixed(m_pool, dt); ... physics }
+ * void MyScene::Update(float dt)      { ENG::UpdateObjects(m_pool, dt); }
  * void MyScene::Render(ENG::Batch& b) { ENG::RenderObjects(m_pool, b); }
  * @endcode
  *
- * @warning While any of them runs, objects must not be added to or removed
- *          from the pool (from Update(), OnPointer() or Draw()).
+ * They skip the objects that are not alive (removed, see ObjectPool::Remove()).
+ * Adds and removes made while they run (from Update(), UpdateFixed(),
+ * OnPointer()) are deferred by the pool until ObjectPool::PushObjects(), so
+ * the objects added are first run after the next push. Draw() must not
+ * change the pool.
  */
 namespace ENG
 {
@@ -29,11 +33,28 @@ namespace ENG
    * @brief Calls Object::Update() on every object of the pool.
    *
    * Hidden objects are updated too (SetVisible() only affects drawing).
+   * Objects with TimeMode::Unscaled (Widgets by default) get
+   * ClockManager::GetUnscaledDT() instead of @p dt, so the UI keeps running
+   * while the game is paused (Object::SetTimeMode).
    *
    * @param[in,out] pool Objects to update.
-   * @param[in]     dt   Time elapsed since the previous frame, in seconds.
+   * @param[in]     dt   Game time elapsed since the previous frame (ClockManager::GetDT()), in seconds.
    */
   [[maybe_unused]] void UpdateObjects(ObjectPool& pool, float dt);
+
+  /**
+   * @brief Starts a fixed step for every object of the pool.
+   *
+   * First calls Object::UpdateRenderPosition() on every live object (the
+   * position drawn between fixed steps starts here), then
+   * Object::UpdateFixed(). Call it first in the scene's UpdateFixed, before
+   * moving or colliding anything (game systems, ENG::StepPhysics()).
+   * Always game time: TimeMode does not apply to fixed steps.
+   *
+   * @param[in,out] pool Objects to step.
+   * @param[in]     dt   Duration of the fixed step (ClockManager::FIXED_DT), in seconds.
+   */
+  [[maybe_unused]] void UpdateObjectsFixed(ObjectPool& pool, float dt);
 
   /**
    * @brief Gives the mouse to the objects of the pool, from the top down.

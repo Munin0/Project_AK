@@ -24,6 +24,7 @@ namespace APP
       {"Background", {.m_drawLayer = LAYER_GROUND}},
       {"Collision",  {.m_drawLayer = LAYER_COLLISION, .m_collision = true, .m_render = false}},
       {"World",      {.m_drawLayer = LAYER_WORLD,}},
+      {"Solid",      {.m_drawLayer = LAYER_WORLD, .m_collision = true}},   // drawn and solid (platforms)
       {"Player",     {.m_drawLayer = LAYER_PLAYER,}},
       {"Middle",     {.m_drawLayer = LAYER_MIDDLE}},
       {"Top",        {.m_drawLayer = LAYER_TOP}},

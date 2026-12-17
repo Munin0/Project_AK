@@ -6,6 +6,64 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.07e
+
+`Alpha 0.07e | bugfix > Path: on Windows the executable path is read with GetModuleFileNameW and a growing buffer, so long paths and non-ASCII folders no longer break asset loading.`
+
+`Alpha 0.07e | change > Object::GetTag returns const std::string&; Object::GetTransform is const. IAnimator no longer has a scale (unused when drawing: the scale comes from ISprite); old saves with it still load.`
+
+`Alpha 0.07e | bugfix > Input: a key or mouse button pressed and released within the same frame (touchpad tap, slow frame) is no longer lost: IsKeyPress / IsMouseButtonPress (and their Release) see it. New ENG::ButtonSet<T> (Engine/Inputs/ButtonSet.hpp) keeps down / pressed / released apart; PollEvent uses it for the keyboard and the mouse instead of the current / previous maps, and the gamepad and an action map can reuse it.`
+
+`Alpha 0.07e | bugfix > Font: a font JSON with a field of the wrong type (lineHeight, a glyph value) no longer crashes the game: LoadFromDisk catches every nlohmann::json exception around the read and ParseFontJSON, logs it and returns false.`
+
+`Alpha 0.07e | change > Removed ENG::CollisionObjectGrid (fixed "feet" footprint against the map): unused since StepPhysics resolves bodies with their IBoundingBox.`
+
+`Alpha 0.07e | feature > ClockManager: game pause (SetPaused) and time scale (SetTimeScale, 0..4). GetDT / GetTime are game time (scaled, 0 while paused) and feed the fixed steps, so a pause stops physics and slow motion runs fewer steps of the same FIXED_DT; GetUnscaledDT / GetUnscaledTime are real time. SetDebugPaused freezes both clocks; StepFrame lets one fixed step through while paused or frozen.`
+
+`Alpha 0.07e | feature > Timers and tweens: ClockManager::Timers() (TimerManager) with After, Every, Tween (eased progress), TweenFloat and TweenVec2; delay, loops, yoyo, on-complete, per-timer pause, game or real clock (TimeMode) and an owner for CancelOwner. Advanced by ClockManager::UpdateTimers in Engine::OnRun after the fixed steps; callbacks may add / remove pool objects and create or cancel timers. Easing curves in Engine/Utils/Easing (ENG::Ease, ApplyEase).`
+
+`Alpha 0.07e | feature > Object::SetTimeMode: UpdateObjects gives Unscaled objects the real delta time; Widgets are Unscaled by default, so menus keep running while the game is paused. ScenesManager::ChangeScene cancels the timers owned by the scene it leaves and resets the pause and time scale; DestroyScene cancels the scene's timers.`
+
+`Alpha 0.07e | feature > Debug UI: time controls in the Performance panel (scale slider and presets, game pause, freeze, step, game / real time, table of running timers) and Freeze / Step in the menu bar.`
+
+`Alpha 0.07e | change > GameScene: P pauses (pulsing "PAUSA" label driven by a real-time yoyo tween) and T starts a 2 s bullet time (time scale tweened down and back by a real-time timer).`
+
+`Alpha 0.07e | bugfix > WorldSaver: a truncated or malformed save no longer crashes the game. LoadFromDisk catches the CBOR/JSON exceptions and returns false; from_json returns bool (false without an "objects" array, states left untouched) and skips objects with missing or wrongly typed fields.`
+
+`Alpha 0.07e | bugfix > TiledLoader: the whole map read is inside the try, so a field with an unexpected type returns std::nullopt instead of throwing.`
+
+`Alpha 0.07e | bugfix > MusicManager / SFXManager: LoadMusic / LoadSFX return bool and store nothing when the audio or the music track cannot be created (the audio is freed). PlayMusic no longer logs an error when there is no previous track to stop.`
+
+`Alpha 0.07e | bugfix > ObjectPool::Sort breaks ties by ObjectID, so objects in the same layer / space / shader are drawn in creation order and removing an object no longer changes which one is on top.`
+
+`Alpha 0.07e | bugfix > UpdateObjects iterates over a copy of the IDs and skips removed objects, so an Update can add or remove objects safely.`
+
+`Alpha 0.07e | feature > ObjectPool: deferred adds and removes. Add() gives the object its ID and pool (Object::GetID / GetPool) and leaves it pending (Get() already finds it); Remove() marks it (IsAlive() false, Get() returns nullptr, the pool systems skip it). ObjectPool::PushObjects() applies them (removes, then adds, repeated while OnStart / OnDestroy add or remove more); the Engine calls it on the current scene's pool through ScenesManager::PushCurrentObjects() after OnInit, after OnInputs, after each fixed step and after OnUpdate. The pool never changes inside a loop over it, so Add / Remove are safe from Update, UpdateFixed, OnPointer, timer callbacks or an object's own code. ObjectPool moved to ObjectPool.cpp; ObjectID / NULL_ID in Engine/Object/ObjectID.hpp.`
+
+`Alpha 0.07e | feature > Object lifecycle: OnStart() (once, at the push after Add, before the first Update / UpdateFixed / Draw), UpdateFixed(dt) (per fixed step) and OnDestroy() (once, only if started, at the push after Remove or in ObjectPool::Clear()). New ENG::UpdateObjectsFixed(pool, dt): UpdateRenderPosition() on every object, then UpdateFixed(); GameScene uses it instead of its own loop. IsAlive() now means "not removed". Widget::OnStart / OnDestroy are final and call OnStartWidget / OnDestroyWidget.`
+
+`Alpha 0.07e | bugfix > Panel: children can be added or removed from a child's callback (e.g. a "Close" button) without invalidating the loop: changes made while the panel walks its children are applied when the walk ends, and a removed child is skipped at once. The panel runs its children's OnStart / OnDestroy. AddChild returns nullptr when the child already had a parent (it was destroyed anyway).`
+
+`Alpha 0.07e | feature > Sprite rotation, scale and mirroring: ENG::SpriteTransform (Render/Image/SpriteTransform.hpp: angle in degrees, normalized pivot, flip X/Y) and Batch::DrawAtlasSprite / DrawTexture overloads (and Drawer::DrawTexture) taking it; corners rotated on the CPU, mirroring by swapping UVs. ITransform::m_angle now works and ITransform gains m_scale (X/Y, negative mirrors); ISprite gains SetFlipX / SetFlipY / SetPivot; Object gains SetAngle / GetRenderAngle (interpolated) / SetScale / SetFlipX / SetFlipY / GetSpriteCorners. Visual only: boxes and physics keep the unrotated frame. Saved in ITransformData / ISpriteData (old saves still load). Inspector edits angle, scale, flip and pivot; the selection outlines the rotated sprite. GameScene shows a spinning crate.`
+
+`Alpha 0.07e | bugfix > Object::Draw applied ISprite's scale twice (GetSizeSprite() already includes it).`
+
+`Alpha 0.07e | bugfix > The automatic IBoundingBox centering and CollisionObjectGrid use the sprite size times its scale, like Object::Draw.`
+
+`Alpha 0.07e | bugfix > Batch: Shutdown deletes the frame UBO; circles use at least 3 segments; DrawQuadOutline clamps the thickness to half the smaller side.`
+
+`Alpha 0.07e | bugfix > MusicManager::PlayMusic stops the track that was playing before starting the new one.`
+
+`Alpha 0.07e | bugfix > Logger: thread-safe timestamp (localtime_r / localtime_s) and console output under its own mutex, so lines from two threads no longer mix; PrintFatal labels in English.`
+
+`Alpha 0.07e | bugfix > Render: LOG_FATAL when there are no displays or the display mode cannot be read, instead of reading an unchecked array; InitWindowSDLContext returns bool.`
+
+`Alpha 0.07e | change > ShaderManager::DEFAULT_KEY ("ENG_Default") is the default shader key; Load fails (logged) when the key is already used by other files.`
+
+`Alpha 0.07e | change > GameScene is now a side-view platformer test level: run (A / D), jump (Space / W) with coyote time, jump buffer and a lower jump on early release, gravity from IRigidBody and per-axis box collision against the map (APP::System_Platformer, APP::IPlatformer, APP::PlatformerInput). New orthogonal level Map/Scenes/platformer.json with the Atlas/Platformer tileset; layer class "Solid" (drawn + solid) in GameLayerRules; the camera stays inside the map. The isometric test map and its atlas were removed (the engine still supports isometric maps).`
+
+`Alpha 0.07e | change > IRigidBody (body type, velocity, force, drag, gravity, mass, rebound) replaces the velocity of ITransform; Object::SetVelocity removed. New ENG::StepPhysics (Engine/Physics/PhysicsSystem): moves every IRigidBody by its body type (Static / Kinematic / Dynamic with force, gravity, drag, per-axis map collision in sub-steps, rebound) and stores its contacts (ground, ceiling, walls); APP::System_Platformer now only sets the velocity. Debug UI Inspector: IRigidBody section, list of every component with how it is saved, and collapsible component sections.`
+
 ## Alpha 0.07d
 
 `Alpha 0.07d | change > README: current state updated (Checkbox, Slider, Panel, anchors, clipping, offscreen game view, master volume, fixed step, error policy, debug tools F1 / F2), roadmap without the finished items, Dear ImGui in the tech stack and build notes; references to files that are not in the repository removed.`

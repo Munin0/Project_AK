@@ -24,7 +24,7 @@ namespace ENG
    *
    * Usage:
    * @code
-   * auto data = IMP::TiledLoader::Load("Map/Scenes/exampleIsometrico.json");
+   * auto data = IMP::TiledLoader::Load("Map/Scenes/platformer.json");
    * if (data) m_map.Load(*data, {"I_CaveMap"}, GameLayerRules(), 2.0f);
    *
    * // Render(): interleave the tile layers with the objects
@@ -33,7 +33,7 @@ namespace ENG
    * m_map.Render(b, LAYER_PLAYER, LAYER_MAX);      // in front of the player
    *
    * // Physics
-   * System_MoveOnGrid(player, dir, speed, m_map.GetCollision(), dt);
+   * const ENG::CollisionGrid& grid = m_map.GetCollision();   // e.g. ENG::StepPhysics
    * @endcode
    */
   class SceneMap

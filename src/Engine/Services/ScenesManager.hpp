@@ -88,6 +88,11 @@ namespace ENG
        * pointer: it does not call Destroy() on the old scene nor Init() on the
        * new one, that is the caller's job (see the class example).
        *
+       * Time: the timers and tweens created with the old scene as owner
+       * (TimerOptions::m_owner = the scene) are cancelled, and the game pause
+       * and time scale are reset (each scene starts with normal time; the
+       * debug UI freeze is kept).
+       *
        * The pending request is always cleared, also when it fails, so an
        * invalid ID is reported once and never retried.
        *
@@ -96,6 +101,17 @@ namespace ENG
        *         On false the current scene is untouched.
        */
       bool ChangeScene(void);
+
+      /**
+       * @brief Applies the pending adds / removes of the current scene's pool.
+       *
+       * Calls ObjectPool::PushObjects() on its m_pool (OnStart() / OnDestroy()
+       * run there). The Engine calls it at fixed points of the frame, outside
+       * any pool loop: after m_game->OnInit(), after OnInputs, after each
+       * fixed step and after OnUpdate (so a new scene's Init() is pushed
+       * before it is drawn). Costs a check when nothing is pending.
+       */
+      void PushCurrentObjects(void);
 
       /**
        * @brief Requests a change to another scene.
@@ -131,6 +147,7 @@ namespace ENG
        * not go back to (splash, credits, a finished level) or to rebuild one
        * from its constructor (DestroyScene() + AddScene() + SetPendingScene()).
        * If the pending change points to this scene, the request is cancelled.
+       * Its timers and tweens (owner = the scene) are cancelled too.
        *
        * Destroy() is called even if the scene was already destroyed (the scene
        * left behind by a change already went through it), so Destroy() must

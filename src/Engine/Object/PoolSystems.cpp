@@ -11,6 +11,9 @@
 #include "Engine/Render/Camera/Camera2D.hpp"
 #include "Engine/Render/Render.hpp"
 #include "Engine/Render/RenderSpace.hpp"
+#include "Engine/Services/ClockManager.hpp"
+#include "Engine/Services/Services.hpp"
+#include "Engine/Services/TimeMode.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
 #include <cstdint>
@@ -35,7 +38,7 @@ namespace ENG
         if (entry.m_layer > maxLayer || (entry.m_layer == maxLayer && !includeMax))
           break;   // the queue is sorted by layer
 
-        Object* obj = pool.Get(entry.m_id);
+        Object* obj = pool.Get(entry.m_id);   // nullptr if removed
         if (!obj || !obj->IsVisible() || DebugView::IsLayerHidden(entry.m_layer))
           continue;
 
@@ -50,8 +53,24 @@ namespace ENG
 
   void UpdateObjects(ObjectPool& pool, float dt)
   {
+    // The ID list does not change while we walk it: Add() / Remove() from an
+    // Update are deferred to PushObjects(). Get() is nullptr for a removed one.
+    const float unscaledDt = Services::Clock().GetUnscaledDT();
     for (ObjectID id : pool.GetAllIDs())
-      pool.Get(id)->Update(dt);
+      if (Object* obj = pool.Get(id))
+        obj->Update(obj->GetTimeMode() == TimeMode::Unscaled ? unscaledDt : dt);
+  }
+
+  void UpdateObjectsFixed(ObjectPool& pool, float dt)
+  {
+    // Every previous position first, so an UpdateFixed that moves another
+    // object does not lose that object's interpolation start.
+    for (ObjectID id : pool.GetAllIDs())
+      if (Object* obj = pool.Get(id))
+        obj->UpdateRenderPosition();
+    for (ObjectID id : pool.GetAllIDs())
+      if (Object* obj = pool.Get(id))
+        obj->UpdateFixed(dt);
   }
 
   void DispatchPointer(ObjectPool& pool)
@@ -62,19 +81,19 @@ namespace ENG
     const Camera2D* camera      = Render::Get().GetBatcher().GetCamera2D();
     const Vector2   worldMouse  = camera ? camera->ScreenToWorld(windowMouse) : screenMouse;
 
-    // Copy of the order: Sort() returns a cached queue that would be rebuilt
-    // if a callback changed the pool while we walk it.
+    // Copy of the order: Sort() returns a cached queue that is rebuilt when a
+    // callback changes an object's layer / space / shader (or calls Sort()).
     const std::vector<RenderEntry> queue = pool.Sort();
     // An object above already covers the pointer; the debug UI covers everything.
     bool covered = PollEvent::Get().IsMouseCaptured();
     for (auto it = queue.rbegin(); it != queue.rend(); ++it)   // top layer first
     {
-      Object* obj = pool.Get(it->m_id);
+      Object* obj = pool.Get(it->m_id);   // nullptr if removed (also by a callback above)
       if (!obj || !obj->IsVisible())
         continue;
       const Vector2& mouse = it->m_space == RenderSpace::World ? worldMouse : screenMouse;
       obj->OnPointer(mouse, covered);
-      if (!covered && obj->CoversPointer(mouse))
+      if (!covered && obj->IsAlive() && obj->CoversPointer(mouse))
         covered = true;
     }
   }

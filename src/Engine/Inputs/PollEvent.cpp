@@ -34,17 +34,17 @@ namespace ENG
   // | --------------------- Keyboard Part
   bool PollEvent::IsKeyPress(SDL_Scancode key)
   {
-    return !IsTextInputActive() && m_keyMap.contains(key) && !m_prevkeyMap.contains(key);
+    return !IsTextInputActive() && m_keys.IsPress(key);
   }
 
   bool PollEvent::IsKeyDown(SDL_Scancode key)
   {
-    return !IsTextInputActive() && m_keyMap.contains(key);
+    return !IsTextInputActive() && m_keys.IsDown(key);
   }
 
   bool PollEvent::IsKeyRelease(SDL_Scancode key)
   {
-    return !IsTextInputActive() && !m_keyMap.contains(key) && m_prevkeyMap.contains(key);
+    return !IsTextInputActive() && m_keys.IsRelease(key);
   }
 
   // | --------------------- Text input Part
@@ -70,29 +70,28 @@ namespace ENG
   // | --------------------- Mouse Part
   bool PollEvent::IsMouseButtonPress(SDL_MouseButton button)
   {
-    return m_mouseMap.contains(button) && 
-          !m_prevmouseMap.contains(button) &&
-          !m_consumedPress.contains(button);
+    return m_mouse.IsPress(button) && !m_consumedPress.contains(button);
   }
 
   bool PollEvent::IsMouseButtonDown(SDL_MouseButton button)
   {
-    return m_mouseMap.contains(button);
+    return m_mouse.IsDown(button);
   }
 
   bool PollEvent::IsMouseButtonRepeat(SDL_MouseButton button, int times)
   {
-    if (!m_mouseMap.contains(button) || m_claimedClick.contains(button))
+    // Pressed counts too: a quick click may already be up in the frame it went down.
+    if (!(m_mouse.IsDown(button) || m_mouse.IsPress(button)) || m_claimedClick.contains(button))
       return false;
-    return m_mouseMap.at(button).clicks == times;  
+    const auto it = m_mouseClicks.find(button);
+    return it != m_mouseClicks.end() && it->second == times;
   }
 
   bool PollEvent::IsMouseButtonRelease(SDL_MouseButton button)
   {
-    return  !m_mouseMap.contains(button) &&
-            m_prevmouseMap.contains(button) &&
-            !m_claimedClick.contains(button) &&
-            !m_consumedRelease.contains(button);
+    return m_mouse.IsRelease(button) &&
+           !m_claimedClick.contains(button) &&
+           !m_consumedRelease.contains(button);
   }
 
   bool PollEvent::ConsumeMouseButtonPress(SDL_MouseButton button)
@@ -110,8 +109,7 @@ namespace ENG
   bool PollEvent::ConsumeMouseButtonRelease(SDL_MouseButton button)
   {
     // The claim is ignored on purpose: the owner of the click takes its release here.
-    const bool released = !m_mouseMap.contains(button) && m_prevmouseMap.contains(button);
-    if (!released || m_consumedRelease.contains(button))
+    if (!m_mouse.IsRelease(button) || m_consumedRelease.contains(button))
       return false;
     m_consumedRelease.insert(button);
     return true;
@@ -125,8 +123,7 @@ namespace ENG
   bool PollEvent::IsMouseButtonPressRaw(SDL_MouseButton button) const
   {
     // A press taken by an external layer (debug UI) counts too: it is still a click elsewhere.
-    return (m_mouseMap.contains(button) && !m_prevmouseMap.contains(button)) ||
-           m_capturedPress.contains(button);
+    return m_mouse.IsPress(button) || m_capturedPress.contains(button);
   }
 
   // | --------------------- External capture Part
@@ -160,10 +157,9 @@ namespace ENG
   // | --------------------- Process PollEvent Part
   void PollEvent::ClearPollEvent(void)
   {
-    m_keyMap.clear();
-    m_prevkeyMap.clear();
-    m_mouseMap.clear();
-    m_prevmouseMap.clear();
+    m_keys.Clear();
+    m_mouse.Clear();
+    m_mouseClicks.clear();
     m_consumedPress.clear();
     m_consumedRelease.clear();
     m_claimedClick.clear();
@@ -174,15 +170,15 @@ namespace ENG
 
   void PollEvent::ResetPollEvent(void)
   {
-    m_prevkeyMap = m_keyMap;
-    m_prevmouseMap = m_mouseMap;
+    m_keys.EndFrame();
+    m_mouse.EndFrame();
 
     // Consumed presses/releases only last one frame. A claimed click lasts
     // until its button is up: this frame was its release, so the claim ends.
     m_consumedPress.clear();
     m_consumedRelease.clear();
     m_capturedPress.clear();
-    std::erase_if(m_claimedClick, [this](SDL_MouseButton b) { return !m_mouseMap.contains(b); });
+    std::erase_if(m_claimedClick, [this](SDL_MouseButton b) { return !m_mouse.IsDown(b); });
 
     // Typed text and keys only belong to the frame they were typed in.
     m_textInput.clear();
@@ -211,7 +207,7 @@ namespace ENG
         case SDL_EVENT_KEY_DOWN:
           if (m_keyboardCaptured)
             break;
-          m_keyMap.insert(event.key.scancode);
+          m_keys.OnDown(event.key.scancode);
           m_typedKeys.push_back({event.key.scancode, event.key.mod});   // repeats too (holding Backspace)
           break;
         case SDL_EVENT_TEXT_INPUT:
@@ -219,16 +215,19 @@ namespace ENG
             m_textInput += event.text.text;            // UTF-8, already composed by SDL
           break;
         case SDL_EVENT_KEY_UP:
-          m_keyMap.erase(event.key.scancode);
+          m_keys.OnUp(event.key.scancode);
           break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
           if (m_mouseCaptured)
             m_capturedPress.insert(event.button.button);
           else
-            m_mouseMap[event.button.button] = event.button;
+          {
+            m_mouse.OnDown(event.button.button);
+            m_mouseClicks[event.button.button] = event.button.clicks;
+          }
           break;
         case SDL_EVENT_MOUSE_BUTTON_UP:
-          m_mouseMap.erase(event.button.button);
+          m_mouse.OnUp(event.button.button);
           break;
         case SDL_EVENT_MOUSE_WHEEL:
           if (!m_mouseCaptured)

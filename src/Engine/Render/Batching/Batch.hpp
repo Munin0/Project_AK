@@ -4,6 +4,7 @@
 #include "Engine/Render/Camera/Camera2D.hpp"
 #include "Engine/Render/Image/AtlasData.hpp"
 #include "Engine/Render/Image/Image.hpp"
+#include "Engine/Render/Image/SpriteTransform.hpp"
 #include "Engine/Render/Shaders/Vertex.hpp"
 #include "Engine/Render/Shaders/Shader.hpp"
 // | -------------------------------
@@ -163,6 +164,18 @@ namespace ENG
       void DrawTexture(const glm::vec2& pos, const glm::vec2& size, std::shared_ptr<RImage> texture, const glm::vec4& tint = {1,1,1,1}, float effectMode = 0.0f);
 
       /**
+       * @brief Draws a textured quad, rotated and/or mirrored.
+       *
+       * @param[in] pos        Top-left corner of the quad before rotating.
+       * @param[in] size       Size of the quad: { width, height }.
+       * @param[in] texture    Texture to draw.
+       * @param[in] xf         Rotation (degrees, around xf.m_pivot) and mirroring.
+       * @param[in] tint       Color multiplied with the texture. Defaults to white (no tint).
+       * @param[in] effectMode Effect applied by the shader (see Vertex::EffectMode).
+       */
+      void DrawTexture(const glm::vec2& pos, const glm::vec2& size, std::shared_ptr<RImage> texture, const SpriteTransform& xf, const glm::vec4& tint = {1,1,1,1}, float effectMode = 0.0f);
+
+      /**
        * @brief Draws a glyph (a character) from a font atlas.
        *
        * @param[in] pos        Position of the glyph.
@@ -189,6 +202,20 @@ namespace ENG
        *                       Defaults to 0 (normal).
        */
       void DrawAtlasSprite(const glm::vec2& pos, const glm::vec2& size, int layer, const glm::vec2& uvMin, const glm::vec2& uvMax, const glm::vec4& tint = {1,1,1,1}, float effectMode = 0.0f);
+
+      /**
+       * @brief Draws a sprite from a layer of the TextureArray, rotated and/or mirrored.
+       *
+       * @param[in] pos        Top-left corner of the sprite before rotating.
+       * @param[in] size       Size of the sprite: { width, height }.
+       * @param[in] layer      Layer of the TextureArray that contains the atlas.
+       * @param[in] uvMin      UV coordinates of the top-left corner inside the layer.
+       * @param[in] uvMax      UV coordinates of the bottom-right corner inside the layer.
+       * @param[in] xf         Rotation (degrees, around xf.m_pivot) and mirroring.
+       * @param[in] tint       Color multiplied with the sprite. Defaults to white (no tint).
+       * @param[in] effectMode Effect applied by the shader (see Vertex::EffectMode).
+       */
+      void DrawAtlasSprite(const glm::vec2& pos, const glm::vec2& size, int layer, const glm::vec2& uvMin, const glm::vec2& uvMax, const SpriteTransform& xf, const glm::vec4& tint = {1,1,1,1}, float effectMode = 0.0f);
 
       void DrawAtlasIsometric(int atlasLayer, const UVRect& rect, const glm::vec2& pos, const glm::vec2& size, float offset);
 
@@ -393,6 +420,22 @@ namespace ENG
        */
       void PushVertex(const glm::vec2& pos, const glm::vec4& color, const glm::vec2& uv,
           float texIndex, float arrayLayer, float effectMode = 0.0f);
+
+      /**
+       * @brief Writes a textured quad from its 4 corners (vertices and indices).
+       *
+       * The capacity must already be ensured (EnsureCapacity(4, 6)).
+       *
+       * @param[in] corners    Corners in SpriteCorners order.
+       * @param[in] uvMin      UV of the first corner (top-left).
+       * @param[in] uvMax      UV of the third corner (bottom-right).
+       * @param[in] tint       Color of the quad.
+       * @param[in] texIndex   Texture slot (0 = white texture).
+       * @param[in] arrayLayer Texture-array layer, or -1 if not used.
+       * @param[in] effectMode Shader effect.
+       */
+      void PushTexturedQuad(const SpriteCorners& corners, const glm::vec2& uvMin, const glm::vec2& uvMax,
+          const glm::vec4& tint, float texIndex, float arrayLayer, float effectMode);
 
       /// @brief Writes the 6 indices of a quad whose first vertex is @p base.
       void PushQuadIndices(uint32_t base);

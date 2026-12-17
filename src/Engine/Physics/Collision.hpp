@@ -11,28 +11,6 @@
 namespace ENG
 {
   /**
-   * @brief Checks whether an object collides with the solid cells of a map.
-   *
-   * Samples the footprint (the lower part of the sprite, or of the bounding
-   * box if there is no sprite) of @p object against the solid cells of
-   * @p grid. Works for orthogonal and isometric grids.
-   *
-   * The resolution moves the object back towards
-   * ITransform::m_prevPosition, so move it with Object::SetPosition(x, y)
-   * (which stores the previous position) before calling this.
-   *
-   * @param[in,out] object     Object to test. If @p resolution is true and a
-   *                           collision is found, it is moved back to its
-   *                           previous position.
-   * @param[in]     grid       Collision grid to test against.
-   * @param[in]     resolution true to resolve the collision, false to only
-   *                           detect it.
-   * @return true if the object collides with an occupied cell, false
-   *         otherwise.
-   */
-  [[maybe_unused]] bool CollisionObjectGrid(Object& object, const CollisionGrid& grid, bool resolution);
-
-  /**
    * @brief Checks whether two bounding boxes overlap.
    *
    * AABB stands for axis-aligned bounding box. Uses the boxes' own position

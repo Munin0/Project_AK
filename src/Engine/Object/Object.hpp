@@ -3,14 +3,18 @@
 // | -------------------------------
 #include "Engine/Component/ComponentStorage.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
+#include "Engine/Render/Image/SpriteTransform.hpp"
 #include "Engine/Render/RenderSpace.hpp"
 #include "Engine/Render/Shaders/Shader.hpp"
+#include "Engine/Services/TimeMode.hpp"
 #include "Engine/Utils/Vector2.hpp"
 #include "Engine/Component/Component.hpp"
+#include "Engine/Object/ObjectID.hpp"
 // | -------------------------------
 #include <cstdint>
 #include <string>
 #include <type_traits>
+#include <typeindex>
 // | -------------------------------
 
 namespace ENG
@@ -18,6 +22,8 @@ namespace ENG
   // Only used by reference/value in Save()/Load() declarations: the full type
   // (and nlohmann/json.hpp) lives in WorldSaver.hpp, included by Object.cpp.
   struct ObjectState;
+  class ObjectPool;
+  class Panel;
 
   /**
    * @brief Base class of every object in the game world.
@@ -49,6 +55,43 @@ namespace ENG
 
       /// @brief Virtual destructor, so derived objects are destroyed correctly.
       virtual ~Object() = default;
+
+      /**
+       * @brief Called once, when the object enters its pool, before its first
+       *        Update / UpdateFixed / Draw.
+       *
+       * The pool calls it in ObjectPool::PushObjects(), after whoever created
+       * the object finished setting it up (it is not called inside Add()).
+       * Objects added in the same frame are already in the pool, so it can
+       * Get() them. It may add or remove objects. A Panel calls it on its
+       * children. Does nothing by default.
+       */
+      virtual void OnStart(void);
+
+      /**
+       * @brief Called once, right before the object is destroyed by its pool.
+       *
+       * Called by ObjectPool::PushObjects() after a Remove(), and by
+       * ObjectPool::Clear() (usually in Scene::Destroy()), only if OnStart()
+       * was called before. Not called when the pool itself is destroyed
+       * without Clear() (closing the game). It may still Get() other objects
+       * and add or remove objects. A Panel calls it on its children. Does
+       * nothing by default.
+       */
+      virtual void OnDestroy(void);
+
+      /**
+       * @brief Updates the object once per fixed step (ClockManager::FIXED_DT).
+       *
+       * Called by ENG::UpdateObjectsFixed() (PoolSystems.hpp) on every live
+       * object, always with game time (no fixed steps run while paused, so
+       * TimeMode does not apply here). The place for logic that must follow
+       * the physics rate (AI, shooting, moving with SetPosition): it runs
+       * before the scene's physics in UpdateFixed. Does nothing by default.
+       *
+       * @param[in] dt Duration of the fixed step, in seconds.
+       */
+      virtual void UpdateFixed(float dt) { (void)dt; }
 
       /**
        * @brief Submits the object to the Batch for rendering.
@@ -90,7 +133,8 @@ namespace ENG
        * @param[in] covered true if an object above already covers the pointer
        *                    (see CoversPointer()): this one must not show hover.
        *
-       * @warning Do not add or remove objects of the pool from here.
+       * Adding or removing objects from here is safe: the pool defers it
+       * (ObjectPool::PushObjects()).
        */
       virtual void OnPointer(const Vector2& mouse, bool covered) { (void)mouse; (void)covered; }
 
@@ -128,7 +172,9 @@ namespace ENG
           // smaller than the frame sits in the middle instead of the corner.
           if (auto* sprite = GetComponent<ISprite>())
           {
-            const Vector2 frame{(float)sprite->GetWidth(), (float)sprite->GetHeight()};
+            // Scaled like Object::Draw draws it.
+            const Vector2 frame{(float)sprite->GetWidth() * sprite->GetScale(),
+                                (float)sprite->GetHeight() * sprite->GetScale()};
             const Vector2 boxSize = component.GetSize();
             component.SetOffset({(frame.x - boxSize.x) * 0.5f,
                                  (frame.y - boxSize.y) * 0.5f});
@@ -188,15 +234,16 @@ namespace ENG
        * @brief Returns the transform of the object.
        * @return Reference to the transform (position, velocity, etc.).
        */
-      const ITransform& GetTransform(void)
+      const ITransform& GetTransform(void) const
       {
         return m_transform;
       }
 
       /**
        * @brief Tells whether the object is alive.
-       * @return The alive flag (true once the object is constructed); the
-       *         engine does not change it afterwards.
+       * @return true until it is removed from its pool (ObjectPool::Remove());
+       *         then false until the pool destroys it at the next PushObjects().
+       *         The pool systems skip objects that are not alive.
        */
       bool IsAlive(void) const
       {
@@ -204,13 +251,57 @@ namespace ENG
       }
 
       /**
+       * @brief Tells whether OnStart() was already called.
+       * @return true from OnStart() until OnDestroy().
+       */
+      bool HasStarted(void) const
+      {
+        return m_started;
+      }
+
+      /**
+       * @brief Returns the ID the pool gave the object.
+       * @return Its ObjectID, or NULL_ID if it was never added to a pool
+       *         (e.g. a Panel child).
+       */
+      ObjectID GetID(void) const
+      {
+        return m_id;
+      }
+
+      /**
+       * @brief Returns the pool that owns the object.
+       *
+       * Lets an object add or remove objects from its own code, e.g. a bullet
+       * that removes itself: `GetPool()->Remove(GetID());`.
+       *
+       * @return The pool, or nullptr if it was never added to one.
+       */
+      ObjectPool* GetPool(void) const
+      {
+        return m_pool;
+      }
+
+      /**
        * @brief Returns the components of the object.
        * @return Constant reference to the component storage.
        */
-      const ComponentStorage& GetListComponents(void)
+      const ComponentStorage& GetListComponents(void) const
       {
         return m_components;
       }
+
+      /**
+       * @brief Tells whether a component type is one the engine saves by itself
+       *        in Save() / Load() (ISprite, IAnimator, IColor, IBoundingBox,
+       *        ICircleBox, IText, IMaterial).
+       *
+       * ITransform is not in the component storage (every object has one).
+       *
+       * @param[in] type Component type.
+       * @return true for a native component type.
+       */
+      static bool IsNativeComponent(std::type_index type);
 
       /**
        * @brief Sets the position of the object.
@@ -234,11 +325,11 @@ namespace ENG
       const Vector2& GetPosition(void) const;
 
       /**
-       * @brief Stores the current position as the previous render position.
+       * @brief Stores the current position and angle as the previous render ones.
        *
        * Call it at the start of every fixed step (Scene::UpdateFixed) for the
        * objects of the pool, and right after placing an object at once (spawn,
-       * map change), so it is not drawn sliding from where it was.
+       * map change), so it is not drawn sliding (or turning) from where it was.
        */
       void UpdateRenderPosition(void);
 
@@ -254,6 +345,67 @@ namespace ENG
       Vector2 GetRenderPosition(void) const;
 
       /**
+       * @brief Sets the rotation of the drawn sprite (ITransform::m_angle).
+       *
+       * Visual only: the bounding box and the physics do not rotate. The sprite
+       * turns around ISprite::GetPivot(). Interpolated like the position (see
+       * GetRenderAngle()); after a sudden change call UpdateRenderPosition().
+       *
+       * @param[in] degrees Rotation in degrees, clockwise.
+       */
+      void SetAngle(float degrees) { m_transform.m_angle = degrees; }
+
+      /// @brief Rotation of the drawn sprite, in degrees (see SetAngle()).
+      float GetAngle(void) const { return m_transform.m_angle; }
+
+      /**
+       * @brief Returns the angle to draw the object with.
+       *
+       * Interpolated between the angle stored by UpdateRenderPosition() and the
+       * current one with ClockManager::GetFixedAlpha(), the short way round.
+       *
+       * @return The interpolated angle, in degrees.
+       */
+      float GetRenderAngle(void) const;
+
+      /**
+       * @brief Sets the scale of the drawn sprite (ITransform::m_scale).
+       *
+       * Applied on top of ISprite's scale, around ISprite::GetPivot(). Visual
+       * only: GetSizeSprite(), the bounding box and the physics keep the
+       * unscaled frame. A negative axis mirrors the sprite on that axis.
+       *
+       * @param[in] scale Scale X/Y.
+       */
+      void SetScale(const Vector2& scale) { m_transform.m_scale = scale; }
+
+      /// @brief Scale of the drawn sprite (see SetScale()).
+      const Vector2& GetScale(void) const { return m_transform.m_scale; }
+
+      /**
+       * @brief Mirrors the sprite horizontally (ISprite::SetFlipX()).
+       *
+       * Does nothing if the object has no ISprite.
+       *
+       * @param[in] flip true to draw it mirrored.
+       */
+      void SetFlipX(bool flip);
+
+      /// @brief Mirrors the sprite vertically (ISprite::SetFlipY()). Does nothing without ISprite.
+      void SetFlipY(bool flip);
+
+      /**
+       * @brief Corners of the sprite as Draw() draws it this frame.
+       *
+       * Rotated, scaled and at the render (interpolated) position, in the
+       * object's RenderSpace. Used by the debug view to outline the sprite.
+       *
+       * @param[out] corners Corners in SpriteCorners order.
+       * @return false if the object has no ISprite (corners untouched).
+       */
+      bool GetSpriteCorners(SpriteCorners& corners) const;
+
+      /**
        * @brief Sets the direction of the object.
        *
        * Keeps the previous direction in ITransform::m_prevDirection, like
@@ -267,25 +419,23 @@ namespace ENG
         m_transform.m_direction = direction;
       }
 
-      /**
-       * @brief Sets the velocity of the object.
-       *
-       * @param[in] velocity New velocity (X, Y).
-       */
-      void SetVelocity(const Vector2& velocity) { m_transform.m_velocity = velocity; }
-
       void SetTag(const std::string& tag)
       {
         this->m_tag = tag;
       }
 
-      const std::string GetTag(void) const
+      const std::string& GetTag(void) const
       {
         return this->m_tag;
       }
 
       /**
-       * @brief Returns the size of the object's sprite.
+       * @brief Returns the size of the object's sprite frame.
+       *
+       * Width/height of the texture or atlas region times ISprite's scale: the
+       * unrotated frame the position is the top-left corner of. It does not
+       * include ITransform::m_scale (see SetScale()).
+       *
        * @return The size of the sprite: { width, height }.
        */
       Vector2 GetSizeSprite(void) const;
@@ -341,6 +491,23 @@ namespace ENG
       bool IsVisible() const { return m_visible; }
 
       /**
+       * @brief Chooses the clock the object's Update() gets from ENG::UpdateObjects.
+       *
+       * Scaled (default for objects): game time, 0 while paused. Unscaled
+       * (default for Widgets): real time, so a pause menu keeps animating.
+       * Not saved.
+       *
+       * @param[in] mode Clock to follow.
+       */
+      void SetTimeMode(TimeMode mode) { m_timeMode = mode; }
+
+      /**
+       * @brief Returns the clock the object follows (see SetTimeMode()).
+       * @return TimeMode::Scaled or TimeMode::Unscaled.
+       */
+      TimeMode GetTimeMode() const { return m_timeMode; }
+
+      /**
        * @brief Returns the shader of the object.
        *
        * The shader comes from the object's IMaterial component.
@@ -384,6 +551,43 @@ namespace ENG
       }
 
     private:
+      // The pool and the Panel (for its children) run the lifecycle and mark removals.
+      friend class ObjectPool;
+      friend class Panel;
+
+      /// @brief Calls OnStart() and marks the object as started.
+      void RunStart(void)
+      {
+        m_started = true;
+        OnStart();
+      }
+
+      /// @brief Calls OnDestroy() if the object had started (only once).
+      void RunDestroy(void)
+      {
+        if (!m_started)
+          return;
+        m_started = false;
+        OnDestroy();
+      }
+
+      /// @brief Pool that owns the object (set by ObjectPool::Add()). nullptr if none.
+      ObjectPool* m_pool = nullptr;
+      /// @brief ID given by ObjectPool::Add(). NULL_ID if none.
+      ObjectID m_id = NULL_ID;
+      /// @brief Whether OnStart() was called and OnDestroy() was not yet.
+      bool m_started = false;
+
+      /**
+       * @brief Where and how Draw() draws the sprite this frame.
+       *
+       * @param[in]  sprite The object's sprite.
+       * @param[out] pos    Top-left corner of the scaled, unrotated quad.
+       * @param[out] size   Size of the scaled quad.
+       * @param[out] xf     Angle, pivot and mirroring.
+       */
+      void ComputeSpriteQuad(const ISprite& sprite, glm::vec2& pos, glm::vec2& size, SpriteTransform& xf) const;
+
 #ifndef NDEBUG
       /// @brief Debug only: logs (once per type) the components of the object
       ///        that are neither native, registered nor ignored, so they are
@@ -396,12 +600,16 @@ namespace ENG
       /// @brief World (moves with the camera) or Screen (fixed on screen).
       RenderSpace m_renderSpace = RenderSpace::World;
       Vector2 m_renderPrevPosition = {0.0f, 0.0f};  ///< Position at the start of the last fixed step (see GetRenderPosition()).
+      float   m_renderPrevAngle = 0.0f;             ///< Angle at the start of the last fixed step (see GetRenderAngle()).
 
       /// @brief Whether the object is drawn (it is updated anyway).
       bool m_visible = true;
 
-      /// @brief Alive flag (see IsAlive()).
-      bool m_alive = false;
+      /// @brief Clock of its Update() (see SetTimeMode()).
+      TimeMode m_timeMode = TimeMode::Scaled;
+
+      /// @brief false once removed from its pool (see IsAlive()).
+      bool m_alive = true;
 
       /// @brief Name of the object.
       std::string m_name = "";

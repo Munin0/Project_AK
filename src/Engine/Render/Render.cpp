@@ -41,8 +41,12 @@ namespace ENG
     LOG_INFO(" | << Init Render context");
     int amountDisplays=0;
     this->m_displayId = SDL_GetDisplays(&amountDisplays);
+    if (!this->m_displayId || amountDisplays <= 0)
+      LOG_FATAL(" | << No displays found: " + std::string(SDL_GetError()));
     LOG_INFO(" | << Amount of Displays: " + std::to_string(amountDisplays));
     this->m_display = SDL_GetCurrentDisplayMode(this->m_displayId[0]);
+    if (!this->m_display)
+      LOG_FATAL(" | << SDL_GetCurrentDisplayMode failed: " + std::string(SDL_GetError()));
     LOG_INFO(" | << Display size; Width: " +std::to_string(this->m_display->w) + " Height: "+std::to_string(this->m_display->h));
     this->m_fullscreen = eConfig.m_eFullscreen;
     if (eConfig.m_canvasWidth > 0 && eConfig.m_canvasHeight > 0)
@@ -75,7 +79,7 @@ namespace ENG
     return true;
   }
 
-  int Render::InitWindowSDLContext(const EngineConfig&  config)
+  bool Render::InitWindowSDLContext(const EngineConfig&  config)
   {
     if (!SDL_Init(SDL_INIT_VIDEO))
     {

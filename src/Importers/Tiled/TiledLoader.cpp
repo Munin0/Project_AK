@@ -73,8 +73,7 @@ namespace IMP
       return found;
     }
 
-    void ReadTileLayer(const nlohmann::json& lj, const glm::vec2& parentOffset, bool parentVisible,
-                       LoadContext& ctx, ENG::MapData& out)
+    void ReadTileLayer(const nlohmann::json& lj, const glm::vec2& parentOffset, bool parentVisible, LoadContext& ctx, ENG::MapData& out)
     {
       ENG::TileLayerData layer;
       layer.m_name       = lj.value("name", std::string{});
@@ -98,7 +97,7 @@ namespace IMP
 
       layer.m_width  = lj.value("width", out.m_width);
       layer.m_height = lj.value("height", out.m_height);
-
+      
       const auto& data = lj.at("data");
       layer.m_tiles.assign(data.size(), ENG::EMPTY_TILE);
 
@@ -173,8 +172,7 @@ namespace IMP
       }
     }
 
-    void ReadLayers(const nlohmann::json& layers, const glm::vec2& offset, bool visible,
-                    LoadContext& ctx, ENG::MapData& out)
+    void ReadLayers(const nlohmann::json& layers, const glm::vec2& offset, bool visible, LoadContext& ctx, ENG::MapData& out)
     {
       for (const auto& lj : layers)
       {
@@ -202,54 +200,56 @@ namespace IMP
     const auto content = ENG::Path::Get().ReadFileString(ENG::Path::Get().AssetsPath / mapPath);
     if (!content)
       return std::nullopt;   // Path logged which file
-
-    nlohmann::json j;
+    
     try
     {
+      nlohmann::json j;
+
       j = nlohmann::json::parse(*content, nullptr, true, true);
+
+      if (!j.contains("layers") || !j.at("layers").is_array())
+      {
+        LOG_ERROR(" | << TiledLoader: " + mapPath + " is not a Tiled map (no \"layers\")");
+        return std::nullopt;
+      }
+
+      ENG::MapData map;
+      map.m_orientation = j.value("orientation", std::string{"orthogonal"}) == "isometric"
+        ? ENG::TileOrientation::Isometric
+        : ENG::TileOrientation::Orthogonal;
+      map.m_tileSize    = {j.value("tilewidth", 0.0f), j.value("tileheight", 0.0f)};
+      map.m_width       = j.value("width", 0);
+      map.m_height      = j.value("height", 0);
+      map.m_properties  = ReadProperties(j);
+
+      if (j.value("orientation", std::string{"orthogonal"}) != "orthogonal" && map.m_orientation != ENG::TileOrientation::Isometric)
+        LOG_ERROR(" | << TiledLoader: unsupported orientation in " + mapPath + ", using orthogonal");
+
+      LoadContext ctx;
+      ctx.m_path = mapPath;
+      if (j.contains("tilesets"))
+      {
+        for (const auto& tj : j.at("tilesets"))
+        {
+          ENG::MapTilesetData ts;
+          // External tilesets only have "source"; embedded ones have "name".
+          ts.m_name = tj.value("name", tj.value("source", std::string{}));
+          ctx.m_ranges.push_back({static_cast<int>(map.m_tilesets.size()), tj.value("firstgid", 1u)});
+          map.m_tilesets.push_back(std::move(ts));
+        }
+        std::sort(ctx.m_ranges.begin(), ctx.m_ranges.end(), [](const TilesetRange& a, const TilesetRange& b)
+        {
+            return a.m_firstGid < b.m_firstGid; 
+        });
+      }
+
+      ReadLayers(j.at("layers"), {0.0f, 0.0f}, true, ctx, map);
+      return map;
     }
     catch (const std::exception& e)
     {
       LOG_ERROR(" | << TiledLoader: cannot read map " + mapPath + " - " + e.what());
       return std::nullopt;
     }
-
-    if (!j.contains("layers") || !j.at("layers").is_array())
-    {
-      LOG_ERROR(" | << TiledLoader: " + mapPath + " is not a Tiled map (no \"layers\")");
-      return std::nullopt;
-    }
-
-    ENG::MapData map;
-    map.m_orientation = j.value("orientation", std::string{"orthogonal"}) == "isometric"
-                          ? ENG::TileOrientation::Isometric
-                          : ENG::TileOrientation::Orthogonal;
-    map.m_tileSize    = {j.value("tilewidth", 0.0f), j.value("tileheight", 0.0f)};
-    map.m_width       = j.value("width", 0);
-    map.m_height      = j.value("height", 0);
-    map.m_properties  = ReadProperties(j);
-
-    if (j.value("orientation", std::string{"orthogonal"}) != "orthogonal" &&
-        map.m_orientation != ENG::TileOrientation::Isometric)
-      LOG_ERROR(" | << TiledLoader: unsupported orientation in " + mapPath + ", using orthogonal");
-
-    LoadContext ctx;
-    ctx.m_path = mapPath;
-    if (j.contains("tilesets"))
-    {
-      for (const auto& tj : j.at("tilesets"))
-      {
-        ENG::MapTilesetData ts;
-        // External tilesets only have "source"; embedded ones have "name".
-        ts.m_name = tj.value("name", tj.value("source", std::string{}));
-        ctx.m_ranges.push_back({static_cast<int>(map.m_tilesets.size()), tj.value("firstgid", 1u)});
-        map.m_tilesets.push_back(std::move(ts));
-      }
-      std::sort(ctx.m_ranges.begin(), ctx.m_ranges.end(),
-                [](const TilesetRange& a, const TilesetRange& b) { return a.m_firstGid < b.m_firstGid; });
-    }
-
-    ReadLayers(j.at("layers"), {0.0f, 0.0f}, true, ctx, map);
-    return map;
   }
 }
