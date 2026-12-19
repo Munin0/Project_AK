@@ -17,6 +17,10 @@
 
 namespace ENG
 {
+  // | Global state lives here, once (not in the header): with the engine as a shared
+  // | library every module must see the same instance.
+  TextAPI* TextAPI::m_textAPI = nullptr;
+
   TextAPI& TextAPI::Get(void)
   {
     if(!m_textAPI)

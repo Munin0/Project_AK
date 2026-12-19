@@ -375,11 +375,11 @@ namespace ENG
     public:
       /// @brief Application status flag, updated while the events are
       ///        processed (for example, when the user closes the window).
-      static inline bool s_statusApp = false;
+      static bool s_statusApp;
 
     private:
       /// @brief Pointer to the global PollEvent instance. nullptr while no instance exists.
-      static inline PollEvent* m_pollEvent = nullptr;
+      static PollEvent* m_pollEvent;
 
       /// @brief Text typed in this frame (SDL_EVENT_TEXT_INPUT). Cleared every frame.
       std::string m_textInput;

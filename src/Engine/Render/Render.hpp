@@ -334,6 +334,6 @@ namespace ENG
       /// @brief Private constructor; the instance is managed through Get() and Destroy().
       explicit Render() = default;
       /// @brief Pointer to the global Render instance. nullptr while no instance exists.
-      static inline Render* m_render = nullptr;
+      static Render* m_render;
   };
 }

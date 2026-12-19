@@ -25,6 +25,10 @@
 
 namespace ENG
 {
+  // | Global state lives here, once (not in the header): with the engine as a shared
+  // | library every module must see the same instance.
+  Render* Render::m_render = nullptr;
+
   Render& Render::Get(void)
   {
     if(!m_render)

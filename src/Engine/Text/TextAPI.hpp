@@ -119,6 +119,6 @@ namespace ENG
       explicit TextAPI() = default;
 
       /// @brief Pointer to the global instance. nullptr while no instance exists.
-      static inline TextAPI* m_textAPI = nullptr;
+      static TextAPI* m_textAPI;
   };
 }

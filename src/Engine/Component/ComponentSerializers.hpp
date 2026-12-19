@@ -162,16 +162,12 @@ namespace ENG
       }
 
     private:
-      static std::vector<ComponentSerializer>& List()
-      {
-        static std::vector<ComponentSerializer> list;
-        return list;
-      }
-
-      static std::unordered_set<std::type_index>& Ignored()
-      {
-        static std::unordered_set<std::type_index> ignored;
-        return ignored;
-      }
+      // Defined in ComponentSerializers.cpp (not inline here): there must be one list for
+      // the whole program, also when the engine is a shared library and the game registers
+      // from its own module.
+      /// @brief The registered serializers (created on first use).
+      static std::vector<ComponentSerializer>& List();
+      /// @brief The types marked with Ignore() (created on first use).
+      static std::unordered_set<std::type_index>& Ignored();
   };
 }

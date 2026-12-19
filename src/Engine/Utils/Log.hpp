@@ -176,7 +176,7 @@ namespace ENG
       void PrintFatal(const std::string& ts, const std::string& msg, const std::string& file, int line, const std::string& func) const;
     private:
       /// @brief Pointer to the global Logger instance. nullptr while no instance exists.
-      static inline Logger* m_instance = nullptr;
+      static Logger* m_instance;
 
       mutable std::mutex   m_historyMutex;  ///< Guards m_history and m_nextSeq.
       std::mutex           m_printMutex;    ///< Keeps the console lines of two threads from mixing.

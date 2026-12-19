@@ -31,6 +31,10 @@
 
 namespace ENG
 {
+  // | Global state lives here, once (not in the header): with the engine as a shared
+  // | library every module must see the same instance.
+  Path* Path::m_instance = nullptr;
+
   std::filesystem::path Path::GetExecutableDir() const
   {
 #if defined(_WIN32)

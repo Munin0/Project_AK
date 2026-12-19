@@ -2,4 +2,5 @@
 # warns about any .cpp under src/ that no target lists.
 target_sources(AKEngine PRIVATE
   Component.cpp
+  ComponentSerializers.cpp
 )

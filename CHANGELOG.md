@@ -6,6 +6,14 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.09b
+
+`Alpha 0.09b | change > Ready for a shared engine library: the global state is defined once in .cpp files instead of static inline in headers (the 10 Services pointers, the Logger / Path / Render / TextAPI / PollEvent instances and PollEvent::s_statusApp), and the ComponentSerializers registries (List, Ignored) moved to ComponentSerializers.cpp. Same behavior and same calls; with a shared library every module now sees one copy.`
+
+`Alpha 0.09b | feature > AK_ENGINE_SHARED (CMake option, OFF): builds AKEngine as a shared library (Linux only for now; Windows stops with a message until the AK_API export macro exists). MSVC uses the shared runtime (/MD) with it, so the game and the DLL share one heap; the static build keeps /MT.`
+
+`Alpha 0.09b | feature > Test: a component registered from outside the engine survives WorldSaver::SaveToDisk / LoadFromDisk.`
+
 ## Alpha 0.09
 
 `Alpha 0.09 | feature > User folder: Path::InitUserPath(org, app) sets Path::UserPath with SDL_GetPrefPath (Linux ~/.local/share/AKEngine/Project_AK/, Windows %APPDATA%\AKEngine\Project_AK\) and Path::SavesPath = UserPath/saves/, in every build type. A portable.txt next to the executable keeps everything in <executable>/userdata/ (also the fallback if SDL_GetPrefPath fails). config/ next to the executable is now read-only game defaults.`

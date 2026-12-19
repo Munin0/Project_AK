@@ -172,24 +172,24 @@ namespace ENG
       static void ProvideActions(InputActions* actions) { m_actions = actions; }
     private:
       /// @brief Registered assets manager. Not owned. nullptr until provided.
-      static inline AssetsManager*  m_assets  = nullptr;
+      static AssetsManager*  m_assets;
       /// @brief Registered shaders manager. Not owned. nullptr until provided.
-      static inline ShaderManager*  m_shaders = nullptr;
+      static ShaderManager*  m_shaders;
       /// @brief Registered fonts manager. Not owned. nullptr until provided.
-      static inline FontManager*    m_fonts   = nullptr;
+      static FontManager*    m_fonts;
       /// @brief Registered scenes manager. Not owned. nullptr until provided.
-      static inline ScenesManager*  m_scenes  = nullptr;
+      static ScenesManager*  m_scenes;
       /// @brief Registered music manager. Not owned. nullptr until provided.
-      static inline MusicManager*   m_music   = nullptr;
+      static MusicManager*   m_music;
       /// @brief Registered sound effects manager. Not owned. nullptr until provided.
-      static inline SFXManager*     m_sfx     = nullptr;
+      static SFXManager*     m_sfx;
       /// @brief Registered world saver. Not owned. nullptr until provided.
-      static inline WorldSaver*     m_wSaver  = nullptr;
+      static WorldSaver*     m_wSaver;
       /// @brief Registered clock manager. Not owned. nullptr until provided.
-      static inline ClockManager*   m_clock   = nullptr;
+      static ClockManager*   m_clock;
       /// @brief Registered CSV manager. Not owned. nullptr until provided.
-      static inline CSVManager*     m_csv     = nullptr;
+      static CSVManager*     m_csv;
       /// @brief Registered action map. Not owned. nullptr until provided.
-      static inline InputActions*   m_actions = nullptr;
+      static InputActions*   m_actions;
   };
 }

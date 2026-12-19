@@ -17,6 +17,11 @@
 
 namespace ENG
 {
+  // | Global state lives here, once (not in the header): with the engine as a shared
+  // | library every module must see the same instance.
+  bool       PollEvent::s_statusApp = false;
+  PollEvent* PollEvent::m_pollEvent = nullptr;
+
   // | --------------------- PollEvent static class
   PollEvent& PollEvent::Get()
   {

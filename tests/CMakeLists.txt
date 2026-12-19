@@ -22,6 +22,7 @@ add_executable(AKTests
   TestObjectPool.cpp
   TestPath.cpp
   TestPhysics.cpp
+  TestSave.cpp
   TestUtf8.cpp
 )
 target_link_libraries(AKTests PRIVATE AKEngine ak_doctest)

@@ -141,6 +141,6 @@ namespace ENG
       /// @brief Whether UserPath is the portable folder (portable.txt found).
       bool                  m_portable = false;
       /// @brief Pointer to the global Path instance. nullptr while no instance exists.
-      static inline Path* m_instance = nullptr;
+      static Path* m_instance;
   };
 }

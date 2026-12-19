@@ -5,12 +5,32 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-### Static MSVC runtime: makes the final .exe not depend on the
-### VC++ Redistributable being installed on the user's machine.
-### Must be set before FetchContent_MakeAvailable so SDL3/SDL3_mixer
+### Engine as a shared library (.so / .dll) instead of a static one. OFF: the engine is
+### linked into the game. ON needs every module to share one copy of the global state
+### (done: Services, singletons and registries are defined in .cpp files) and one C++
+### runtime (below). Windows also needs the AK_API export macro on the public classes,
+### which does not exist yet (Diagnostico, roadmap point 14).
+option(AK_ENGINE_SHARED "Build AKEngine as a shared library (Linux only for now)" OFF)
+if(AK_ENGINE_SHARED AND WIN32)
+  message(FATAL_ERROR "AK_ENGINE_SHARED needs the AK_API export macro on Windows (roadmap point 14).")
+endif()
+if(AK_ENGINE_SHARED)
+  ### Static libraries linked into the shared engine (imgui) must be position independent.
+  set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif()
+
+### MSVC runtime. Must be set before FetchContent_MakeAvailable so SDL3/SDL3_mixer
 ### are built with the same runtime (mixing /MT and /MD breaks linking).
+###  - Static engine: static runtime (/MT), so the final .exe does not depend on the
+###    VC++ Redistributable being installed on the user's machine.
+###  - Shared engine: shared runtime (/MD), so the game and AKEngine.dll use one heap:
+###    an object the game creates (make_unique) is deleted by the engine's pool.
 if(MSVC)
-  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+  if(AK_ENGINE_SHARED)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+  else()
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+  endif()
 endif()
 
 include(FetchContent)
@@ -94,7 +114,7 @@ if(ENABLE_DEBUG_UI)
 endif()
 ### | ------------------------------------------------- |
 ### Targets
-###   AKEngine    static library: src/Engine + glad (no game code).
+###   AKEngine    static library (shared with AK_ENGINE_SHARED): src/Engine + glad (no game code).
 ###   AKImporters static library: src/Importers (Tiled -> MapData), uses AKEngine.
 ###   Project_AK  the game executable: src/Main + src/Game.
 ###   AKTests     unit tests (tests/), only with AK_BUILD_TESTS.
@@ -132,7 +152,11 @@ if(MSVC AND ENABLE_SANITIZERS)
   string(REPLACE "/RTC1" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
 endif()
 
-add_library(AKEngine STATIC ${PROJECT_SOURCE_DIR}/external/glad/src/glad.c)
+if(AK_ENGINE_SHARED)
+  add_library(AKEngine SHARED ${PROJECT_SOURCE_DIR}/external/glad/src/glad.c)
+else()
+  add_library(AKEngine STATIC ${PROJECT_SOURCE_DIR}/external/glad/src/glad.c)
+endif()
 add_library(AKImporters STATIC)
 add_executable(Project_AK)
 
