@@ -8,6 +8,7 @@
 #include "Engine/GUI/Slider.hpp"
 #include "Engine/GUI/TextBox.hpp"
 #include "Engine/GUI/Widget.hpp"
+#include "Engine/Inputs/InputActions.hpp"
 #include "Engine/Inputs/Mouse.hpp"
 #include "Engine/Inputs/PollEvent.hpp"
 #include "Engine/Layer/Scene.hpp"
@@ -28,6 +29,7 @@
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | ------------------------------------ |
+#include "Game/Input/GameActions.hpp"
 #include "Game/Systems/Functions.hpp"
 // | ------------------------------------ |
 #include "SDL3/SDL_mouse.h"
@@ -44,8 +46,17 @@ namespace
   const ENG::Vector2     BUTTON_SIZE{220.0f, 60.0f};
   constexpr float        BUTTON_GAP = 20.0f;
 
-  const ENG::Vector2     OPTIONS_SIZE{600.0f, 460.0f};
+  constexpr float        OPTIONS_WIDTH = 600.0f;
   constexpr float        OPTIONS_PADDING = 30.0f;
+
+  // Controls section of the options panel: one row per rebindable action
+  constexpr float CONTROLS_Y   = 330.0f;   // inside the options panel
+  constexpr float CONTROL_STEP = 50.0f;
+  /// @brief Panel height for @p rows controls: volumes, title, rows, reset, close.
+  float OptionsHeight(std::size_t rows)
+  {
+    return CONTROLS_Y + 46.0f + static_cast<float>(rows) * CONTROL_STEP + 64.0f + 80.0f + 2.0f * 30.0f;
+  }
 
   /// @brief Style of the menu buttons (also used by the options Panel).
   ENG::WidgetStyle ButtonStyle(void)
@@ -90,7 +101,7 @@ namespace APP
     ENG::Font*         font   = ENG::Services::Fonts().GetFont("CabinItalic");
     if (!font)
     {
-      LOG_ERROR(" | << MainMenu: font 'CabinItalic' not loaded");
+      LOG_ERROR("MainMenu: font 'CabinItalic' not loaded");
       return;
     }
 
@@ -120,7 +131,7 @@ namespace APP
     nameBox->SetMaxLength(48);
     nameBox->SetOnSubmit([](const std::string& name)
     {
-      LOG_INFO(" | << MainMenu: player name '" + name + "'");
+      LOG_INFO("MainMenu: player name '" + name + "'");
     });
     nameBox->SetPosition({cx - boxSize.x * 0.5f, screen.y * 0.40f});
     nameBox->SetLayer(LAYER_UI);
@@ -155,7 +166,7 @@ namespace APP
     auto* version = static_cast<ENG::Label*>(
       m_pool.Get(m_pool.Add(std::make_unique<ENG::Label>("Version", ENG::Vector2{240.0f, 40.0f}))));
     version->SetFont(*font);
-    version->SetText("Alpha 0.08b");
+    version->SetText("Alpha 0.08c");
     version->SetFontSize(24);
     version->SetColorText(ENG::Color::Black);
     version->SetTextAlign(ENG::AlignText::TEXT_ALIGN_DOWNR);
@@ -172,6 +183,9 @@ namespace APP
 
   void MainMenu::Destroy(void)
   {
+    ENG::Services::Actions().CancelRebind();
+    m_controlTexts.clear();
+    m_controlActions.clear();
     m_pool.Clear();
     m_optionsId = ENG::NULL_ID;
     m_isInit    = false;
@@ -186,6 +200,7 @@ namespace APP
 
   void MainMenu::Update(float dt)
   {
+    RefreshControlButtons();
     ENG::UpdateObjects(m_pool, dt);
   }
 
@@ -205,7 +220,15 @@ namespace APP
   
   ENG::ObjectID MainMenu::CreateOptionsPanel(ENG::Font& font)
   {
-    const ENG::ObjectID id = m_pool.Add(std::make_unique<ENG::Panel>("Options", OPTIONS_SIZE));
+    // Rows of the controls section: the rebindable actions, in the order of actions.json.
+    const auto& actions = ENG::Services::Actions();
+    m_controlActions.clear();
+    for (const std::string& name : actions.GetActionNames())
+      if (actions.IsRebindable(name))
+        m_controlActions.push_back(name);
+
+    const ENG::Vector2 optionsSize{OPTIONS_WIDTH, OptionsHeight(m_controlActions.size())};
+    const ENG::ObjectID id = m_pool.Add(std::make_unique<ENG::Panel>("Options", optionsSize));
     auto* panel = static_cast<ENG::Panel*>(m_pool.Get(id));
     panel->SetAnchor(ENG::Anchor::Center);   // centered on the window, whatever its size
     panel->SetPadding(OPTIONS_PADDING);
@@ -214,7 +237,7 @@ namespace APP
     panel->SetLayer(LAYER_UI + 1);           // above the menu: it covers the buttons below
     panel->SetVisible(false);
 
-    const float contentW = OPTIONS_SIZE.x - 2.0f * OPTIONS_PADDING;
+    const float contentW = optionsSize.x - 2.0f * OPTIONS_PADDING;
 
     // Title
     auto* title = panel->AddChild(std::make_unique<ENG::Label>("OptionsTitle", ENG::Vector2{contentW, 50.0f}));
@@ -273,6 +296,51 @@ namespace APP
     addVolume("Effects", "Efectos", 240.0f, sfx.GetMasterVolume(),
               [&sfx](float v) { sfx.SetMasterVolume(v); });
 
+    // Controls: each button rebinds the first key of its action (InputActions::StartRebind);
+    // RefreshControlButtons() writes the keys. Escape cancels a rebind.
+    auto* controlsTitle = panel->AddChild(std::make_unique<ENG::Label>("ControlsTitle", ENG::Vector2{contentW, 36.0f}));
+    controlsTitle->SetFont(font);
+    controlsTitle->SetFontSize(24);
+    controlsTitle->SetText("Controles: clic y pulsa una tecla (Esc cancela)");
+    controlsTitle->SetTextAlign(ENG::AlignText::TEXT_ALIGN_UPL);
+    controlsTitle->SetAnchor(ENG::Anchor::TopLeft, {0.0f, CONTROLS_Y});
+    MakeTextOnly(*controlsTitle);
+
+    const float labelW = 220.0f;
+    float rowY = CONTROLS_Y + 46.0f;
+    for (const std::string& action : m_controlActions)
+    {
+      auto* label = panel->AddChild(std::make_unique<ENG::Label>("CtrlLabel_" + action, ENG::Vector2{labelW, 40.0f}));
+      label->SetFont(font);
+      label->SetFontSize(26);
+      label->SetText(actions.GetLabel(action));   // "label" of actions.json
+      label->SetTextAlign(ENG::AlignText::TEXT_ALIGN_UPL);
+      label->SetAnchor(ENG::Anchor::TopLeft, {0.0f, rowY});
+      MakeTextOnly(*label);
+
+      auto* bind = panel->AddChild(std::make_unique<ENG::Button>("Bind_" + action, ENG::Vector2{contentW - labelW, 40.0f}));
+      bind->SetFont(font);
+      bind->SetTextSize(24);
+      bind->SetTextColor(ENG::Color::Black);
+      bind->SetStyle(ButtonStyle());
+      bind->SetFunction([action](std::any) { ENG::Services::Actions().StartRebind(action, 0); });
+      bind->SetAnchor(ENG::Anchor::TopLeft, {labelW, rowY});
+      rowY += CONTROL_STEP;
+    }
+
+    auto* reset = panel->AddChild(std::make_unique<ENG::Button>("ResetControls", ENG::Vector2{contentW, 44.0f}));
+    reset->SetFont(font);
+    reset->SetText("Restablecer controles");
+    reset->SetTextSize(24);
+    reset->SetTextColor(ENG::Color::Black);
+    reset->SetStyle(ButtonStyle());
+    reset->SetFunction([](std::any)
+    {
+      ENG::Services::Actions().CancelRebind();
+      ENG::Services::Actions().ResetToDefaults();
+    });
+    reset->SetAnchor(ENG::Anchor::TopLeft, {0.0f, rowY + 10.0f});
+
     // Close
     auto* close = panel->AddChild(std::make_unique<ENG::Button>("OptionsClose", BUTTON_SIZE));
     close->SetFont(font);
@@ -288,7 +356,42 @@ namespace APP
 
   void MainMenu::ShowOptions(bool show)
   {
+    if (!show)
+      ENG::Services::Actions().CancelRebind();
     if (ENG::Object* panel = m_pool.Get(m_optionsId))
       panel->SetVisible(show);
+  }
+
+  void MainMenu::RefreshControlButtons(void)
+  {
+    auto* panel = static_cast<ENG::Panel*>(m_pool.Get(m_optionsId));
+    if (!panel)
+      return;
+    const auto& actions = ENG::Services::Actions();
+    m_controlTexts.resize(m_controlActions.size());
+
+    for (std::size_t i = 0; i < m_controlActions.size(); ++i)
+    {
+      const std::string& action = m_controlActions[i];
+      std::string text;
+      if (actions.IsRebinding() && actions.GetRebindAction() == action)
+        text = "Pulsa una tecla...";
+      else
+      {
+        for (const ENG::InputBinding& b : actions.GetBindings(action))
+          if (b.IsValid())
+            text += (text.empty() ? "" : " / ") + b.GetDisplayName();
+        if (text.empty())
+          text = "-";
+      }
+
+      if (text == m_controlTexts[i])
+        continue;   // SetText only when it changes
+      if (auto* button = panel->GetChild<ENG::Button>("Bind_" + action))
+      {
+        button->SetText(text);
+        m_controlTexts[i] = text;
+      }
+    }
   }
 }

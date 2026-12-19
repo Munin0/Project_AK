@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "actions": [
+    { "name": "left",        "label": "Izquierda",    "keys": ["Key:A", "Key:Left"] },
+    { "name": "right",       "label": "Derecha",      "keys": ["Key:D", "Key:Right"] },
+    { "name": "up",          "label": "Arriba",       "keys": ["Key:W", "Key:Up"] },
+    { "name": "down",        "label": "Abajo",        "keys": ["Key:S", "Key:Down"] },
+    { "name": "jump",        "label": "Saltar",       "keys": ["Key:Space"] },
+    { "name": "interact",    "label": "Interactuar",  "keys": ["Key:E"] },
+    { "name": "pause",       "label": "Pausa",        "keys": ["Key:P"] },
+    { "name": "slow_motion", "label": "Cámara lenta", "keys": ["Key:T"] },
+    { "name": "fullscreen",  "label": "Pantalla completa", "keys": ["Key:F10"] },
+    { "name": "back",        "label": "Volver al menú",    "keys": ["Key:Backspace"] },
+    { "name": "quit",        "label": "Salir",             "keys": ["Key:Escape"] }
+  ]
+}

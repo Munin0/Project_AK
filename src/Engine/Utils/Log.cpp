@@ -95,17 +95,17 @@ namespace ENG
 
   void Logger::PrintInfo(const std::string& ts, const std::string& msg) const
   {
-    std::cout << DIM << "[" << ts << "] " << RESET << CYAN   << "[INFO]  " << RESET << WHITE  << msg << RESET  << "\n";
+    std::cout << DIM << "[" << ts << "] " << RESET << CYAN   << "[INFO]  " << RESET << WHITE  << PREFIX << msg << RESET  << "\n";
   }
 
   void Logger::PrintDebug(const std::string& ts, const std::string& msg, const std::string& file, int line) const 
   {
-    std::cout << DIM << "[" << ts << "] " << RESET << YELLOW << "[DEBUG] " << RESET << WHITE  << msg << DIM    << "  (" << file << ":" << line << ")" << RESET  << "\n";
+    std::cout << DIM << "[" << ts << "] " << RESET << YELLOW << "[DEBUG] " << RESET << WHITE  << PREFIX << msg << DIM    << "  (" << file << ":" << line << ")" << RESET  << "\n";
   }
 
   void Logger::PrintError(const std::string& ts, const std::string& msg, const std::string& file, int line) const
   {
-    std::cerr << DIM << "[" << ts << "] " << RESET << RED << BOLD << "[ERROR] " << RESET << RED << msg << DIM << "  (" << file << ":" << line << ")" << RESET  << "\n";
+    std::cerr << DIM << "[" << ts << "] " << RESET << RED << BOLD << "[ERROR] " << RESET << RED << PREFIX << msg << DIM << "  (" << file << ":" << line << ")" << RESET  << "\n";
   }
 
   void Logger::PrintFatal(const std::string& ts, const std::string& msg, const std::string& file, int line, const std::string& func) const

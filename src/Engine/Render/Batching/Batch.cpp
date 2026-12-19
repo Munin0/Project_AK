@@ -35,7 +35,8 @@
 
 namespace ENG
 {
-  static void GLAPIENTRY GLDebugCallback(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei, const GLchar* message, const void*)
+#ifndef NDEBUG   // only registered in debug builds (see Init)
+  static void GLAPIENTRY GLDebugCallback(GLenum /*source*/, GLenum type, GLuint id, GLenum severity, GLsizei, const GLchar* message, const void*)
   {
     if (severity == GL_DEBUG_SEVERITY_NOTIFICATION) return;
  
@@ -51,8 +52,10 @@ namespace ENG
       type == GL_DEBUG_TYPE_PORTABILITY          ? "PORTABILITY": "OTHER";
  
     auto msg = TextAPI::Get().FormatText("[GL %s][%s] (id=%u) %s", severityStr, typeStr, id, message);
-    LOG_ERROR(" | << " + msg);
+    LOG_ERROR("" + msg);
   }
+#endif
+
 
   void Batch::Init()
   {
@@ -125,7 +128,7 @@ namespace ENG
     // Shader
     // Without the default shader nothing can be drawn: nothing to recover.
     if(!Services::Shaders().Load("gl/texture.fs","gl/texture.vs", ShaderManager::DEFAULT_KEY))
-      LOG_FATAL(" | << Batch: default shader (gl/texture) could not be loaded");
+      LOG_FATAL("Batch: default shader (gl/texture) could not be loaded");
     this->m_shader = Services::Shaders().Get(ShaderManager::DEFAULT_KEY);
     this->m_defaultShader = this->m_shader;
     glUseProgram(this->m_shader->GetProgram());
@@ -180,7 +183,7 @@ namespace ENG
     SetMaterial(nullptr);
     m_lastFrameStats = m_frameStats;
     if (!m_clipStack.empty())
-      LOG_ERROR(" | << Batch: PushClipRect without PopClipRect");
+      LOG_ERROR("Batch: PushClipRect without PopClipRect");
     m_clipStack.clear();
     glDisable(GL_SCISSOR_TEST);
   }
@@ -206,7 +209,7 @@ namespace ENG
   {
     if (m_clipStack.empty())
     {
-      LOG_ERROR(" | << Batch: PopClipRect without PushClipRect");
+      LOG_ERROR("Batch: PopClipRect without PushClipRect");
       return;
     }
     Flush();   // what was batched inside the clip is drawn with it
@@ -586,7 +589,7 @@ namespace ENG
     const uint32_t indexCount = (vertexCount - 2) * 3;
     if(!EnsureCapacity(vertexCount, indexCount))
     {
-      LOG_ERROR(" | << Batch::DrawPolygon: too many points (" + std::to_string(vertexCount) + ")");
+      LOG_ERROR("Batch::DrawPolygon: too many points (" + std::to_string(vertexCount) + ")");
       return;
     }
 

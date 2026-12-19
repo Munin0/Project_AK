@@ -7,6 +7,7 @@
 #include "Engine/Text/Font/Font.hpp"
 // | ------------------------------------ |
 #include <string>
+#include <vector>
 // | ------------------------------------ |
 
 namespace APP
@@ -43,8 +44,15 @@ namespace APP
       /// @brief Shows or hides the options Panel.
       void ShowOptions(bool show);
 
+      /// @brief Writes the current keys of each control in its button ("..." while rebinding).
+      void RefreshControlButtons(void);
+
     private:
       /// @brief Options Panel (in m_pool).
       ENG::ObjectID m_optionsId = ENG::NULL_ID;
+      /// @brief Rebindable actions shown in the controls section, in order.
+      std::vector<std::string> m_controlActions;
+      /// @brief Text shown in each control button (only changed when it differs).
+      std::vector<std::string> m_controlTexts;
   };
 }

@@ -1,6 +1,7 @@
 // | -------------------------------
 #include "Engine.hpp"
 // | -------------------------------
+#include "Engine/Inputs/ActionPrefab.hpp"
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/Config.hpp"
 #include "Engine/Render/Render.hpp"
@@ -29,27 +30,27 @@ namespace ENG
     auto& r = Render::Get();
     if(r.InitWindowSDLContext(*m_eConfig) == 0)
     {
-      LOG_FATAL(" | << SDL InitWindows Context Error :" + static_cast<std::string>(SDL_GetError()));
+      LOG_FATAL("SDL InitWindows Context Error :" + static_cast<std::string>(SDL_GetError()));
       return false;
     }
     if(!r.InitGLContext())
     {
-      LOG_FATAL(" | << OpenGL Context NOT created successfully" + static_cast<std::string>(SDL_GetError()));
+      LOG_FATAL("OpenGL Context NOT created successfully" + static_cast<std::string>(SDL_GetError()));
       return false;
     }
-    LOG_INFO(" | << SDL InitWindows Context created successfully");
-    LOG_INFO(" | << OpenGL Context created successfully");
+    LOG_INFO("SDL InitWindows Context created successfully");
+    LOG_INFO("OpenGL Context created successfully");
     PollEvent::Get().ClearPollEvent();
-    LOG_INFO(" | << PollEvent Engine created successfully");
-    LOG_INFO(" | << Render Engine created successfully");
+    LOG_INFO("PollEvent Engine created successfully");
+    LOG_INFO("Render Engine created successfully");
     
     // Init SDL_Mixer
     if(!MIX_Init())
     {
-      LOG_FATAL(" | << SDL_Mixer could not init");
+      LOG_FATAL("SDL_Mixer could not init");
       return false;
     }
-    LOG_INFO(" | << SDL_Mixer created successfully");
+    LOG_INFO("SDL_Mixer created successfully");
 
     Services::ProvideAssets(&m_eAssets);
     Services::ProvideScenes(&m_eScenes);
@@ -60,15 +61,18 @@ namespace ENG
     Services::ProvideWorldSaver(&m_eWorldSaver);
     Services::ProvideClock(&m_eClock);
     Services::ProvideCSVManager(&m_eCSV);
-    LOG_INFO(" | << AssetsManager created Successfully");
-    LOG_INFO(" | << ScenesManager created Successfully");
-    LOG_INFO(" | << FontsManager created Successfully");
-    LOG_INFO(" | << SFXManager created Successfully");
-    LOG_INFO(" | << MusicManager created Successfully");
-    LOG_INFO(" | << ShadersManager created Successfully");
-    LOG_INFO(" | << WorldSaver created Successfully");
-    LOG_INFO(" | << ClockManager created Successfully");
-    LOG_INFO(" | << CSVManager created Successfully");
+    Services::ProvideActions(&m_eActions);
+    // Layer 1 of the controls: always there, before the game loads its actions.json.
+    ApplyActionPrefab(m_eActions);
+    LOG_INFO("AssetsManager created Successfully");
+    LOG_INFO("ScenesManager created Successfully");
+    LOG_INFO("FontsManager created Successfully");
+    LOG_INFO("SFXManager created Successfully");
+    LOG_INFO("MusicManager created Successfully");
+    LOG_INFO("ShadersManager created Successfully");
+    LOG_INFO("WorldSaver created Successfully");
+    LOG_INFO("ClockManager created Successfully");
+    LOG_INFO("CSVManager created Successfully");
     // Master volumes kept in eng.json (the options menu changes them).
     m_eMusic.SetMasterVolume(m_eConfig->m_musicVolume);
     m_eSFX.SetMasterVolume(m_eConfig->m_sfxVolume);
@@ -85,7 +89,7 @@ namespace ENG
 
   bool Engine::OnRun(void)
   {
-    LOG_INFO(" | << GameEngine Application is Running");
+    LOG_INFO("GameEngine Application is Running");
 
     // Create DeltaTime
     auto& clock = Services::Clock();
@@ -107,6 +111,9 @@ namespace ENG
       m_game->OnInputs(dt);
       // What the clicks created / removed (DispatchPointer, buttons).
       scenes.PushCurrentObjects();
+      // After the game's input: a click a button consumed is not taken as the new
+      // binding of a pending rebind (and the game saw no action while it waited).
+      m_eActions.Update();
 
       // Fixed step: 0..N times per frame, as much as the clock has accumulated.
       while (clock.StepFixed())
@@ -143,9 +150,9 @@ namespace ENG
       r.Present();
       p.ResetPollEvent();
     }
-    LOG_INFO(" | << Application next to close, waiting...");
+    LOG_INFO("Application next to close, waiting...");
 
-    LOG_INFO(" | << [ENGINE] Saving Engine status");
+    LOG_INFO("[ENGINE] Saving Engine status");
     return true;
   }
   
@@ -162,17 +169,20 @@ namespace ENG
     // Whole percents: the gain round-trip (0..1) would store 59.999996 for 60.
     this->m_eConfig->m_musicVolume = std::round(m_eMusic.GetMasterVolume());
     this->m_eConfig->m_sfxVolume   = std::round(m_eSFX.GetMasterVolume());
+    // Bindings the player changed (a failure is logged and only loses them).
+    if (m_eActions.IsDirty())
+      m_eActions.Save();
   }
 
   void Engine::OnDestroy(void)
   {
-    LOG_INFO(" | << [ENGINE] Destroying Engine, waiting...");
+    LOG_INFO("[ENGINE] Destroying Engine, waiting...");
     // Before the GL context and PollEvent go away.
     m_debugUI.Shutdown();
-    LOG_INFO(" | << [ENGINE] Destroying Game, waiting...");
+    LOG_INFO("[ENGINE] Destroying Game, waiting...");
     m_game->OnDestroy();
     m_game.reset();
-    LOG_INFO(" | << [ENGINE] Clearing all services...");
+    LOG_INFO("[ENGINE] Clearing all services...");
     Services::Assets().Clear();
     Services::Scenes().Clear();
     Services::Fonts().Clear();
@@ -191,15 +201,17 @@ namespace ENG
     Services::ProvideWorldSaver(nullptr);
     Services::ProvideClock(nullptr);
     Services::ProvideCSVManager(nullptr);
+    m_eActions.Clear();
+    Services::ProvideActions(nullptr);
 
-    LOG_INFO(" | << [ENGINE] Destroying SDL_MIX, waiting...");
+    LOG_INFO("[ENGINE] Destroying SDL_MIX, waiting...");
     MIX_Quit();
-    LOG_INFO(" | << [ENGINE] Destroying PollEventBuffer, waiting...");
+    LOG_INFO("[ENGINE] Destroying PollEventBuffer, waiting...");
     PollEvent::Get().ClearPollEvent();
     PollEvent::Get().DestroyPollEvent();
-    LOG_INFO(" | << [ENGINE] Destroying Render, waiting...");
+    LOG_INFO("[ENGINE] Destroying Render, waiting...");
     Render::Get().DestroyBatch();
     Render::Get().DestroyWindowSDLContext();
-    LOG_INFO(" | << [ENGINE] OnDestroy finished");
+    LOG_INFO("[ENGINE] OnDestroy finished");
   }
 }

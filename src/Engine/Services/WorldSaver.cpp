@@ -92,7 +92,7 @@ namespace ENG
   {
     if (!data.is_object() || !data.contains("objects") || !data.at("objects").is_array())
     {
-      LOG_ERROR(" | << Error, save has no \"objects\" array");
+      LOG_ERROR("Error, save has no \"objects\" array");
       return false;   // m_objectStates is left untouched
     }
     m_objectStates.clear();
@@ -101,7 +101,7 @@ namespace ENG
     {
       if (item.is_null())
       {
-        LOG_ERROR(" | << Error, JSON is empty");
+        LOG_ERROR("Error, JSON is empty");
         continue;
       }
       ObjectState objState;
@@ -144,7 +144,7 @@ namespace ENG
 
       } catch (nlohmann::json::exception& e) {
         std::string error = e.what();
-        LOG_ERROR(" | << Error with: " + error);
+        LOG_ERROR("Error with: " + error);
         continue;
       }
       m_objectStates[objState.m_name] = objState;
@@ -160,7 +160,7 @@ namespace ENG
     std::ofstream file(path, std::ios::binary);
     if (!file.is_open())
     {
-      LOG_ERROR(" | << File cant be open");
+      LOG_ERROR("File cant be open");
       return false;
     }
     // Convert to binary the data json & write
@@ -176,7 +176,7 @@ namespace ENG
     std::ifstream file(path, std::ios::binary);
     if (!file.is_open())
     {
-      LOG_ERROR(" | << File cant be open");
+      LOG_ERROR("File cant be open");
       return false;
     }
 
@@ -186,7 +186,7 @@ namespace ENG
       data = nlohmann::json::from_cbor(bin);
     } catch (nlohmann::json::exception& e) {
       std::string error = e.what();
-      LOG_ERROR(" | << Error with: " + error);
+      LOG_ERROR("Error with: " + error);
       return false;
     }
     return from_json();

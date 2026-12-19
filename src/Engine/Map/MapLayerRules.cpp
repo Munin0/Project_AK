@@ -24,7 +24,7 @@ namespace ENG
     if (it != rules.end())
       rule = it->second;
     else
-      LOG_INFO(" | << Map: no rule for layer '" + layer.m_name +
+      LOG_INFO("Map: no rule for layer '" + layer.m_name +
                (layer.m_class.empty() ? std::string{} : "' (class '" + layer.m_class + "')") +
                "', using defaults");
 
@@ -38,7 +38,7 @@ namespace ENG
       }
       catch (const std::exception&)
       {
-        LOG_ERROR(" | << Map: invalid 'drawLayer' in layer '" + layer.m_name + "'");
+        LOG_ERROR("Map: invalid 'drawLayer' in layer '" + layer.m_name + "'");
       }
     }
     if (HasProperty(layer.m_properties, "collision"))

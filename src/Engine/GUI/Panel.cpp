@@ -120,12 +120,12 @@ namespace ENG
   {
     if (!child)
     {
-      LOG_ERROR(" | << Panel '" + GetName() + "': AddChild with a null widget");
+      LOG_ERROR("Panel '" + GetName() + "': AddChild with a null widget");
       return false;
     }
     if (child->m_parent)
     {
-      LOG_ERROR(" | << Panel '" + GetName() + "': '" + child->GetName() + "' already has a parent");
+      LOG_ERROR("Panel '" + GetName() + "': '" + child->GetName() + "' already has a parent");
       return false;
     }
 

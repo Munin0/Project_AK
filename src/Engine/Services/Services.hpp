@@ -10,6 +10,7 @@ namespace ENG
   class CSVManager;
   class ClockManager;
   class FontManager;
+  class InputActions;
   class MusicManager;
   class SFXManager;
   class ScenesManager;
@@ -158,6 +159,17 @@ namespace ENG
       {
         m_csv = manager;
       }
+      /**
+       * @brief Returns the action map (ENG::InputActions: "jump" -> keys).
+       * @return Reference to the registered InputActions.
+       */
+      static InputActions& Actions() { return *m_actions; }
+      /**
+       * @brief Registers the action map.
+       *
+       * @param[in] actions Action map to register. Passing nullptr unregisters it.
+       */
+      static void ProvideActions(InputActions* actions) { m_actions = actions; }
     private:
       /// @brief Registered assets manager. Not owned. nullptr until provided.
       static inline AssetsManager*  m_assets  = nullptr;
@@ -177,5 +189,7 @@ namespace ENG
       static inline ClockManager*   m_clock   = nullptr;
       /// @brief Registered CSV manager. Not owned. nullptr until provided.
       static inline CSVManager*     m_csv     = nullptr;
+      /// @brief Registered action map. Not owned. nullptr until provided.
+      static inline InputActions*   m_actions = nullptr;
   };
 }

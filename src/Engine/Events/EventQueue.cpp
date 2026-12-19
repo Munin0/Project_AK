@@ -79,7 +79,7 @@ namespace ENG
     m_stats.m_carried = m_order.size();
     if (m_stats.m_carried > 0 && !m_reportedCascade)
     {
-      LOG_ERROR(" | << EventQueue: events still being published after " +
+      LOG_ERROR("EventQueue: events still being published after " +
                 std::to_string(MAX_DISPATCH_PASSES) + " passes (" +
                 std::to_string(m_stats.m_carried) +
                 " left for the next frame). A cycle of events? Logged once.");

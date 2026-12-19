@@ -3,7 +3,7 @@
 // | ------------------------------------ |
 #include "Engine/Component/Component.hpp"
 #include "Engine/GUI/Label.hpp"
-#include "Engine/Inputs/PollEvent.hpp"
+#include "Engine/Inputs/InputActions.hpp"
 #include "Engine/Layer/Scene.hpp"
 #include "Engine/Map/CollisionGrid.hpp"
 #include "Engine/Map/CollisionGridDebug.hpp"
@@ -36,6 +36,7 @@
 // | ------------------------------------ |
 #include "Game/Components/Platformer.hpp"
 #include "Game/Events/GameEvents.hpp"
+#include "Game/Input/GameActions.hpp"
 #include "Game/Map/LayerRules.hpp"
 #include "Game/Map/Spawn.hpp"
 #include "Game/Objects/Coin.hpp"
@@ -43,7 +44,6 @@
 // | ------------------------------------ |
 #include "Importers/Tiled/TiledLoader.hpp"
 // | ------------------------------------ |
-#include "SDL3/SDL_scancode.h"
 // | ------------------------------------ |
 #include <algorithm>
 #include <cmath>
@@ -87,7 +87,7 @@ namespace
   constexpr int         COIN_VALUE       = 10;
   constexpr float       COIN_LABEL_FONT  = 40.0f;
   constexpr float       COIN_FLASH_TIME  = 0.4f;            // real seconds
-  const ENG::Color      COIN_FLASH_COLOR = ENG::Color(1.0f, 0.82f, 0.1f, 1.0f);
+  [[maybe_unused]] const ENG::Color COIN_FLASH_COLOR = ENG::Color(1.0f, 0.82f, 0.1f, 1.0f);
 
   // Pushable crates (feet = bottom center, from the player spawn)
   const ENG::Vector2    CRATE_SIZE        = {16.0f, 16.0f};
@@ -179,7 +179,7 @@ namespace APP
     // DialogRunner publishes it at the end of a conversation; delivered after Update.
     m_onDialogFinished = m_events.Subscribe<DialogFinished>([](const DialogFinished& e)
     {
-      LOG_INFO(" | << GameScene: dialog finished [ " + e.m_id + " ]");
+      LOG_INFO("GameScene: dialog finished [ " + e.m_id + " ]");
     });
 
     // Coins. Two independent listeners of the same event, called in subscribe order;
@@ -201,7 +201,7 @@ namespace APP
       timers.Cancel(m_coinFlash);
       m_coinFlash = timers.TweenFloat(
         0.0f, 1.0f, COIN_FLASH_TIME,
-        [this](float t)
+        [this](float /*t*/)
         {
           if (auto* l = static_cast<ENG::Label*>(m_pool.Get(m_coinLabelId)))
             l->SetColorText(ENG::Color::Black);
@@ -213,7 +213,7 @@ namespace APP
 
     m_onAllCoins = m_events.Subscribe<AllCoinsCollected>([this](const AllCoinsCollected& e)
     {
-      LOG_INFO(" | << GameScene: all coins collected, score " + std::to_string(e.m_total));
+      LOG_INFO("GameScene: all coins collected, score " + std::to_string(e.m_total));
       if (auto* l = static_cast<ENG::Label*>(m_pool.Get(m_coinLabelId)))
         l->SetText("¡Todas las monedas! Puntos: " + std::to_string(e.m_total));
     });
@@ -224,10 +224,10 @@ namespace APP
       if (!e.Involves(m_playerId))
         return;
       if (const ENG::Object* other = m_pool.Get(e.Other(m_playerId)))
-        LOG_INFO(" | << GameScene: player touches " + other->GetName());
+        LOG_INFO("GameScene: player touches " + other->GetName());
     });
 
-    // LOG_INFO(" | << GameScene: A/D run | Space/W jump | G collision | Backspace menu");
+    // LOG_INFO("GameScene: A/D run | Space/W jump | G collision | Backspace menu");
     m_isInit = true;
   }
 
@@ -269,26 +269,26 @@ namespace APP
   {
     (void)dt;
     ENG::DispatchPointer(m_pool);   // UI first: a click it takes is not seen below
-    auto& in = ENG::PollEvent::Get();
+    auto& in = ENG::Services::Actions();   // actions, not keys (APP::DefineGameActions)
     // Held input is read again every frame; the jump press stays latched until a
     // fixed step uses it (UpdateFixed clears it).
     m_input.m_moveX    = 0.0f;
     m_input.m_jumpHeld = false;
 
-    if (in.IsKeyPress(SDL_SCANCODE_BACKSPACE))
+    if (in.IsPress(Action::BACK))
       ENG::Services::Scenes().SetPendingScene("MainMenu");
 
     // Time: P pauses, T starts the bullet time.
     auto& clock = ENG::Services::Clock();
-    if (in.IsKeyPress(SDL_SCANCODE_P))
+    if (in.IsPress(Action::PAUSE))
       SetGamePaused(!clock.IsPaused());
     if (clock.IsPaused())
       return;   // no dialog or jump latched while paused (it would fire on resume)
-    if (in.IsKeyPress(SDL_SCANCODE_T))
+    if (in.IsPress(Action::SLOW_MO))
       StartBulletTime();
 
     // Dialog: E starts the test conversation, or advances the open one.
-    if (in.IsKeyPress(SDL_SCANCODE_E))
+    if (in.IsPress(Action::INTERACT))
     {
       if (m_dialog.IsActive())
         m_dialog.Advance();
@@ -299,11 +299,10 @@ namespace APP
     if (m_dialog.IsActive())
       return;   // no movement while talking (the input above stays cleared)
 
-    if (in.IsKeyDown(SDL_SCANCODE_A) || in.IsKeyDown(SDL_SCANCODE_LEFT))  m_input.m_moveX -= 1.0f;
-    if (in.IsKeyDown(SDL_SCANCODE_D) || in.IsKeyDown(SDL_SCANCODE_RIGHT)) m_input.m_moveX += 1.0f;
+    m_input.m_moveX = in.GetAxis(Action::LEFT, Action::RIGHT);
 
-    const bool jumpDown  = in.IsKeyDown(SDL_SCANCODE_SPACE);
-    const bool jumpPress = in.IsKeyPress(SDL_SCANCODE_SPACE);
+    const bool jumpDown  = in.IsDown(Action::JUMP);
+    const bool jumpPress = in.IsPress(Action::JUMP);
 
     m_input.m_jumpHeld = jumpDown;
     if (jumpPress)
@@ -368,14 +367,14 @@ namespace APP
   {
     if (!ENG::Services::Assets().LoadAtlas(ATLAS_PATH, ATLAS_KEY))
     {
-      LOG_ERROR(std::string(" | << GameScene: cannot load atlas ") + ATLAS_PATH);
+      LOG_ERROR(std::string("GameScene: cannot load atlas ") + ATLAS_PATH);
       return false;
     }
 
     auto map = IMP::TiledLoader::Load(MAP_PATH);
     if (!map)
     {
-      LOG_ERROR(std::string(" | << GameScene: cannot load map ") + MAP_PATH);
+      LOG_ERROR(std::string("GameScene: cannot load map ") + MAP_PATH);
       return false;
     }
 
@@ -395,7 +394,7 @@ namespace APP
     const auto feet = FindSpawnPoint(m_map.GetCollision(), m_objects);
     if (!feet)
     {
-      LOG_ERROR(" | << GameScene: no free cell to spawn the player");
+      LOG_ERROR("GameScene: no free cell to spawn the player");
       return;
     }
     
@@ -439,7 +438,7 @@ namespace APP
     ENG::Font* font = ENG::Services::Fonts().GetFont("CabinItalic");
     if (!font)
     {
-      LOG_ERROR(" | << GameScene: font 'CabinItalic' not loaded, no dialog box");
+      LOG_ERROR("GameScene: font 'CabinItalic' not loaded, no dialog box");
       return ENG::NULL_ID;
     }
 

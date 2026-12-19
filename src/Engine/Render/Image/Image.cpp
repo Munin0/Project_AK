@@ -50,15 +50,15 @@ namespace ENG
     unsigned char* pixels = stbi_load(this->m_path.c_str(), &m_width, &m_height, &channels, 0);
     if(!pixels)
     {
-      LOG_ERROR(" | << RImage: can't load " + this->m_path + " (" + stbi_failure_reason() + ")");
+      LOG_ERROR("RImage: can't load " + this->m_path + " (" + stbi_failure_reason() + ")");
       return false;
     }
-    LOG_INFO(" | << Image loaded successfully");
-    LOG_INFO(" | <<    ->"+m_path);
+    LOG_INFO("Image loaded successfully");
+    LOG_INFO("   ->"+m_path);
 
     
     GLenum format = (channels == 4) ? GL_RGBA : (channels == 1 ? GL_RED : GL_RGB);
-    LOG_INFO(" | << Channels: " + std::to_string(channels));
+    LOG_INFO("Channels: " + std::to_string(channels));
 
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 

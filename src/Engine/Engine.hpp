@@ -3,6 +3,7 @@
 // | -------------------------------
 #include "Engine/Debug/DebugUI.hpp"
 #include "Engine/Layer/GameLayer.hpp"
+#include "Engine/Inputs/InputActions.hpp"
 #include "Engine/Services/AssetsManager.hpp"
 #include "Engine/Services/CSVManager.hpp"
 #include "Engine/Services/ClockManager.hpp"
@@ -84,10 +85,6 @@ namespace ENG
     private:
       /// @brief Title of the window viewport.
       std::string m_engineTitle  = "";
-      /// @brief Width of the window viewport, in pixels.
-      int         m_engineWidth = 0;
-      /// @brief Height of the window viewport, in pixels.
-      int         m_engineHeight = 0;
       /// @brief Configuration of the engine. Not owned by the Engine.
       EngineConfig*                 m_eConfig = nullptr;
       /// @brief Connection to the game. Owned by the Engine.
@@ -110,6 +107,8 @@ namespace ENG
       ClockManager    m_eClock;
       /// @brief Manager of the CSV files.
       CSVManager      m_eCSV;
+      /// @brief Action map ("jump" -> keys); saved to config/input.json on exit if changed.
+      InputActions    m_eActions;
       /// @brief Debug UI (Dear ImGui, F1). Empty in Release (see DebugUI).
       DebugUI         m_debugUI;
   };

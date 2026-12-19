@@ -40,7 +40,7 @@ namespace ENG
     const size_t cellCount = static_cast<size_t>(layer.m_width) * static_cast<size_t>(layer.m_height);
     if (layer.m_tiles.size() != cellCount)
     {
-      LOG_ERROR(" | << TileMap: layer '" + layer.m_name + "' has " +
+      LOG_ERROR("TileMap: layer '" + layer.m_name + "' has " +
                 std::to_string(layer.m_tiles.size()) + " tiles, expected " + std::to_string(cellCount));
       tm.m_width = tm.m_height = 0;
       return tm;
@@ -65,14 +65,14 @@ namespace ENG
       if (!atlas.m_tilesById.contains(id))
       {
         if (missing.insert(id).second)
-          LOG_ERROR(" | << TileMap: atlas '" + atlas.m_name + "' has no tile with id " +
+          LOG_ERROR("TileMap: atlas '" + atlas.m_name + "' has no tile with id " +
                     std::to_string(id) + " (layer '" + layer.m_name + "')");
         continue;
       }
 
       if (tm.m_palette.size() >= static_cast<size_t>(std::numeric_limits<int16_t>::max()))
       {
-        LOG_ERROR(" | << TileMap: layer '" + layer.m_name + "' uses too many distinct tiles");
+        LOG_ERROR("TileMap: layer '" + layer.m_name + "' uses too many distinct tiles");
         break;
       }
 

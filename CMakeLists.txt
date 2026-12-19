@@ -21,6 +21,7 @@ FetchContent_Declare(
   SDL3
   GIT_REPOSITORY https://github.com/libsdl-org/SDL
   GIT_TAG release-3.4.4
+  SYSTEM
 )
 ### Confi for SDL3
 set(SDL3IMAGE_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
@@ -32,6 +33,7 @@ FetchContent_Declare(
     SDL3_mixer
     GIT_REPOSITORY https://github.com/libsdl-org/SDL_mixer.git
     GIT_TAG release-3.2.4
+    SYSTEM
 )
 set(SDLMIXER_VENDORED ON CACHE BOOL "" FORCE)
 ### | ------------------------------------------------- |
@@ -40,6 +42,7 @@ FetchContent_Declare(
     glm
     GIT_REPOSITORY https://github.com/g-truc/glm.git
     GIT_TAG 1.0.3
+    SYSTEM
 )
 set(GLM_BUILD_LIBRARY OFF CACHE BOOL "" FORCE)
 set(GLM_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -50,6 +53,7 @@ FetchContent_Declare(
   json
   GIT_REPOSITORY https://github.com/nlohmann/json
   GIT_TAG v3.12.0
+  SYSTEM
 )
 ### | ------------------------------------------------- |
 ### Dear ImGui (docking branch): debug UI only, see ENABLE_DEBUG_UI below.
@@ -85,49 +89,106 @@ if(ENABLE_DEBUG_UI)
     ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
     ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp
   )
-  target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+  target_include_directories(imgui SYSTEM PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
   target_link_libraries(imgui PUBLIC SDL3::SDL3)
 endif()
 ### | ------------------------------------------------- |
+### Targets
+###   AKEngine    static library: src/Engine + glad (no game code).
+###   AKImporters static library: src/Importers (Tiled -> MapData), uses AKEngine.
+###   Project_AK  the game executable: src/Main + src/Game.
+###   AKTests     unit tests (tests/), only with AK_BUILD_TESTS.
+### Sources are listed explicitly in each folder's CMakeLists.txt (no GLOB).
+option(ENABLE_SANITIZERS "Compile with ASan/UBSan in Debug (disable for Valgrind builds)" ON)
+option(AK_WARNINGS_AS_ERRORS "Treat compiler warnings as errors (the CI turns it on)" OFF)
+option(AK_BUILD_TESTS "Build the unit tests (AKTests, run with ctest)" ON)
+
+### Warnings and sanitizers for every target of this project (not for third-party code).
+function(ak_setup_target target)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /W4 /permissive-)
+    if(AK_WARNINGS_AS_ERRORS)
+      target_compile_options(${target} PRIVATE /WX)
+    endif()
+    if(ENABLE_SANITIZERS)
+      target_compile_options(${target} PRIVATE $<$<CONFIG:Debug>:/fsanitize=address>)
+    endif()
+  else()
+    target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra>)
+    if(AK_WARNINGS_AS_ERRORS)
+      target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Werror>)
+    endif()
+    if(ENABLE_SANITIZERS)
+      target_compile_options(${target} PRIVATE
+        $<$<CONFIG:Debug>:-fsanitize=address,undefined>
+        $<$<CONFIG:Debug>:-fno-omit-frame-pointer>
+        $<$<CONFIG:Debug>:-fno-sanitize-recover=all>
+      )
+      target_link_options(${target} PRIVATE $<$<CONFIG:Debug>:-fsanitize=address,undefined>)
+    endif()
+  endif()
+endfunction()
+if(MSVC AND ENABLE_SANITIZERS)
+  string(REPLACE "/RTC1" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+endif()
+
+add_library(AKEngine STATIC ${PROJECT_SOURCE_DIR}/external/glad/src/glad.c)
+add_library(AKImporters STATIC)
 add_executable(Project_AK)
 
 add_subdirectory(src)
 
-option(ENABLE_SANITIZERS "Compile with ASan/UBSan (disable for Valgrind builds)" ON)
-if(MSVC)
-  if(ENABLE_SANITIZERS)
-    target_compile_options(Project_AK PRIVATE
-      $<$<CONFIG:Debug>:/fsanitize=address>
-    )
-    string(REPLACE "/RTC1" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
-  endif()
-else()
-  if(ENABLE_SANITIZERS)
-    target_compile_options(Project_AK PRIVATE
-      $<$<CONFIG:Debug>:-fsanitize=address,undefined>
-      $<$<CONFIG:Debug>:-fno-omit-frame-pointer>
-      $<$<CONFIG:Debug>:-fno-sanitize-recover=all>
-    )
-    target_link_options(Project_AK PRIVATE
-      $<$<CONFIG:Debug>:-fsanitize=address,undefined>
-    )
-  endif()
-endif()
-message("-- Libraries linked: ")
-message("--   - « SDL3 »")
-message("--   - « SDL3 Image »")
-message("--   - « GLM »")
-message("--   - « nlohmann_json »")
-message("-- ")
-
-target_link_libraries(Project_AK PRIVATE SDL3::SDL3 SDL3_mixer::SDL3_mixer glm::glm nlohmann_json::nlohmann_json)
-
+target_include_directories(AKEngine PUBLIC ${PROJECT_SOURCE_DIR}/src)
+target_include_directories(AKEngine SYSTEM PUBLIC ${PROJECT_SOURCE_DIR}/external/glad/include)
+target_link_libraries(AKEngine PUBLIC SDL3::SDL3 SDL3_mixer::SDL3_mixer glm::glm nlohmann_json::nlohmann_json)
 ### Debug UI: AK_DEBUG_UI is only defined in Debug / RelWithDebInfo, so in Release
 ### ENG::DebugUI compiles to empty functions and nothing of ImGui is used.
 if(ENABLE_DEBUG_UI)
-  target_link_libraries(Project_AK PRIVATE imgui)
-  target_compile_definitions(Project_AK PRIVATE $<$<CONFIG:Debug,RelWithDebInfo>:AK_DEBUG_UI=1>)
+  target_link_libraries(AKEngine PUBLIC imgui)
+  target_compile_definitions(AKEngine PUBLIC $<$<CONFIG:Debug,RelWithDebInfo>:AK_DEBUG_UI=1>)
 endif()
+target_link_libraries(AKImporters PUBLIC AKEngine)
+target_link_libraries(Project_AK PRIVATE AKImporters AKEngine)
+
+foreach(t AKEngine AKImporters Project_AK)
+  ak_setup_target(${t})
+endforeach()
+
+message("-- Libraries linked: SDL3, SDL3_mixer, GLM, nlohmann_json")
+
+### Windows: copy SDL3.dll / SDL3_mixer.dll next to the executable so it runs from there.
+if(WIN32)
+  add_custom_command(TARGET Project_AK POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:Project_AK> $<TARGET_FILE_DIR:Project_AK>
+    COMMAND_EXPAND_LISTS)
+endif()
+
+### | ------------------------------------------------- |
+### Unit tests
+if(AK_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
+
+### | ------------------------------------------------- |
+### Source check: every .cpp under src/ and tests/ must be listed by a target.
+set(_ak_listed "")
+foreach(t AKEngine AKImporters Project_AK AKTests)
+  if(TARGET ${t})
+    get_target_property(_srcs ${t} SOURCES)
+    get_target_property(_dir ${t} SOURCE_DIR)
+    foreach(f IN LISTS _srcs)
+      cmake_path(ABSOLUTE_PATH f BASE_DIRECTORY ${_dir} NORMALIZE OUTPUT_VARIABLE f)
+      list(APPEND _ak_listed ${f})
+    endforeach()
+  endif()
+endforeach()
+file(GLOB_RECURSE _ak_all CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/*.cpp ${PROJECT_SOURCE_DIR}/tests/*.cpp)
+foreach(f IN LISTS _ak_all)
+  if(NOT f IN_LIST _ak_listed)
+    message(WARNING "${f} is not in any target: add it to the CMakeLists.txt of its folder.")
+  endif()
+endforeach()
 
 ### | ------------------------------------------------- |
 ## Copy foldets to Debug

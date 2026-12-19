@@ -82,13 +82,13 @@ namespace ENG
 
         if (Find(key))
         {
-          LOG_ERROR(" | << ComponentSerializers: key '" + key + "' already registered");
+          LOG_ERROR("ComponentSerializers: key '" + key + "' already registered");
           return;
         }
 
         if (IsRegistered(typeid(T)))
         {
-          LOG_ERROR(" | << ComponentSerializers: type of '" + key + "' already registered");
+          LOG_ERROR("ComponentSerializers: type of '" + key + "' already registered");
           return;
         }
 
@@ -112,7 +112,7 @@ namespace ENG
             }
             catch (const std::exception& e)
             {
-              LOG_ERROR(" | << ComponentSerializers: cannot load '" + key + "': " + e.what());
+              LOG_ERROR("ComponentSerializers: cannot load '" + key + "': " + e.what());
             }
           }});
       }

@@ -38,30 +38,30 @@ namespace ENG
 
   void Render::InitRenderContext(EngineConfig& eConfig)
   {
-    LOG_INFO(" | << Init Render context");
+    LOG_INFO("Init Render context");
     int amountDisplays=0;
     this->m_displayId = SDL_GetDisplays(&amountDisplays);
     if (!this->m_displayId || amountDisplays <= 0)
-      LOG_FATAL(" | << No displays found: " + std::string(SDL_GetError()));
-    LOG_INFO(" | << Amount of Displays: " + std::to_string(amountDisplays));
+      LOG_FATAL("No displays found: " + std::string(SDL_GetError()));
+    LOG_INFO("Amount of Displays: " + std::to_string(amountDisplays));
     this->m_display = SDL_GetCurrentDisplayMode(this->m_displayId[0]);
     if (!this->m_display)
-      LOG_FATAL(" | << SDL_GetCurrentDisplayMode failed: " + std::string(SDL_GetError()));
-    LOG_INFO(" | << Display size; Width: " +std::to_string(this->m_display->w) + " Height: "+std::to_string(this->m_display->h));
+      LOG_FATAL("SDL_GetCurrentDisplayMode failed: " + std::string(SDL_GetError()));
+    LOG_INFO("Display size; Width: " +std::to_string(this->m_display->w) + " Height: "+std::to_string(this->m_display->h));
     this->m_fullscreen = eConfig.m_eFullscreen;
     if (eConfig.m_canvasWidth > 0 && eConfig.m_canvasHeight > 0)
       m_canvasSize = {static_cast<float>(eConfig.m_canvasWidth),
                       static_cast<float>(eConfig.m_canvasHeight)};
     else
-      LOG_ERROR(" | << Invalid canvas size in eng.json, using 1920x1080");
+      LOG_ERROR("Invalid canvas size in eng.json, using 1920x1080");
     // Real window size (not the one requested in eng.json): the first scene is
     // laid out before the first frame, so it must already be correct here.
     UpdateWindowSize();
-    LOG_INFO(" | << Window size: " + std::to_string(static_cast<int>(m_windowsWidth)) + "x" +
+    LOG_INFO("Window size: " + std::to_string(static_cast<int>(m_windowsWidth)) + "x" +
              std::to_string(static_cast<int>(m_windowsHeight)) + ", canvas: " +
              std::to_string(static_cast<int>(m_canvasSize.x)) + "x" +
              std::to_string(static_cast<int>(m_canvasSize.y)));
-    LOG_INFO(" | << Creating BatchingContext");
+    LOG_INFO("Creating BatchingContext");
     m_batch.Init(); 
   }
   
@@ -83,7 +83,7 @@ namespace ENG
   {
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
-      LOG_FATAL(" | << SDL_Init failed: " + std::string(SDL_GetError()));
+      LOG_FATAL("SDL_Init failed: " + std::string(SDL_GetError()));
       return false;
     }
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
@@ -102,7 +102,7 @@ namespace ENG
     this->m_window = SDL_CreateWindow(config.m_title.c_str(), config.m_viewWidth, config.m_viewHeight, flags);
     if(!this->m_window)
     {
-      LOG_FATAL("| <<    Error creating Windows" + static_cast<std::string>(SDL_GetError()));
+      LOG_FATAL("Error creating the window: " + static_cast<std::string>(SDL_GetError()));
       return false;
     }
     
@@ -115,7 +115,7 @@ namespace ENG
     this->m_glContext = SDL_GL_CreateContext(this->m_window);
     if(!this->m_glContext)
     {
-      LOG_FATAL(" | <<   Error creating glContext" );
+      LOG_FATAL("  Error creating glContext" );
       return false;
     }
     SDL_GL_SetSwapInterval(1);
@@ -348,7 +348,7 @@ namespace ENG
     glNamedFramebufferTexture(m_viewFramebuffer, GL_COLOR_ATTACHMENT0, m_viewTexture, 0);
     if (glCheckNamedFramebufferStatus(m_viewFramebuffer, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
     {
-      LOG_ERROR(" | << Game view framebuffer is not complete; drawing on the window");
+      LOG_ERROR("Game view framebuffer is not complete; drawing on the window");
       DestroyGameViewTarget();
       m_gameView = false;
       return;

@@ -19,7 +19,7 @@ namespace ENG
     auto it = m_sfx.find(key);
     if (it == m_sfx.end())
     {
-      LOG_ERROR(" | << SFX not found >PlaySFX(): " + key);
+      LOG_ERROR("SFX not found >PlaySFX(): " + key);
       return;
     }
     auto& p = it->second;
@@ -36,7 +36,7 @@ namespace ENG
   {
     if (m_sfx.contains(key))
     {
-      // LOG_ERROR(" | << SFX cant load a sfx >LoadSFX(): " + key);
+      // LOG_ERROR("SFX cant load a sfx >LoadSFX(): " + key);
       return false;
     }
     auto pathComplete = Path::Get().AssetsPath / path;
@@ -44,7 +44,7 @@ namespace ENG
     auto audio = MIX_LoadAudio(this->m_mixer, pathComplete.string().c_str(), false);
     if (!audio)
     {
-      LOG_ERROR(std::string(" | << MIX_LoadAudio failed: ") + SDL_GetError());
+      LOG_ERROR(std::string("MIX_LoadAudio failed: ") + SDL_GetError());
       return false;
     }
     
@@ -52,7 +52,7 @@ namespace ENG
     p.m_audio = audio;
     p.m_maxTracksMemory = maxTracksMemory;
     m_sfx[key] = p;
-    LOG_INFO(" | <<    ->"+pathComplete.string());
+    LOG_INFO("   ->"+pathComplete.string());
     return true;
   }
 
@@ -61,7 +61,7 @@ namespace ENG
     auto it = m_sfx.find(key);
     if (it == m_sfx.end())
     {
-      LOG_ERROR(" | << SFX not found >GetVolume(): " + key);
+      LOG_ERROR("SFX not found >GetVolume(): " + key);
       return -1.0f;
     }
     return it->second.m_volume * 100.0f;
@@ -71,7 +71,7 @@ namespace ENG
   {
     m_masterVolume = std::clamp(volume, 0.0f, 100.0f) * 0.01f;
     if (m_mixer && !MIX_SetMixerGain(m_mixer, m_masterVolume))
-      LOG_ERROR(std::string(" | << MIX_SetMixerGain failed: ") + SDL_GetError());
+      LOG_ERROR(std::string("MIX_SetMixerGain failed: ") + SDL_GetError());
   }
 
   void SFXManager::SetVolume(const std::string& key, float volume)
@@ -79,7 +79,7 @@ namespace ENG
     auto it = m_sfx.find(key);
     if (it == m_sfx.end())
     {
-      LOG_ERROR(" | << SFX not found >SetVolume(): " + key);
+      LOG_ERROR("SFX not found >SetVolume(): " + key);
       return;
     }
 
@@ -91,7 +91,7 @@ namespace ENG
     for (auto* track : pool.m_tracksPool)
     {
       if (!MIX_SetTrackGain(track, pool.m_volume))
-        LOG_ERROR(std::string(" | << MIX_SetTrackGain failed: ") + SDL_GetError());
+        LOG_ERROR(std::string("MIX_SetTrackGain failed: ") + SDL_GetError());
     }
   }
 
@@ -105,7 +105,7 @@ namespace ENG
     auto it = m_sfx.find(key);
     if (it == m_sfx.end())
     {
-      LOG_ERROR(" | << SFX not found >UnloadSFX(): " + key);
+      LOG_ERROR("SFX not found >UnloadSFX(): " + key);
       return false;
     }
 
@@ -148,7 +148,7 @@ namespace ENG
       auto track = MIX_CreateTrack(this->m_mixer);
       if (!track)
       {
-        LOG_ERROR(std::string(" | << MIX_CreateTrack failed: ") + SDL_GetError());
+        LOG_ERROR(std::string("MIX_CreateTrack failed: ") + SDL_GetError());
         return nullptr;
       }
       MIX_SetTrackAudio(track, p.m_audio);

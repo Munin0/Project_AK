@@ -37,6 +37,23 @@ namespace ENG
     return !IsTextInputActive() && m_keys.IsPress(key);
   }
 
+  std::vector<SDL_Scancode> PollEvent::GetPressedKeys(void) const
+  {
+    if (IsTextInputActive())
+      return {};
+    const auto& pressed = m_keys.GetPressed();
+    return {pressed.begin(), pressed.end()};
+  }
+
+  std::vector<SDL_MouseButton> PollEvent::GetPressedMouseButtons(void) const
+  {
+    std::vector<SDL_MouseButton> out;
+    for (SDL_MouseButton b : m_mouse.GetPressed())
+      if (!m_consumedPress.contains(b))
+        out.push_back(b);
+    return out;
+  }
+
   bool PollEvent::IsKeyDown(SDL_Scancode key)
   {
     return !IsTextInputActive() && m_keys.IsDown(key);

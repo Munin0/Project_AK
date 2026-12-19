@@ -34,7 +34,7 @@ namespace ENG
   {
     if (!callback)
     {
-      LOG_ERROR(" | << TimerManager::After: no callback");
+      LOG_ERROR("TimerManager::After: no callback");
       return NULL_TIMER;
     }
     Entry e;
@@ -50,7 +50,7 @@ namespace ENG
   {
     if (!callback || interval <= 0.0f)
     {
-      LOG_ERROR(" | << TimerManager::Every: needs a callback and an interval > 0");
+      LOG_ERROR("TimerManager::Every: needs a callback and an interval > 0");
       return NULL_TIMER;
     }
     Entry e;
@@ -66,7 +66,7 @@ namespace ENG
   {
     if (!onStep)
     {
-      LOG_ERROR(" | << TimerManager::Tween: no step function");
+      LOG_ERROR("TimerManager::Tween: no step function");
       return NULL_TIMER;
     }
     Entry e;
@@ -91,7 +91,7 @@ namespace ENG
   {
     if (!onValue)
     {
-      LOG_ERROR(" | << TimerManager::TweenFloat: no value function");
+      LOG_ERROR("TimerManager::TweenFloat: no value function");
       return NULL_TIMER;
     }
     return Tween(duration,
@@ -104,7 +104,7 @@ namespace ENG
   {
     if (!onValue)
     {
-      LOG_ERROR(" | << TimerManager::TweenVec2: no value function");
+      LOG_ERROR("TimerManager::TweenVec2: no value function");
       return NULL_TIMER;
     }
     return Tween(duration,

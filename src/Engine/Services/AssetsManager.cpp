@@ -28,7 +28,7 @@ namespace ENG
     auto p = Path::Get().AssetsPath / path;
     if (m_mapImages.contains(keyName)) 
     {
-      LOG_ERROR(" | << mapImages contains: " + keyName);
+      LOG_ERROR("mapImages contains: " + keyName);
       return false;
     }
 

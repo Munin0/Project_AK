@@ -76,6 +76,8 @@ namespace ENG
 
       /// @brief Whether @p button went up in this frame.
       bool IsRelease(const T& button) const { return m_released.contains(button); }
+      /// @brief Every button that went down in this frame (e.g. to rebind a control).
+      const std::unordered_set<T>& GetPressed(void) const { return m_pressed; }
 
     private:
       std::unordered_set<T> m_down;       ///< Held down now.

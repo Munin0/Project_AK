@@ -38,7 +38,7 @@ namespace ENG
     }
     catch (const std::exception& e)
     {
-      LOG_ERROR(" | << CSV not loaded [" + key + "] " + p.string() + ": " + e.what());
+      LOG_ERROR("CSV not loaded [" + key + "] " + p.string() + ": " + e.what());
       return false;
     }
   }
@@ -48,7 +48,7 @@ namespace ENG
     auto it = m_csv.find(key);
     if (it == m_csv.end())
     {
-      LOG_ERROR(" | << CSV not found >GetDoc(): " + key);
+      LOG_ERROR("CSV not found >GetDoc(): " + key);
       return nullptr;
     }
     return it->second.get();
@@ -68,7 +68,7 @@ namespace ENG
     }
     catch (const std::exception&)
     {
-      LOG_ERROR(" | << Text not found, CSV '" + key + "': " + dialog + " / " + language);
+      LOG_ERROR("Text not found, CSV '" + key + "': " + dialog + " / " + language);
       return "##ERROR##";
     }
   }
@@ -97,7 +97,7 @@ namespace ENG
     catch (const std::exception& e)
     {
       // Unknown label or language: return nothing rather than a half-filled range.
-      LOG_ERROR(" | << Range invalid, CSV '" + key + "': " + from + " -> " + where + " (" + e.what() + ")");
+      LOG_ERROR("Range invalid, CSV '" + key + "': " + from + " -> " + where + " (" + e.what() + ")");
       dialogs.clear();
     }
     return dialogs;

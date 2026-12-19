@@ -1,4 +1,8 @@
-file(GLOB_RECURSE gl_cpp RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+# Explicit source list (no GLOB): a new .cpp must be added here; the configure step
+# warns about any .cpp under src/ that no target lists.
+target_sources(AKEngine PRIVATE
+  StbImpl.cpp
+)
 
-target_sources(Project_AK PRIVATE ${gl_cpp})
-
+# Third-party implementation: no warnings.
+set_source_files_properties(StbImpl.cpp TARGET_DIRECTORY AKEngine PROPERTIES COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/w>$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-w>")

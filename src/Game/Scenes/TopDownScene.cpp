@@ -2,7 +2,7 @@
 #include "TopDownScene.hpp"
 // | ------------------------------------ |
 #include "Engine/Component/Component.hpp"
-#include "Engine/Inputs/PollEvent.hpp"
+#include "Engine/Inputs/InputActions.hpp"
 #include "Engine/Map/MapData.hpp"
 #include "Engine/Map/MapLayerRules.hpp"
 #include "Engine/Object/Object.hpp"
@@ -19,7 +19,7 @@
 #include "Engine/Services/Services.hpp"
 #include "Engine/Utils/Log.hpp"
 // | ------------------------------------ |
-#include "SDL3/SDL_scancode.h"
+#include "Game/Input/GameActions.hpp"
 // | ------------------------------------ |
 #include <cmath>
 #include <memory>
@@ -66,7 +66,7 @@ namespace APP
     ENG::Render::Get().GetBatcher().SetCamera2D(m_camera.get());
 
     if (!BuildMap())
-      LOG_ERROR(" | << TopDownScene: cannot build the test map");
+      LOG_ERROR("TopDownScene: cannot build the test map");
 
     for (const ENG::Vector2& pos : {ENG::Vector2{96.0f, 80.0f}, ENG::Vector2{200.0f, 120.0f}, ENG::Vector2{300.0f, 200.0f}})
       SpawnBigCrate(pos);
@@ -97,15 +97,11 @@ namespace APP
   {
     (void)dt;
     ENG::DispatchPointer(m_pool);
-    auto& in = ENG::PollEvent::Get();
-    if (in.IsKeyPress(SDL_SCANCODE_BACKSPACE))
+    auto& in = ENG::Services::Actions();
+    if (in.IsPress(Action::BACK))
       ENG::Services::Scenes().SetPendingScene("MainMenu");
 
-    m_move = {0.0f, 0.0f};
-    if (in.IsKeyDown(SDL_SCANCODE_A) || in.IsKeyDown(SDL_SCANCODE_LEFT))  m_move.x -= 1.0f;
-    if (in.IsKeyDown(SDL_SCANCODE_D) || in.IsKeyDown(SDL_SCANCODE_RIGHT)) m_move.x += 1.0f;
-    if (in.IsKeyDown(SDL_SCANCODE_W) || in.IsKeyDown(SDL_SCANCODE_UP))    m_move.y -= 1.0f;
-    if (in.IsKeyDown(SDL_SCANCODE_S) || in.IsKeyDown(SDL_SCANCODE_DOWN))  m_move.y += 1.0f;
+    m_move = {in.GetAxis(Action::LEFT, Action::RIGHT), in.GetAxis(Action::UP, Action::DOWN)};
   }
 
   void TopDownScene::UpdateFixed(float dt)

@@ -62,7 +62,7 @@ namespace ENG
       /// @brief Color of the line.
       Color m_color;
       /// @brief Thickness of the line.
-      float m_thickness;
+      float m_thickness = 0.0f;
   };
 
   /**
@@ -162,7 +162,7 @@ namespace ENG
       Vector2 m_size;
 
       /// @brief Thickness of the outline.
-      float m_thickness;
+      float m_thickness = 0.0f;
 
       /// @brief Fill color.
       Color m_color;
@@ -243,7 +243,7 @@ namespace ENG
       float m_diameter = 0;
 
       /// @brief Thickness of the outline.
-      float m_thickness;
+      float m_thickness = 0.0f;
 
       /// @brief Position of the circle.
       Vector2 m_position;
@@ -302,7 +302,7 @@ namespace ENG
 
     private:
       /// @brief Thickness of the outline.
-      float m_thickness;
+      float m_thickness = 0.0f;
 
       /// @brief Points that define the triangle.
       Vector2 m_points[4];
@@ -407,7 +407,7 @@ namespace ENG
       int m_sides;
 
       /// @brief Thickness of the outline.
-      float m_thickness;
+      float m_thickness = 0.0f;
 
       /// @brief Position of the polygon.
       Vector2 m_position;

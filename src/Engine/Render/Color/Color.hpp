@@ -82,18 +82,6 @@ namespace ENG
         return glm::vec4{this->m_r, this->m_g, this->m_b, this->m_a};
       }
 
-      /**
-       * @brief Copy assignment.
-       *
-       * @param[in] color Color to copy from.
-       */
-      void operator=(const Color& color)
-      {
-        this->m_r = color.m_r;
-        this->m_g = color.m_g;
-        this->m_b = color.m_b;
-        this->m_a = color.m_a;
-      }
 
     public:
       /// @brief Red component, from 0.0 to 1.0.

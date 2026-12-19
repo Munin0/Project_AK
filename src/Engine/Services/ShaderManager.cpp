@@ -27,7 +27,7 @@ namespace ENG
     {
       if(it->second.first == frag && it->second.second == vert)
         return true;
-      LOG_ERROR(" | << Shader '" + idKey + "' not loaded: key already used by " + it->second.first +
+      LOG_ERROR("Shader '" + idKey + "' not loaded: key already used by " + it->second.first +
                 " / " + it->second.second);
       return false;
     }
@@ -37,7 +37,7 @@ namespace ENG
     const auto vSource = path.ReadFileString(path.ShadersPath / vert);
     if(!fSource || !vSource)
     {
-      LOG_ERROR(" | << Shader '" + idKey + "' not loaded: missing source file");
+      LOG_ERROR("Shader '" + idKey + "' not loaded: missing source file");
       return false;
     }
 
@@ -45,7 +45,7 @@ namespace ENG
     if(shader->GetProgram() == 0)
     {
       // Shader already logged the GL info log of the failed compile/link.
-      LOG_ERROR(" | << Shader '" + idKey + "' not loaded: compile/link failed");
+      LOG_ERROR("Shader '" + idKey + "' not loaded: compile/link failed");
       return false;
     }
     m_shaders[idKey] = std::move(shader);
@@ -59,7 +59,7 @@ namespace ENG
     auto files  = m_files.find(idKey);
     if (shader == m_shaders.end() || files == m_files.end())
     {
-      LOG_ERROR(" | << Shader '" + idKey + "' cannot be reloaded: not loaded");
+      LOG_ERROR("Shader '" + idKey + "' cannot be reloaded: not loaded");
       return false;
     }
 
@@ -71,10 +71,10 @@ namespace ENG
 
     if (!shader->second->Reload(*fSource, *vSource))
     {
-      LOG_ERROR(" | << Shader '" + idKey + "' not reloaded: compile/link failed, keeping the old one");
+      LOG_ERROR("Shader '" + idKey + "' not reloaded: compile/link failed, keeping the old one");
       return false;
     }
-    LOG_INFO(" | << Shader '" + idKey + "' reloaded");
+    LOG_INFO("Shader '" + idKey + "' reloaded");
     return true;
   }
 
@@ -115,7 +115,7 @@ namespace ENG
 
     if(it == m_shaders.end())
     {
-      LOG_ERROR(" | << Shader not found. [" + idKey + "]");
+      LOG_ERROR("Shader not found. [" + idKey + "]");
       b.SetMaterial(nullptr);
       return;
     }

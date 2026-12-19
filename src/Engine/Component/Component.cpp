@@ -220,7 +220,7 @@ namespace ENG
     if(auto* shader = Services::Shaders().Get(idKey))
       this->m_shader = shader;
     else
-      LOG_ERROR(" | << Shader not exist: " + idKey);
+      LOG_ERROR("Shader not exist: " + idKey);
   }
 
   Shader* IMaterial::GetShader() const

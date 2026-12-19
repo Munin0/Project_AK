@@ -24,7 +24,7 @@ namespace ENG
     if (layer.m_width != m_width || layer.m_height != m_height ||
         layer.m_tiles.size() != m_cells.size())
     {
-      LOG_ERROR(" | << CollisionGrid: layer '" + layer.m_name + "' does not match the grid size");
+      LOG_ERROR("CollisionGrid: layer '" + layer.m_name + "' does not match the grid size");
       return false;
     }
 

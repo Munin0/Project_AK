@@ -37,7 +37,7 @@ namespace ENG
   Object::Object(const std::string& name)
   {
     m_name = name;
-    LOG_INFO(" | << Object: " + m_name);
+    LOG_INFO("Object: " + m_name);
   }
 
   void Object::OnStart(void)
@@ -418,7 +418,7 @@ namespace ENG
       if (const ComponentSerializer* serializer = ComponentSerializers::Find(key))
         serializer->m_load(*this, j);
       else
-        LOG_ERROR(" | << Object '" + m_name + "': no serializer registered for '" + key + "'");
+        LOG_ERROR("Object '" + m_name + "': no serializer registered for '" + key + "'");
     }
   }
 
@@ -447,7 +447,7 @@ namespace ENG
       if (ComponentSerializers::IsRegistered(type) || ComponentSerializers::IsIgnored(type))
         return;
       if (warned.insert(type).second)
-        LOG_ERROR(" | << Object '" + m_name + "': component '" + TypeName(type) +
+        LOG_ERROR("Object '" + m_name + "': component '" + TypeName(type) +
                   "' is not saved (use ComponentSerializers::Register<T>() or Ignore<T>())");
     });
   }

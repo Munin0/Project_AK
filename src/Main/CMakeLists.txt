@@ -1,5 +1,5 @@
-target_include_directories(Project_AK PRIVATE 
-  ${PROJECT_SOURCE_DIR}/external/glad/include
+# Explicit source list (no GLOB): a new .cpp must be added here; the configure step
+# warns about any .cpp under src/ that no target lists.
+target_sources(Project_AK PRIVATE
+  main.cpp
 )
-
-target_sources(Project_AK PRIVATE main.cpp ${PROJECT_SOURCE_DIR}/external/glad/src/glad.c)

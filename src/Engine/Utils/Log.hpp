@@ -55,7 +55,8 @@ namespace ENG
    * It also keeps the last HISTORY_SIZE messages in memory (from the start
    * of the program), so a reader such as the debug UI console can show them;
    * it asks for the new ones with CopyEntriesSince(). Log() can be called
-   * from any thread.
+   * from any thread. Messages are written bare (`LOG_ERROR("Shader not found")`):
+   * the console adds PREFIX itself.
    *
    * Usage:
    * @code
@@ -92,6 +93,12 @@ namespace ENG
        * @warning A message with LogLevel::FATAL closes the engine.
        */
       void Log(LogLevel level, const std::string& message, const std::source_location& loc = std::source_location::current());
+
+      /**
+       * @brief Put before every INFO / DEBUG / ERROR message on the console (callers do
+       *        not write it). The history (CopyEntriesSince) keeps the bare message.
+       */
+      static constexpr const char* PREFIX = " | << ";
 
       /// @brief How many messages the history keeps; the oldest ones are dropped.
       static constexpr std::size_t HISTORY_SIZE = 2000;

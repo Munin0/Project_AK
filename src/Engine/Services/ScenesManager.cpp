@@ -21,7 +21,7 @@ namespace ENG
     auto id =scene->GetSceneID();
     if(m_scenesMap.contains(id))
     {
-      LOG_ERROR(" | << Scene already in the Manager");
+      LOG_ERROR("Scene already in the Manager");
       return;
     }
     m_scenesMap.emplace(id,std::move(scene));
@@ -34,13 +34,13 @@ namespace ENG
     auto it = m_scenesMap.find(id);
     if(it == m_scenesMap.end())
     {
-      LOG_ERROR(" | << Can't find the scene to destroy > DestroyScene: [ " + id + " ]");
+      LOG_ERROR("Can't find the scene to destroy > DestroyScene: [ " + id + " ]");
       return false;
     }
 
     if (it->second.get() == m_sceneCurrent)
     {
-      LOG_ERROR(" | << DestroyScene: can't destroy the current scene [ " + id + " ]");
+      LOG_ERROR("DestroyScene: can't destroy the current scene [ " + id + " ]");
       return false;
     }
 
@@ -79,14 +79,14 @@ namespace ENG
   { 
     if(!m_hasPending)
     {
-        LOG_ERROR(" | << ChangeScene called with no pending scene");
+        LOG_ERROR("ChangeScene called with no pending scene");
         return false;
     }
 
     auto it = m_scenesMap.find(m_pending);
     if(it == m_scenesMap.end())
     {
-      LOG_ERROR(" | << Scene is not in the Manager: ID[" + m_pending +"]");
+      LOG_ERROR("Scene is not in the Manager: ID[" + m_pending +"]");
       m_pending.clear();
       m_hasPending = false;
       return false;
@@ -117,7 +117,7 @@ namespace ENG
   {
     if(id == m_pending)
     {
-      LOG_INFO(" | << SetPendingScene: [ "+id+" ] equal to [ " + m_pending + " ].");
+      LOG_INFO("SetPendingScene: [ "+id+" ] equal to [ " + m_pending + " ].");
       return;
     }
     m_pending.clear();

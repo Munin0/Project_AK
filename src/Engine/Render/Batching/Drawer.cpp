@@ -91,7 +91,7 @@ namespace ENG
   {
     if(points.size() != 3)
     {
-      LOG_ERROR(" | << Size of the Vector is different of 3, need only 3 points for DrawTriangle");
+      LOG_ERROR("Size of the Vector is different of 3, need only 3 points for DrawTriangle");
       return;
     }
     DrawTriangle(points[0], points[1], points[2], color);
@@ -114,7 +114,7 @@ namespace ENG
   {
     if(points.size() < 3)
     {
-      LOG_ERROR(" | << Polygon needs >3 points to be drawed");
+      LOG_ERROR("Polygon needs >3 points to be drawed");
       return;
     }
     std::vector<glm::vec2> glPoints;
@@ -128,7 +128,7 @@ namespace ENG
   {
     if(points.size() < 2)
     {
-      LOG_ERROR(" | << Polygon outline needs at least 2 points to be drawed");
+      LOG_ERROR("Polygon outline needs at least 2 points to be drawed");
       return;
     }
     auto& b = Render::Get().GetBatcher();

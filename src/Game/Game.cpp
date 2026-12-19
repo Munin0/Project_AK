@@ -2,6 +2,7 @@
 #include "Game.hpp"
 // | ------------------------------------ |
 #include "Engine/Component/ComponentSerializers.hpp"
+#include "Engine/Inputs/InputActions.hpp"
 #include "Engine/Inputs/PollEvent.hpp"
 #include "Engine/Render/Batching/Drawer.hpp"
 #include "Engine/Render/Color/Color.hpp"
@@ -16,11 +17,11 @@
 // | ------------------------------------ |
 #include "Game/Components/Platformer.hpp"
 #include "Game/Components/Stats.hpp"
+#include "Game/Input/GameActions.hpp"
 #include "Game/Scenes/GameScene.hpp"
 #include "Game/Scenes/TopDownScene.hpp"
 #include "Game/Scenes/MainMenu.hpp"
 // | ------------------------------------ |
-#include "SDL3/SDL_scancode.h"
 // | ------------------------------------ |
 #include <memory>
 #include <string>
@@ -35,7 +36,7 @@ namespace APP
 
   void Game::OnInit(void)
   {
-    LOG_INFO(" | << Game application Init Successfully");
+    LOG_INFO("Game application Init Successfully");
 
     // Game components saved / loaded by the engine
     ENG::ComponentSerializers::Register<IStats>("stats");
@@ -47,6 +48,14 @@ namespace APP
     ENG::Services::Fonts().LoadFont(std::make_unique<ENG::Font>("Cabin"));
     ENG::Services::Fonts().LoadFont(std::make_unique<ENG::Font>("CabinItalic"));
     // Load All Atlas
+
+    // Controls: the engine prefab is already there; add this game's own actions in code,
+    // then the game's keys (config/actions.json; if it fails the code ones stay), then
+    // the player's (config/input.json, if they rebound something).
+    auto& actions = ENG::Services::Actions();
+    DefineGameActions(actions);
+    actions.LoadDefinitions();
+    actions.Load();
 
     // Texts (dialogs), by language column: "esp", "eng"
     ENG::Services::CSV().Load("Dialogs/dialog.csv", "Dialogs");
@@ -63,7 +72,7 @@ namespace APP
 
   void Game::OnDestroy(void)
   {
-    LOG_INFO(" | << Destroying Game, waiting...");
+    LOG_INFO("Destroying Game, waiting...");
     m_gameRunning = false;
   }
 
@@ -75,16 +84,12 @@ namespace APP
 
   void Game::OnInputs(float dt)
   {
-    auto& pollEvent  = ENG::PollEvent::Get();
-     
-    if(pollEvent.IsKeyPress(SDL_SCANCODE_ESCAPE))
-    {
+    // Through actions: false while a control is being rebound (Escape cancels it).
+    auto& actions = ENG::Services::Actions();
+    if (actions.IsPress(Action::QUIT))
       m_gameRunning = !m_gameRunning;
-    }
-    if(pollEvent.IsKeyPress(SDL_SCANCODE_F10))
-    {
+    if (actions.IsPress(Action::FULLSCREEN))
       ENG::Render::Get().ToggleFullscreen();
-    }
     // Aqui consume escena
     ENG::Services::Scenes().GetCurrent()->Inputs(dt);
   }
@@ -117,6 +122,7 @@ namespace APP
 
   void Game::OnRender(float dt)
   {
+    (void)dt;
     auto& b = ENG::Render::Get().GetBatcher();
     ENG::Services::Scenes().GetCurrent()->Render(b);
   }

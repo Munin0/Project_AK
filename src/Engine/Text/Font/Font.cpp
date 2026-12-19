@@ -33,14 +33,14 @@ namespace ENG
     m_texture = Services::Assets().GetTexture(fontName);
     if(!m_texture || !m_texture->IsValid())
     {
-      LOG_ERROR(" | << ERROR: ATLAS font texture failed to load" + pngPath.string());
+      LOG_ERROR("ERROR: ATLAS font texture failed to load" + pngPath.string());
       return false;
     }
 
     std::ifstream jsonFile(jsonPath);
     if(!jsonFile.is_open())
     {
-      LOG_ERROR(" | << ERROR: JSON file failed to load" + jsonPath.string());
+      LOG_ERROR("ERROR: JSON file failed to load" + jsonPath.string());
       return false;
     }
 
@@ -55,7 +55,7 @@ namespace ENG
     }
     catch (const nlohmann::json::exception& e)
     {
-      LOG_ERROR(" | << ERROR: Font JSON invalid (" + jsonPath.string() + "): " + std::string(e.what()));
+      LOG_ERROR("ERROR: Font JSON invalid (" + jsonPath.string() + "): " + std::string(e.what()));
       m_glyphs.clear();
       return false;
     }
@@ -65,7 +65,7 @@ namespace ENG
   {
     if (!j.contains("glyphs") || !j.contains("lineHeight"))
     {
-        LOG_ERROR(" | << ERROR: Font JSON missing required fields (glyphs/lineHeight)");
+        LOG_ERROR("ERROR: Font JSON missing required fields (glyphs/lineHeight)");
         return false;
     }
 
@@ -84,7 +84,7 @@ namespace ENG
         }
         catch (const std::exception&)
         {
-            LOG_ERROR(" | << ERROR: Invalid glyph codepoint key: " + key);
+            LOG_ERROR("ERROR: Invalid glyph codepoint key: " + key);
             continue;
         }
 
@@ -104,10 +104,10 @@ namespace ENG
     }
     if (m_glyphs.empty())
     {
-        LOG_ERROR(" | << ERROR: Font JSON parsed with zero glyphs");
+        LOG_ERROR("ERROR: Font JSON parsed with zero glyphs");
         return false;
     }
-    LOG_INFO(" | << Font loaded: " + m_fontName + " (" + std::to_string(m_glyphs.size()) + " glyphs)");
+    LOG_INFO("Font loaded: " + m_fontName + " (" + std::to_string(m_glyphs.size()) + " glyphs)");
     return true;
   }
 

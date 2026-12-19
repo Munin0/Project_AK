@@ -144,6 +144,15 @@ namespace ENG
        *         Always false while the text input is active.
        */
       bool IsKeyRelease(SDL_Scancode key);
+
+      /**
+       * @brief Keys that went down in this frame (any order); empty while text input
+       *        is active. For "press the new key" screens (InputActions rebinding).
+       */
+      std::vector<SDL_Scancode> GetPressedKeys(void) const;
+
+      /// @brief Mouse buttons pressed in this frame and not consumed (see GetPressedKeys()).
+      std::vector<SDL_MouseButton> GetPressedMouseButtons(void) const;
       /// @}
 
       /// @name Text input

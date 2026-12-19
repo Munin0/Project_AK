@@ -28,7 +28,7 @@ namespace ENG
     Clear();
     if (atlasKeys.empty())
     {
-      LOG_ERROR(" | << SceneMap::Load: no atlas keys given");
+      LOG_ERROR("SceneMap::Load: no atlas keys given");
       return false;
     }
 
@@ -48,7 +48,7 @@ namespace ENG
       const AtlasData* atlas = Services::Assets().GetAtlas(atlasKeys[keyIndex]);
       if (!atlas)
       {
-        LOG_ERROR(" | << SceneMap::Load: atlas '" + atlasKeys[keyIndex] + "' is not loaded (layer '" +
+        LOG_ERROR("SceneMap::Load: atlas '" + atlasKeys[keyIndex] + "' is not loaded (layer '" +
                   layer.m_name + "')");
         continue;
       }

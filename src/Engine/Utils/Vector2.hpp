@@ -104,13 +104,6 @@ namespace ENG
       {
         return glm::vec2{x, y};
       }
-      /**
-       * @brief Copy assignment.
-       *
-       * @param[in] vec Vector to copy from.
-       * @return Reference to this vector.
-       */
-      Vector2& operator=(const Vector2& vec) = default;
       /// @name Arithmetic operators (Vector2 with Vector2)
       /// @{
       /**

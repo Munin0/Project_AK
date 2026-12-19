@@ -46,11 +46,11 @@ namespace
     glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
     if (!success)
     {
-      LOG_ERROR(" |    >> Error with -" + std::string(name) + "- Shader: " + GetShaderLog(shader));
+      LOG_ERROR("  >> Error with -" + std::string(name) + "- Shader: " + GetShaderLog(shader));
       glDeleteShader(shader);
       return 0;
     }
-    LOG_INFO(" |    >> " + std::string(name) + " Shader compile successfully");
+    LOG_INFO("  >> " + std::string(name) + " Shader compile successfully");
     return shader;
   }
 }
@@ -64,14 +64,14 @@ namespace ENG
   {
     bool result = this->CompileShader();
     if(result)
-      LOG_INFO(" |    >> Shader program created successfully");
+      LOG_INFO("  >> Shader program created successfully");
     else
-      LOG_ERROR(" |    >> Shader program NOT created");
+      LOG_ERROR("  >> Shader program NOT created");
   }
 
   bool Shader::CompileShader(void)
   {
-    LOG_INFO(" | -- SHADER COMPILATION [" + std::to_string(s_countShaders) + "]");
+    LOG_INFO("-- SHADER COMPILATION [" + std::to_string(s_countShaders) + "]");
     m_vertex   = 0;
     m_fragment = 0;
     m_program  = glCreateProgram();
@@ -101,7 +101,7 @@ namespace ENG
       glAttachShader(m_program, m_vertex);
     }
     else
-      LOG_INFO(" |    >> Vertex is Empty");
+      LOG_INFO("  >> Vertex is Empty");
 
     if (!m_frag.empty())
     {
@@ -111,17 +111,17 @@ namespace ENG
       glAttachShader(m_program, m_fragment);
     }
     else
-      LOG_INFO(" |    >> Fragment is Empty");
+      LOG_INFO("  >> Fragment is Empty");
 
     glLinkProgram(m_program);
     GLint success = GL_FALSE;
     glGetProgramiv(m_program, GL_LINK_STATUS, &success);
     if (!success)
     {
-      LOG_ERROR(" |    >> Error with -Program- link: " + GetProgramLog(m_program));
+      LOG_ERROR("  >> Error with -Program- link: " + GetProgramLog(m_program));
       return fail();
     }
-    LOG_INFO(" |    >> Program linked successfully");
+    LOG_INFO("  >> Program linked successfully");
 
     deleteStages();
     ++s_countShaders;

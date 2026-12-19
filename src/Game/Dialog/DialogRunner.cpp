@@ -23,7 +23,7 @@ namespace APP
     std::vector<std::string> lines = ENG::Services::CSV().GetRangeText(language, from, to, csvKey);
     if (lines.empty())
     {
-      LOG_ERROR(" | << DialogRunner: no lines for '" + csvKey + "' " + from + " -> " + to);
+      LOG_ERROR("DialogRunner: no lines for '" + csvKey + "' " + from + " -> " + to);
       return false;
     }
     return Start(std::move(lines), from);
@@ -36,7 +36,7 @@ namespace APP
     ENG::Label* box = GetBox();
     if (!box)
     {
-      LOG_ERROR(" | << DialogRunner: no Label set (SetBox) or it was removed");
+      LOG_ERROR("DialogRunner: no Label set (SetBox) or it was removed");
       return false;
     }
 
@@ -105,7 +105,7 @@ namespace APP
     if (ENG::Label* box = GetBox())
       box->SetVisible(m_active);
     else
-      LOG_ERROR(" | << DialogRunner: object is not a Label in the pool");
+      LOG_ERROR("DialogRunner: object is not a Label in the pool");
   }
 
   void DialogRunner::ClearBox(void)

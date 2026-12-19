@@ -44,7 +44,7 @@ namespace ENG
     TimeMode    m_time  = TimeMode::Scaled;  ///< Game time (pause / scale) or real time.
     const void* m_owner = nullptr;           ///< See TimerOptions::m_owner.
     /// Called once after the last loop (not after Cancel, never for m_loops = 0).
-    std::function<void()> m_onComplete;
+    std::function<void()> m_onComplete = {};
   };
 
   /**

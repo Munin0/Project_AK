@@ -6,6 +6,26 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.08c
+
+`Alpha 0.08c | feature > Unit tests: AKTests target (tests/, doctest by FetchContent, run with ctest): physics, ObjectPool (deferred queue, lifecycle, Y order), EventQueue, InputActions (synthetic SDL events, rebinding, input.json, actions.json layers), Utf8 and collision helpers; no window or GL needed.`
+
+`Alpha 0.08c | change > CMake: the engine is the static library AKEngine (src/Engine + glad + stb implementation, moved to Engine/Extern/StbImpl.cpp), src/Importers is AKImporters, Project_AK links both. Explicit source lists in every CMakeLists.txt (no GLOB); configuring warns about any .cpp no target lists. -Wall -Wextra (/W4 on MSVC) on every own target, AK_WARNINGS_AS_ERRORS for -Werror, third-party headers as SYSTEM. On Windows the SDL DLLs are copied next to the executables.`
+
+`Alpha 0.08c | change > CI (.github/workflows/main.yml): Linux GCC Debug with ASan/UBSan and -Werror, Linux Clang Release with -Werror, Windows MSVC Release; all build the game and the tests and run ctest.`
+
+`Alpha 0.08c | change > Logger adds the " | << " prefix itself on the console (Logger::PREFIX); messages are written bare and the history keeps them clean.`
+
+`Alpha 0.08c | bug > Warnings fixed (GCC and Clang): Color and Vector2 had a user operator= (deprecated implicit copy), unused Engine::m_engineWidth/m_engineHeight removed, GLDebugCallback only built with the debug context, Geometry init lists out of order and m_thickness left uninitialized by some G* constructors (now 0), signed comparisons in GPolygon::Draw, unused parameters, TweenOptions::m_onComplete without initializer.`
+
+`Alpha 0.08c | feature > Action map: ENG::InputActions (Engine/Inputs/InputActions.hpp), a service (Services::Actions(), owned by the Engine). The game defines actions with default bindings (Define), each with up to MAX_BINDINGS (4) ENG::InputBinding (key scancode or mouse button; "Key:Space" / "Mouse:Left" in text, GetDisplayName for menus), and asks IsPress / IsDown / IsRelease(action) and GetAxis(negative, positive). Queries go through PollEvent (text input, debug UI capture and consumed clicks still apply); an unknown action is logged once and is false.`
+
+`Alpha 0.08c | feature > Rebinding and persistence: StartRebind(action, slot) takes the next key or mouse button nobody consumed (Escape cancels; InputActions::Update runs after OnInputs, so a click a button took is not used); while waiting and in the frame it ends, every action is false (IsCapturing). Bind / ClearBinding / ResetToDefaults / FindActionsUsing. Load() applies config/input.json over the defaults (missing file = nothing changed; undefined actions and bad entries are skipped and logged); Engine::OnSave writes it when IsDirty(). PollEvent::GetPressedKeys / GetPressedMouseButtons and ButtonSet::GetPressed added for it.`
+
+`Alpha 0.08c | feature > Layered defaults: ENG::ApplyActionPrefab (Engine/Inputs/ActionPrefab.hpp, names in ENG::ActionName) defines the engine's default actions (left, right, up, down, jump, interact, pause, confirm, cancel, fullscreen), applied by Engine::OnInit before the game, so controls work with no file. InputActions::LoadDefinitions reads the developer's config/actions.json (array of {name, label, keys, rebindable}): it replaces what it lists, defines new actions and sets the menu order; a missing or malformed file applies nothing (logged, the code keys stay), a bad key is skipped, an entry with only bad keys keeps its keys. Define takes a label and a rebindable flag (GetLabel, IsRebindable). The player's config/input.json still goes on top; ResetToDefaults goes back to code + actions.json.`
+
+`Alpha 0.08c | change > The game uses actions instead of keys: APP::DefineGameActions and the APP::Action names (Game/Input/GameActions.hpp) (the prefab ones plus slow_motion, back and quit in code); config/actions.json sets the game's keys (fullscreen on F10) and Spanish labels. GameScene, TopDownScene and Game::OnInputs ask for actions. The MainMenu options panel has a "Controles" section built from the rebindable actions (label and order from actions.json): a button per action that rebinds its first key and shows all its keys, plus "Restablecer controles".`
+
 ## Alpha 0.08b
 
 `Alpha 0.08b | feature > Depth order by Y: ObjectPool::SetLayerSort(layer, ENG::LayerSort::Y) orders the World objects of that draw layer by Object::GetSortY() (their feet: GetRenderPosition().y + the sort pivot; by default the bottom of the IBoundingBox, else of the sprite frame; Object::SetSortPivot / ResetSortPivot), lowest first, re-sorted on every Sort() with an insertion sort over the almost-sorted queue (RenderEntry::m_sortY). The shader no longer groups the objects of such a layer. RenderObjects and DispatchPointer follow that order.`

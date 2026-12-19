@@ -19,7 +19,7 @@ namespace ENG
     auto it = m_music.find(key);
     if (it == m_music.end())
     {
-      LOG_ERROR( " | << Can't found music >PlayMusic(): " + key);
+      LOG_ERROR( "Can't found music >PlayMusic(): " + key);
       return;
     }
     if (!m_current.empty())
@@ -34,7 +34,7 @@ namespace ENG
     auto it = m_music.find(key);
     if (it == m_music.end())
     {
-      LOG_ERROR( " | << Can't find music >StopMusic(): " + key);
+      LOG_ERROR( "Can't find music >StopMusic(): " + key);
       return;
     }
     auto p = it->second; 
@@ -45,7 +45,7 @@ namespace ENG
   {
     if (m_music.contains(key))
     {
-      // LOG_ERROR( " | << Can't load music, already loaded >LoadMusic(): " + key);
+      // LOG_ERROR( "Can't load music, already loaded >LoadMusic(): " + key);
       return false;
     }
 
@@ -54,21 +54,21 @@ namespace ENG
     mT.audio = MIX_LoadAudio(this->m_mixer, pathComplete.string().c_str(), false);
     if (!mT.audio)
     {
-      LOG_ERROR(std::string(" | << MIX_LoadAudio failed: ") + SDL_GetError());
+      LOG_ERROR(std::string("MIX_LoadAudio failed: ") + SDL_GetError());
       return false;
     }
     mT.options = options;
     mT.track = MIX_CreateTrack(m_mixer);
     if (!mT.track)
     {
-      LOG_ERROR(std::string(" | << MIX_CreateTrack failed: ") + SDL_GetError());
+      LOG_ERROR(std::string("MIX_CreateTrack failed: ") + SDL_GetError());
       MIX_DestroyAudio(mT.audio);
       return false;
     }
     MIX_SetTrackAudio(mT.track, mT.audio);
 
     m_music[key] = mT;
-    LOG_INFO(" | <<    ->"+pathComplete.string());
+    LOG_INFO("   ->"+pathComplete.string());
     return true;
   }
 
@@ -82,7 +82,7 @@ namespace ENG
     auto it = m_music.find(key);
     if (it == m_music.end())
     {
-      LOG_ERROR(" | << Can't find music >UnloadMusic(): " + key);
+      LOG_ERROR("Can't find music >UnloadMusic(): " + key);
       return false;
     }
 
@@ -103,7 +103,7 @@ namespace ENG
     auto it = m_music.find(key);
     if (it == m_music.end())
     {
-      LOG_ERROR(" | << Can't find music >GetVolume(): " + key);
+      LOG_ERROR("Can't find music >GetVolume(): " + key);
       return -1.0f;
     }
     return it->second.volume * 100.0f;
@@ -113,7 +113,7 @@ namespace ENG
   {
     m_masterVolume = std::clamp(volume, 0.0f, 100.0f) * 0.01f;
     if (m_mixer && !MIX_SetMixerGain(m_mixer, m_masterVolume))
-      LOG_ERROR(std::string(" | << MIX_SetMixerGain failed: ") + SDL_GetError());
+      LOG_ERROR(std::string("MIX_SetMixerGain failed: ") + SDL_GetError());
   }
 
   void MusicManager::SetVolume(const std::string& key, float volume)
@@ -121,7 +121,7 @@ namespace ENG
     auto it = m_music.find(key);
     if (it == m_music.end())
     {
-      LOG_ERROR(" | << Can't find music >SetVolume(): " + key);
+      LOG_ERROR("Can't find music >SetVolume(): " + key);
       return;
     }
 
@@ -129,7 +129,7 @@ namespace ENG
     auto& mT  = it->second;
     mT.volume = std::clamp(volume, 0.0f, 100.0f) * 0.01f;
     if (!MIX_SetTrackGain(mT.track, mT.volume))
-      LOG_ERROR(std::string(" | << MIX_SetTrackGain failed: ") + SDL_GetError());
+      LOG_ERROR(std::string("MIX_SetTrackGain failed: ") + SDL_GetError());
   }
 
   void MusicManager::Clear()

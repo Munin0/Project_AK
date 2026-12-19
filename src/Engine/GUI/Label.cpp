@@ -64,7 +64,7 @@ namespace ENG
         m_fontPosition = {(rect.x + rect.w / 2.0f) - (textSize.x / 2.0f), (rect.y + rect.h / 2.0f) + (textSize.y / 4.0f)};
         break;
       default:
-        LOG_ERROR(" | << Label: alignment not valid");
+        LOG_ERROR("Label: alignment not valid");
         break;
     }
   }

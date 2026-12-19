@@ -166,13 +166,13 @@ namespace ENG
     auto& render = Render::Get();
     if (!ImGui_ImplSDL3_InitForOpenGL(render.GetWindow(), render.GetGLContext()))
     {
-      LOG_ERROR(" | << DebugUI: ImGui SDL3 backend failed, debug UI disabled");
+      LOG_ERROR("DebugUI: ImGui SDL3 backend failed, debug UI disabled");
       ImGui::DestroyContext();
       return false;
     }
     if (!ImGui_ImplOpenGL3_Init("#version 460"))
     {
-      LOG_ERROR(" | << DebugUI: ImGui OpenGL3 backend failed, debug UI disabled");
+      LOG_ERROR("DebugUI: ImGui OpenGL3 backend failed, debug UI disabled");
       ImGui_ImplSDL3_Shutdown();
       ImGui::DestroyContext();
       return false;
@@ -180,7 +180,7 @@ namespace ENG
 
     PollEvent::Get().SetEventListener([this](const SDL_Event& event) { ProcessEvent(event); });
     m_initialized = true;
-    LOG_INFO(" | << DebugUI (Dear ImGui " + std::string(IMGUI_VERSION) + ") ready, F1 to show it");
+    LOG_INFO("DebugUI (Dear ImGui " + std::string(IMGUI_VERSION) + ") ready, F1 to show it");
     return true;
   }
 

@@ -141,7 +141,7 @@ namespace ENG
           // Insert by id, only one.
           if (region.m_id >= 0 && !data.m_tilesById.emplace(region.m_id, region).second)
           {
-            LOG_ERROR(" | << Atlas JSON: duplicated tile id (" +std::to_string(region.m_id) + ") in '" + tileName + "'");
+            LOG_ERROR("Atlas JSON: duplicated tile id (" +std::to_string(region.m_id) + ") in '" + tileName + "'");
           }
         }
       }

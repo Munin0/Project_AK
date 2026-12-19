@@ -27,12 +27,12 @@ namespace ENG
 
     m_path = p.AssetsPath / fontPath;
 
-    LOG_INFO( " | << M_PATH: " + m_path.string());
+    LOG_INFO( "M_PATH: " + m_path.string());
     m_buffer = LoadFontFile(m_path);
   
     if (m_buffer.empty())
     {
-      LOG_ERROR(" | << ERROR: Font buffer is empty, aborting BakerFont init: " + m_path.string());
+      LOG_ERROR("ERROR: Font buffer is empty, aborting BakerFont init: " + m_path.string());
       m_valid = false;
       return;
     }
@@ -40,7 +40,7 @@ namespace ENG
     stbtt_fontinfo info;
     if(!stbtt_InitFont(&info, m_buffer.data(), 0))
     {
-      LOG_ERROR(" | << ERROR: stbtt_InitFont have a issue");
+      LOG_ERROR("ERROR: stbtt_InitFont have a issue");
       return;
     }
     
@@ -55,7 +55,7 @@ namespace ENG
   {
     if (!m_valid)
     {
-      LOG_ERROR(" | << ERROR: BakerFont is not valid, aborting Bake()");
+      LOG_ERROR("ERROR: BakerFont is not valid, aborting Bake()");
       return false;
     }
 
@@ -64,7 +64,7 @@ namespace ENG
     stbtt_pack_context pc;
     if (!stbtt_PackBegin(&pc, m_bitmap.data(), m_bitmapWidth, m_bitmapHeight, 0, 1, nullptr))
     {
-      LOG_ERROR(" | << ERROR: stbtt_PackBegin failed");
+      LOG_ERROR("ERROR: stbtt_PackBegin failed");
       return false;
     }
 
@@ -91,7 +91,7 @@ namespace ENG
 
     if (result == 0)
     {
-      LOG_ERROR(" | << ERROR: Font atlas didn't fit, try a bigger bitmap size");
+      LOG_ERROR("ERROR: Font atlas didn't fit, try a bigger bitmap size");
       return false;
     }
 
@@ -131,7 +131,7 @@ namespace ENG
   {
     if (m_bitmap.empty() || m_glyphs.empty())
     {
-      LOG_ERROR(" | << ERROR: Nothing to save, call Bake() first");
+      LOG_ERROR("ERROR: Nothing to save, call Bake() first");
       return;
     }
 
@@ -151,7 +151,7 @@ namespace ENG
 
     if (!writeResult)
     {
-      LOG_ERROR(" | << ERROR: stbi_write_png failed for: " + pngPath.string());
+      LOG_ERROR("ERROR: stbi_write_png failed for: " + pngPath.string());
       return;
     }
 
@@ -184,7 +184,7 @@ namespace ENG
     if (!jsonFile.is_open())
 
     {
-      LOG_ERROR(" | << ERROR: Can't open JSON for writing: " + jsonPath.string());
+      LOG_ERROR("ERROR: Can't open JSON for writing: " + jsonPath.string());
       return;
     }
 
@@ -195,7 +195,7 @@ namespace ENG
   {
     std::ifstream file(path, std::ios::binary | std::ios::ate);
     if (!file.is_open()) {
-      LOG_ERROR(" | << ERROR: File can't be openned: " + path.string());
+      LOG_ERROR("ERROR: File can't be openned: " + path.string());
       return {};
     }
 
@@ -205,7 +205,7 @@ namespace ENG
     std::vector<unsigned char> buffer(size);
     if (!file.read(reinterpret_cast<char*>(buffer.data()), size))
     {
-      LOG_ERROR(" | << ERROR: File can't be cast to reinterpret_cast<char*> from unsigned char *. ");
+      LOG_ERROR("ERROR: File can't be cast to reinterpret_cast<char*> from unsigned char *. ");
       return {};
     }
 

@@ -113,7 +113,7 @@ namespace ENG
   {
     if (!obj)
     {
-      LOG_ERROR(" | << ObjectPool::Add with a null object");
+      LOG_ERROR("ObjectPool::Add with a null object");
       return NULL_ID;
     }
 
@@ -150,7 +150,7 @@ namespace ENG
   {
     if (m_pushing)
     {
-      LOG_ERROR(" | << ObjectPool::PushObjects called from an OnStart / OnDestroy; ignored");
+      LOG_ERROR("ObjectPool::PushObjects called from an OnStart / OnDestroy; ignored");
       return;
     }
     m_pushing = true;
@@ -185,7 +185,7 @@ namespace ENG
     }
 
     if (HasPending())
-      LOG_ERROR(" | << ObjectPool::PushObjects: OnStart / OnDestroy keep adding or removing objects after "
+      LOG_ERROR("ObjectPool::PushObjects: OnStart / OnDestroy keep adding or removing objects after "
                 + std::to_string(MAX_PUSH_PASSES) + " passes; the rest waits for the next push");
     m_pushing = false;
   }

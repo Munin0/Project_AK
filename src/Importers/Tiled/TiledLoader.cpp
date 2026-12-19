@@ -84,13 +84,13 @@ namespace IMP
 
       if (lj.contains("chunks"))
       {
-        LOG_ERROR(" | << TiledLoader: infinite maps are not supported (layer '" + layer.m_name +
+        LOG_ERROR("TiledLoader: infinite maps are not supported (layer '" + layer.m_name +
                   "' in " + ctx.m_path + ")");
         return;
       }
       if (!lj.contains("data") || !lj.at("data").is_array())
       {
-        LOG_ERROR(" | << TiledLoader: layer '" + layer.m_name + "' has no CSV/JSON data "
+        LOG_ERROR("TiledLoader: layer '" + layer.m_name + "' has no CSV/JSON data "
                   "(base64/compressed is not supported) in " + ctx.m_path);
         return;
       }
@@ -111,7 +111,7 @@ namespace IMP
           gid &= ~GID_FLAGS_MASK;
           if (!ctx.m_warnedFlip)
           {
-            LOG_INFO(" | << TiledLoader: flipped/rotated tiles are drawn unflipped (" + ctx.m_path + ")");
+            LOG_INFO("TiledLoader: flipped/rotated tiles are drawn unflipped (" + ctx.m_path + ")");
             ctx.m_warnedFlip = true;
           }
         }
@@ -129,7 +129,7 @@ namespace IMP
         {
           if (!warnedMixed)
           {
-            LOG_ERROR(" | << TiledLoader: layer '" + layer.m_name + "' mixes tilesets; only '" +
+            LOG_ERROR("TiledLoader: layer '" + layer.m_name + "' mixes tilesets; only '" +
                       out.m_tilesets[layerTileset].m_name + "' is kept (" + ctx.m_path + ")");
             warnedMixed = true;
           }
@@ -209,7 +209,7 @@ namespace IMP
 
       if (!j.contains("layers") || !j.at("layers").is_array())
       {
-        LOG_ERROR(" | << TiledLoader: " + mapPath + " is not a Tiled map (no \"layers\")");
+        LOG_ERROR("TiledLoader: " + mapPath + " is not a Tiled map (no \"layers\")");
         return std::nullopt;
       }
 
@@ -223,7 +223,7 @@ namespace IMP
       map.m_properties  = ReadProperties(j);
 
       if (j.value("orientation", std::string{"orthogonal"}) != "orthogonal" && map.m_orientation != ENG::TileOrientation::Isometric)
-        LOG_ERROR(" | << TiledLoader: unsupported orientation in " + mapPath + ", using orthogonal");
+        LOG_ERROR("TiledLoader: unsupported orientation in " + mapPath + ", using orthogonal");
 
       LoadContext ctx;
       ctx.m_path = mapPath;
@@ -248,7 +248,7 @@ namespace IMP
     }
     catch (const std::exception& e)
     {
-      LOG_ERROR(" | << TiledLoader: cannot read map " + mapPath + " - " + e.what());
+      LOG_ERROR("TiledLoader: cannot read map " + mapPath + " - " + e.what());
       return std::nullopt;
     }
   }

@@ -14,14 +14,6 @@
 #include <memory>
 #include <string>
 // | -------------------------------
-// STB Implementation 
-#define STB_IMAGE_IMPLEMENTATION
-#include "Engine/Extern/stb_image.h"
-#define STB_IMAGE_WRITE_IMPLEMENTATION
-#include "Engine/Extern/stb_image_write.h"
-#define STB_TRUETYPE_IMPLEMENTATION
-#include "Engine/Extern/stb_truetype.h"
-// | -------------------------------
 #if defined(__has_feature)
 #  if __has_feature(address_sanitizer)
 #    define AK_IS_ASAN 1
@@ -56,7 +48,7 @@ int main(void)
   std::ifstream f(path.ConfigPath / "eng.json");
   if(!f.is_open())
   {
-    LOG_ERROR(" | << CONFIGURATION for the engine doesn't exist [IN]: eng.json, using defaults");
+    LOG_ERROR("CONFIGURATION for the engine doesn't exist [IN]: eng.json, using defaults");
   }
   else
   {
@@ -68,7 +60,7 @@ int main(void)
     }
     catch(const nlohmann::json::exception& e)
     {
-      LOG_ERROR(" | << CONFIGURATION eng.json is not valid, using defaults: " + std::string(e.what()));
+      LOG_ERROR("CONFIGURATION eng.json is not valid, using defaults: " + std::string(e.what()));
     }
     f.close();
   }
@@ -76,7 +68,7 @@ int main(void)
   auto engine = std::make_unique<ENG::Engine>(config, std::make_unique<APP::Game>());
   // First configurations of the engine.
   if(!engine->OnInit())
-    LOG_FATAL(" | << Engine::OnInit failed");
+    LOG_FATAL("Engine::OnInit failed");
   // Engine running.
   engine->OnRun();
   // Engine saving all configurations.
@@ -86,7 +78,7 @@ int main(void)
   std::ofstream fOut(path.ConfigPath / "eng.json", std::ios::out | std::ios::trunc);
   if(!fOut.is_open())
   {
-    LOG_ERROR(" | << CONFIGURATION could not be written [OUT]: eng.json");
+    LOG_ERROR("CONFIGURATION could not be written [OUT]: eng.json");
   }
   else
   {
@@ -99,6 +91,6 @@ int main(void)
   // Reset the engine to destroy everything.
   engine.reset();
   // Out
-  LOG_INFO(" | Engine Out, cya.");
+  LOG_INFO("Engine Out, cya.");
   return 0;
 }

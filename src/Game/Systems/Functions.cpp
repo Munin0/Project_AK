@@ -18,7 +18,7 @@ namespace APP
     auto* idScene = std::any_cast<std::string>(&data);
     if(!idScene)
     {
-      LOG_ERROR(" | << Button: expected std::string, got " + std::string(data.type().name()));
+      LOG_ERROR("Button: expected std::string, got " + std::string(data.type().name()));
       return;
     }
     ENG::Services::Scenes().SetPendingScene(*idScene);

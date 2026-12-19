@@ -23,14 +23,14 @@ namespace ENG
     : Object{"Line " + std::to_string(s_amountGeometries)}, m_pStart(x, y), m_pEnd(xw, yh), m_color(c)
   {
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Line created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Line created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
 
   GLine::GLine(const Vector2& start, const Vector2& end, const Color& c, float thickness)
     : Object{"Line " + std::to_string(s_amountGeometries)}, m_pStart(start), m_pEnd(end), m_color(c), m_thickness(thickness)
   {
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Line created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Line created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
 
   void GLine::Draw(Batch& b) const
@@ -59,45 +59,45 @@ namespace ENG
 
   /// Rectangle part
   GRectangle::GRectangle(float x, float y, float w, float h, const Color& c)
-    : Object("Rectangle " + std::to_string(s_amountGeometries)), m_size(w,h), m_position(x,y), m_color(c), m_lineColor(c)
+    : Object("Rectangle " + std::to_string(s_amountGeometries)), m_position(x,y), m_size(w,h), m_color(c), m_lineColor(c)
   { 
     SetPosition(x,y);
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Rectangle created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Rectangle created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
   GRectangle::GRectangle(float x, float y, float w, float h, const Color& c, const Color& outColor, float thickness)
-    : Object{"Rectangle " + std::to_string(s_amountGeometries)}, m_position(x,y),m_size(w,h),m_color(c), m_lineColor(outColor), m_thickness{thickness}
+    : Object{"Rectangle " + std::to_string(s_amountGeometries)}, m_position(x,y), m_size(w,h), m_thickness{thickness}, m_color(c), m_lineColor(outColor)
   { 
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Rectangle created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Rectangle created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
 
   GRectangle::GRectangle(float xy, float wh, const Color& c)
-    : Object{"Rectangle " + std::to_string(s_amountGeometries)}, m_size(wh, wh), m_position(xy,xy), m_color(c), m_lineColor(c)
+    : Object{"Rectangle " + std::to_string(s_amountGeometries)}, m_position(xy,xy), m_size(wh, wh), m_color(c), m_lineColor(c)
   {
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Rectangle created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Rectangle created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
 
   GRectangle::GRectangle(float xy, float wh, const Color& c, const Color& outColor, float thickness)
-    : Object{"Rectangle " + std::to_string(s_amountGeometries)}, m_size(wh,wh), m_position(xy,xy), m_color(c), m_lineColor(outColor), m_thickness{thickness}
+    : Object{"Rectangle " + std::to_string(s_amountGeometries)}, m_position(xy,xy), m_size(wh,wh), m_thickness{thickness}, m_color(c), m_lineColor(outColor)
   {
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Rectangle created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Rectangle created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
 
   GRectangle::GRectangle(const Vector2& position, const Vector2& size, const Color& c)
-    : Object{"Rectangle " + std::to_string(s_amountGeometries)}, m_size(size), m_position(position), m_color{c}, m_lineColor{c} 
+    : Object{"Rectangle " + std::to_string(s_amountGeometries)}, m_position(position), m_size(size), m_color{c}, m_lineColor{c}
   {
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Rectangle created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Rectangle created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
 
   GRectangle::GRectangle(const Vector2& position, const Vector2& size, const Color& c, const Color& outColor, float thickness)
-    : Object{"Rectangle " + std::to_string(s_amountGeometries)}, m_size(size), m_position(position), m_color{c}, m_lineColor{outColor}, m_thickness{thickness}
+    : Object{"Rectangle " + std::to_string(s_amountGeometries)}, m_position(position), m_size(size), m_thickness{thickness}, m_color{c}, m_lineColor{outColor}
   {
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Rectangle created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Rectangle created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
 
   void GRectangle::Draw(Batch& b) const
@@ -135,34 +135,35 @@ namespace ENG
 
   void GRectangle::Update(float dt)
   {
+    (void)dt;
   }
 
   /// Circle part
   GCircle::GCircle(float x, float y, float diameter, const Color& color)
-    : Object{"Circle " + std::to_string(s_amountGeometries)}, m_position(x, y), m_diameter{diameter}, m_color{color}
+    : Object{"Circle " + std::to_string(s_amountGeometries)}, m_diameter{diameter}, m_position(x, y), m_color{color}
   {
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Circle created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Circle created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
 
   GCircle::GCircle(float x, float y, float diameter, const Color& color, const Color& outLine, float thickness)
-    : Object{"Circle " + std::to_string(s_amountGeometries)}, m_position{x, y}, m_diameter{diameter}, m_color{color}, m_lineColor{outLine}, m_thickness{thickness}
+    : Object{"Circle " + std::to_string(s_amountGeometries)}, m_diameter{diameter}, m_thickness{thickness}, m_position{x, y}, m_color{color}, m_lineColor{outLine}
   {
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Circle created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Circle created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
 
   GCircle::GCircle(const Vector2& position, float diameter, const Color& color)
-    : Object{"Circle " + std::to_string(s_amountGeometries)}, m_position{position}, m_diameter{diameter}, m_color{color}
+    : Object{"Circle " + std::to_string(s_amountGeometries)}, m_diameter{diameter}, m_position{position}, m_color{color}
   {
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Circle created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Circle created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
   GCircle::GCircle(const Vector2& position, float diameter, const Color& color, const Color& outLine, float thickness)
-    : Object{"Circle " + std::to_string(s_amountGeometries)}, m_position{position}, m_diameter{diameter}, m_color{color}, m_lineColor{outLine}, m_thickness{thickness}
+    : Object{"Circle " + std::to_string(s_amountGeometries)}, m_diameter{diameter}, m_thickness{thickness}, m_position{position}, m_color{color}, m_lineColor{outLine}
   {
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Circle created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Circle created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
 
   void GCircle::Draw(Batch& b) const
@@ -203,18 +204,18 @@ namespace ENG
     m_points[2] = c;
 
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Triangle created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Triangle created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
   
   GTriangle::GTriangle(const Vector2& a, const Vector2& b, const Vector2& c, const Color& color, const Color& outline, float thickness)
-    : Object{"Triangle " + std::to_string(s_amountGeometries)}, m_color(color), m_outline{outline}, m_thickness{thickness}
+    : Object{"Triangle " + std::to_string(s_amountGeometries)}, m_thickness{thickness}, m_color(color), m_outline{outline}
   {
     m_points[0] = a;
     m_points[1] = b;
     m_points[2] = c;
 
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Triangle created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Triangle created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
 
   void GTriangle::Draw(Batch& b) const 
@@ -254,7 +255,7 @@ namespace ENG
 
   // Polygon part
   GPolygon::GPolygon(float x, float y, int sides, const Color& color, float thickness)
-    : Object{"Polygon " + std::to_string(s_amountGeometries)}, m_position(x,y), m_sides(sides), m_color(color), m_outline(color), m_thickness(thickness)
+    : Object{"Polygon " + std::to_string(s_amountGeometries)}, m_sides(sides), m_thickness(thickness), m_position(x,y), m_color(color), m_outline(color)
   {
     if(sides < 0)
     {
@@ -263,11 +264,11 @@ namespace ENG
     m_poolPoints.reserve(sides); 
 
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Polygon created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Polygon created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
 
   GPolygon::GPolygon(const Vector2& position, int sides, const Color& color, float thickness)
-    : Object{"Polygon " + std::to_string(s_amountGeometries)}, m_position(position), m_sides(sides), m_color(color), m_outline(color), m_thickness(thickness)
+    : Object{"Polygon " + std::to_string(s_amountGeometries)}, m_sides(sides), m_thickness(thickness), m_position(position), m_color(color), m_outline(color)
   {
     if(sides < 0)
     {
@@ -276,11 +277,11 @@ namespace ENG
     m_poolPoints.reserve(sides); 
 
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Polygon created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Polygon created, AmountGeometries " + std::to_string(s_amountGeometries));
   }
 
   GPolygon::GPolygon(const Vector2& position, int sides, const Color& color, const Color& outline,  float thickness)
-    : Object{"Polygon " + std::to_string(s_amountGeometries)}, m_position{position}, m_sides(sides), m_color(color), m_outline{outline}, m_thickness {thickness}
+    : Object{"Polygon " + std::to_string(s_amountGeometries)}, m_sides(sides), m_thickness {thickness}, m_position{position}, m_color(color), m_outline{outline}
   {
     if(m_sides < 0)
     {
@@ -289,12 +290,12 @@ namespace ENG
     m_poolPoints.reserve(m_sides + 1); 
 
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Polygon created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Polygon created, AmountGeometries " + std::to_string(s_amountGeometries));
 
   }
 
   GPolygon::GPolygon(float x, float y, int sides, const Color& color, const Color& outline,  float thickness)
-    : Object{"Polygon " + std::to_string(s_amountGeometries)}, m_position{x,y}, m_sides(sides), m_color(color), m_outline{outline}, m_thickness {thickness}
+    : Object{"Polygon " + std::to_string(s_amountGeometries)}, m_sides(sides), m_thickness {thickness}, m_position{x,y}, m_color(color), m_outline{outline}
   {
     if(m_sides < 0)
     {
@@ -303,7 +304,7 @@ namespace ENG
     m_poolPoints.reserve(m_sides + 1); 
 
     s_amountGeometries ++;
-    LOG_INFO(" | << Object: Polygon created, AmountGeometries " + std::to_string(s_amountGeometries));
+    LOG_INFO("Object: Polygon created, AmountGeometries " + std::to_string(s_amountGeometries));
 
   }
 
@@ -348,12 +349,12 @@ namespace ENG
 
     std::vector<glm::vec2> points = m_poolPoints;
 
-    if(points.size() < m_sides+1)
+    if(points.size() < static_cast<size_t>(m_sides) + 1)
     {
       points.push_back(points[0]);
     }
 
-    for(int i=0; i<points.size()-1; i++)
+    for(size_t i=0; i+1<points.size(); i++)
     {
       glm::vec2 point = {points[i].x, points[i].y};
       glm::vec2 pointNext = {points[i+1].x, points[i+1].y};
