@@ -196,6 +196,18 @@ namespace ENG
     return {0.0f,0.0f};
   }
   
+  float Object::GetSortY() const
+  {
+    float pivot = 0.0f;
+    if (m_hasSortPivot)
+      pivot = m_sortPivot;
+    else if (const auto* box = GetComponent<IBoundingBox>())
+      pivot = box->GetOffset().y + box->GetSize().y;
+    else
+      pivot = GetSizeSprite().y;
+    return GetRenderPosition().y + pivot;
+  }
+
   /// Serialization
   ObjectState Object::Save() 
   {

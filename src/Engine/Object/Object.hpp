@@ -454,6 +454,26 @@ namespace ENG
       Vector2 GetSizeSprite(void) const;
 
       /**
+       * @brief Y used to order the object on a LayerSort::Y layer (its "feet").
+       *
+       * GetRenderPosition().y + the sort pivot: the one given with SetSortPivot() or, by
+       * default, the bottom of the IBoundingBox (offset + height), else the bottom of
+       * the sprite frame (GetSizeSprite().y), else 0.
+       */
+      float GetSortY(void) const;
+
+      /**
+       * @brief Distance from the position (top-left) down to the line used to order the
+       *        object on a LayerSort::Y layer, e.g. the feet of a tall sprite.
+       *
+       * @param[in] pivotY World units below the position.
+       */
+      void SetSortPivot(float pivotY) { m_sortPivot = pivotY; m_hasSortPivot = true; }
+
+      /// @brief Back to the default sort pivot (see GetSortY()).
+      void ResetSortPivot(void) { m_hasSortPivot = false; }
+
+      /**
        * @brief Sets the layer of the object.
        *
        * @param[in] layer New layer.
@@ -630,6 +650,8 @@ namespace ENG
 
       /// @brief Effect mode
       int m_effectMode = 0;
+      float m_sortPivot    = 0.0f;    ///< SetSortPivot(); used when m_hasSortPivot.
+      bool  m_hasSortPivot = false;   ///< false: default pivot (see GetSortY()).
 
       /// @brief Transform of the object (position, velocity, etc.).
       ITransform m_transform;

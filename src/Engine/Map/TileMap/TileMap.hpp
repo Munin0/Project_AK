@@ -26,6 +26,20 @@ namespace ENG
   };
 
   /**
+   * @brief One visible tile ready to draw, with the Y it is ordered by
+   *        (TileMap::CollectVisible(), used by ENG::RenderLayers() on LayerSort::Y layers).
+   */
+  struct TileDraw
+  {
+    float                   m_sortY;       ///< Bottom of the cell (its "feet"), world units.
+    glm::vec2               m_pos;         ///< Where it is drawn.
+    glm::vec2               m_size;        ///< Drawn size.
+    const TilePaletteEntry* m_entry;       ///< UVs (owned by the TileMap; valid while it lives).
+    int                     m_atlasLayer;  ///< TextureArray layer of the atlas.
+    bool                    m_isometric;   ///< Drawn with Batch::DrawAtlasIsometric.
+  };
+
+  /**
    * @brief A drawable layer of tiles.
    *
    * A TileMap only knows how to draw a grid of atlas tiles. It is built
@@ -74,6 +88,21 @@ namespace ENG
        */
       void Render(Batch& b) const;
 
+      /**
+       * @brief Appends the tiles inside @p view to @p out, in painter's order, each with
+       *        the Y of the bottom of its cell (see TileDraw).
+       *
+       * @param[in]     view Visible world area (Camera2D::GetRectCamera()).
+       * @param[in,out] out  Where the tiles are appended (not cleared).
+       */
+      void CollectVisible(const Rectangle& view, std::vector<TileDraw>& out) const;
+
+      /// @brief Draws one tile collected by CollectVisible().
+      static void DrawTile(Batch& b, const TileDraw& tile);
+
+      /// @brief The visible world area for @p b: its camera's rectangle, or the canvas view.
+      static Rectangle GetView(const Batch& b);
+
       /// @brief Sets the world position of the map origin.
       void SetPosition(const Vector2& pos) { m_position = pos; }
       /// @brief Returns the world position of the map origin.
@@ -94,8 +123,9 @@ namespace ENG
       TileOrientation GetOrientation(void) const { return m_orientation; }
 
     private:
-      void RenderIsometric(Batch& b, const Rectangle& view) const;
-      void RenderOrthogonal(Batch& b, const Rectangle& view) const;
+      /// @brief Calls @p fn(TileDraw) for every tile inside @p view, in painter's order.
+      template <typename F>
+      void ForEachVisible(const Rectangle& view, F&& fn) const;
       glm::vec2 GridToScreen(int col, int row) const;
 
     private:

@@ -10,6 +10,21 @@
 namespace ENG
 {
   /**
+   * @brief How the objects of one draw layer are ordered (ObjectPool::SetLayerSort()).
+   *
+   * - Default: by render space, then shader, then ObjectID (fewest flushes).
+   * - Y:       World objects by Object::GetSortY() (their feet), lowest first, so what
+   *            is lower on screen is drawn in front (top-down, RPG, isometric). The
+   *            shader no longer groups them. Tiles of a SceneMap on that layer are
+   *            interleaved by the same rule (ENG::RenderLayers()).
+   */
+  enum class LayerSort : uint8_t
+  {
+    Default,
+    Y
+  };
+
+  /**
    * @brief Entry of a render list: what to draw, on which layer and with
    *        which shader.
    *
@@ -31,5 +46,8 @@ namespace ENG
 
     /// @brief Shader used to draw the object. Not owned by the entry.
     Shader* m_shader;
+
+    /// @brief Object::GetSortY() when the queue was last sorted (LayerSort::Y layers only).
+    float m_sortY = 0.0f;
   };
 }

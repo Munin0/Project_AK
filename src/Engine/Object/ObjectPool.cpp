@@ -57,7 +57,56 @@ namespace ENG
       });
       m_sortedQueue = true;
     }
+
+    // | LayerSort::Y: the World objects of those layers move, so their range of the
+    // queue is re-sorted by feet every call. The queue is already almost in order
+    // from the last call, so the insertion sort is close to linear.
+    if (HasYSortLayers())
+    {
+      const std::size_t count = m_renderQueue.size();
+      std::size_t i = 0;
+      while (i < count)
+      {
+        const RenderEntry& first = m_renderQueue[i];
+        std::size_t end = i + 1;
+        while (end < count && m_renderQueue[end].m_layer == first.m_layer && m_renderQueue[end].m_space == first.m_space)
+          ++end;
+
+        if (first.m_space == RenderSpace::World && m_layerSort[first.m_layer] == LayerSort::Y)
+        {
+          for (std::size_t k = i; k < end; ++k)
+          {
+            const Object* obj = Find(m_renderQueue[k].m_id);
+            m_renderQueue[k].m_sortY = obj ? obj->GetSortY() : 0.0f;
+          }
+          auto before = [](const RenderEntry& a, const RenderEntry& b)
+          {
+            return a.m_sortY != b.m_sortY ? a.m_sortY < b.m_sortY : a.m_id < b.m_id;
+          };
+          for (std::size_t k = i + 1; k < end; ++k)
+          {
+            RenderEntry moving = m_renderQueue[k];
+            std::size_t j = k;
+            while (j > i && before(moving, m_renderQueue[j - 1]))
+            {
+              m_renderQueue[j] = m_renderQueue[j - 1];
+              --j;
+            }
+            m_renderQueue[j] = moving;
+          }
+        }
+        i = end;
+      }
+    }
     return m_renderQueue;
+  }
+
+  bool ObjectPool::HasYSortLayers() const
+  {
+    for (LayerSort s : m_layerSort)
+      if (s == LayerSort::Y)
+        return true;
+    return false;
   }
 
   ObjectID ObjectPool::Add(std::unique_ptr<Object> obj)

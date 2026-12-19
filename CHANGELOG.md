@@ -6,6 +6,14 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.08b
+
+`Alpha 0.08b | feature > Depth order by Y: ObjectPool::SetLayerSort(layer, ENG::LayerSort::Y) orders the World objects of that draw layer by Object::GetSortY() (their feet: GetRenderPosition().y + the sort pivot; by default the bottom of the IBoundingBox, else of the sprite frame; Object::SetSortPivot / ResetSortPivot), lowest first, re-sorted on every Sort() with an insertion sort over the almost-sorted queue (RenderEntry::m_sortY). The shader no longer groups the objects of such a layer. RenderObjects and DispatchPointer follow that order.`
+
+`Alpha 0.08b | feature > ENG::RenderLayers(pool, map, b, min, max) (Engine/Render/RenderLayers.hpp): draws the tile maps and the objects layer by layer; on a LayerSort::Y layer it merges the visible tiles (bottom of the cell / diamond) and the World objects by their feet (an object in front on a tie), so a character walks in front of and behind the same tile. TileMap::CollectVisible / DrawTile / GetView and the TileDraw struct; TileMap::Render now shares one visible-tile walk (ForEachVisible) for orthogonal and isometric maps.`
+
+`Alpha 0.08b | feature > TopDownScene (Game/Scenes/TopDownScene.*): top-down test of the Y order, reached from the F1 Scene panel. Its map is built in code as MapData (no editor): a ground layer and a "Props" layer of bushes and rocks on the Y-sorted LAYER_WORLD, big crates (sprite scale 2) and a player that moves in 4 directions.`
+
 ## Alpha 0.08
 
 `Alpha 0.08 | feature > Event queue: ENG::EventQueue (Engine/Events/EventQueue.hpp) for what happened in the game (observer pattern). Events are plain structs; Subscribe<E>(callback) returns an ENG::Subscription (RAII, move-only: unsubscribes when destroyed or Reset(), safe from inside its own callback and after the queue is gone); Publish(event) only queues a copy and Dispatch() delivers them in publish order (any type), each to its subscribers in subscribe order. Events published by a callback are delivered in a later pass of the same Dispatch(), at most MAX_DISPATCH_PASSES (8); the rest waits for the next frame and an error is logged once. Pending events of each type live in a vector that keeps its memory, so a steady stream does not allocate.`

@@ -17,6 +17,7 @@
 #include "Game/Components/Platformer.hpp"
 #include "Game/Components/Stats.hpp"
 #include "Game/Scenes/GameScene.hpp"
+#include "Game/Scenes/TopDownScene.hpp"
 #include "Game/Scenes/MainMenu.hpp"
 // | ------------------------------------ |
 #include "SDL3/SDL_scancode.h"
@@ -55,6 +56,7 @@ namespace APP
     // Adding Scenes (the first one added is the starting scene)
     ENG::Services::Scenes().AddScene(std::make_unique<MainMenu>("MainMenu"));
     ENG::Services::Scenes().AddScene(std::make_unique<GameScene>("GameScene"));
+    ENG::Services::Scenes().AddScene(std::make_unique<TopDownScene>("TopDownScene"));
     // Start first scene
     ENG::Services::Scenes().GetCurrent()->Init();
   }

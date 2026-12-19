@@ -5,7 +5,9 @@
 #include "Engine/Object/ObjectID.hpp"
 #include "Engine/Render/Batching/RenderEntry.hpp"
 // | ------------------------------------ |
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -198,6 +200,26 @@ namespace ENG
       }
 
       /**
+       * @brief How the objects of draw layer @p layer are ordered (see LayerSort).
+       *
+       * With LayerSort::Y, Sort() orders the World objects of that layer by
+       * Object::GetSortY() on every call (they move), lowest first; ties keep the
+       * ObjectID order. The pointer (DispatchPointer) follows the same order.
+       *
+       * @code
+       * m_pool.SetLayerSort(LAYER_WORLD, ENG::LayerSort::Y);   // top-down: feet decide
+       * @endcode
+       */
+      void SetLayerSort(uint8_t layer, LayerSort sort)
+      {
+        m_layerSort[layer] = sort;
+        m_sortedQueue      = false;
+      }
+
+      /// @brief The LayerSort of draw layer @p layer (Default unless set).
+      LayerSort GetLayerSort(uint8_t layer) const { return m_layerSort[layer]; }
+
+      /**
        * @brief Returns the number of objects in the pool.
        * @return The number of objects, removed ones included until
        *         PushObjects() and pending adds not included.
@@ -267,6 +289,12 @@ namespace ENG
 
       /// @brief Whether `renderQueue` is up to date with the objects of the pool.
       bool m_sortedQueue = false;
+
+      /// @brief Order of each draw layer (SetLayerSort()).
+      std::array<LayerSort, 256> m_layerSort{};
+
+      /// @brief Whether some layer uses LayerSort::Y (Sort() re-sorts those every call).
+      bool HasYSortLayers() const;
 
       /// @brief Event queue of the scene that owns the pool. Not owned. nullptr if none.
       EventQueue* m_events = nullptr;

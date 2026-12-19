@@ -86,94 +86,88 @@ namespace ENG
     return tm;
   }
 
+  Rectangle TileMap::GetView(const Batch& b)
+  {
+    // Visible area in world space: { x, y } = top-left corner, { w, h } = size.
+    if (const Camera2D* cam = b.GetCamera2D())
+      return cam->GetRectCamera();
+    return Render::Get().GetCanvasView();   // no camera: canvas units
+  }
+
   void TileMap::Render(Batch& b) const
   {
     if (m_cells.empty() || m_atlasLayer < 0)
       return;
-
-    // Visible area in world space: { x, y } = top-left corner, { w, h } = size.
-    Rectangle view;
-    if (const Camera2D* cam = b.GetCamera2D())
-    {
-      view = cam->GetRectCamera();
-    }
-    else
-    {
-      view = Render::Get().GetCanvasView();   // no camera: canvas units
-    }
-
-    if (m_orientation == TileOrientation::Isometric)
-      RenderIsometric(b, view);
-    else
-      RenderOrthogonal(b, view);
+    ForEachVisible(GetView(b), [&b](const TileDraw& tile) { DrawTile(b, tile); });
   }
 
-  void TileMap::RenderOrthogonal(Batch& b, const Rectangle& view) const
+  void TileMap::CollectVisible(const Rectangle& view, std::vector<TileDraw>& out) const
+  {
+    if (m_cells.empty() || m_atlasLayer < 0)
+      return;
+    ForEachVisible(view, [&out](const TileDraw& tile) { out.push_back(tile); });
+  }
+
+  void TileMap::DrawTile(Batch& b, const TileDraw& tile)
+  {
+    if (tile.m_isometric)
+      b.DrawAtlasIsometric(tile.m_atlasLayer, tile.m_entry->m_uv, tile.m_pos, tile.m_size, tile.m_entry->m_offsetY);
+    else
+      b.DrawAtlasSprite(tile.m_pos, tile.m_size, tile.m_atlasLayer, tile.m_entry->m_uv.m_uvMin, tile.m_entry->m_uv.m_uvMax);
+  }
+
+  template <typename F>
+  void TileMap::ForEachVisible(const Rectangle& view, F&& fn) const
   {
     const glm::vec2 cell   = m_tileSize * m_scale;
     const glm::vec2 origin = glm::vec2{m_position.x, m_position.y} + m_offset * m_scale;
     if (cell.x <= 0.0f || cell.y <= 0.0f)
       return;
+    const bool iso = m_orientation == TileOrientation::Isometric;
 
-    const int colStart = std::max(static_cast<int>(std::floor((view.x - origin.x) / cell.x)), 0);
-    const int colEnd   = std::min(static_cast<int>(std::ceil((view.x + view.w - origin.x) / cell.x)), m_width);
-    const int rowStart = std::max(static_cast<int>(std::floor((view.y - origin.y) / cell.y)), 0);
-    const int rowEnd   = std::min(static_cast<int>(std::ceil((view.y + view.h - origin.y) / cell.y)), m_height);
-
-    for (int row = rowStart; row < rowEnd; row++)
+    int colStart, colEnd, rowStart, rowEnd;
+    if (!iso)
     {
-      for (int col = colStart; col < colEnd; col++)
+      colStart = std::max(static_cast<int>(std::floor((view.x - origin.x) / cell.x)), 0);
+      colEnd   = std::min(static_cast<int>(std::ceil((view.x + view.w - origin.x) / cell.x)), m_width);
+      rowStart = std::max(static_cast<int>(std::floor((view.y - origin.y) / cell.y)), 0);
+      rowEnd   = std::min(static_cast<int>(std::ceil((view.y + view.h - origin.y) / cell.y)), m_height);
+    }
+    else
+    {
+      const glm::vec2 halfCell = cell * 0.5f;
+      // Inverse of GridToScreen(): sx = (col - row) * halfW, sy = (col + row) * halfH
+      auto screenToGrid = [&](glm::vec2 p) -> glm::vec2
       {
-        const int index = m_cells[static_cast<size_t>(row) * m_width + col];
-        if (index < 0)
-          continue;
+        const glm::vec2 local = p - origin;
+        return {(local.x / halfCell.x + local.y / halfCell.y) * 0.5f,
+                (local.y / halfCell.y - local.x / halfCell.x) * 0.5f};
+      };
 
-        const TilePaletteEntry& entry = m_palette[index];
-        const glm::vec2 pos  = origin + GridToScreen(col, row);
-        const glm::vec2 size = entry.m_uv.m_pixelSize * m_scale;
-        b.DrawAtlasSprite(pos, size, m_atlasLayer, entry.m_uv.m_uvMin, entry.m_uv.m_uvMax);
+      const float right  = view.x + view.w;
+      const float bottom = view.y + view.h;
+      const glm::vec2 corners[4] = {
+        screenToGrid({view.x, view.y}), screenToGrid({right, view.y}),
+        screenToGrid({view.x, bottom}), screenToGrid({right, bottom}),
+      };
+
+      float minCol = corners[0].x, maxCol = corners[0].x;
+      float minRow = corners[0].y, maxRow = corners[0].y;
+      for (int i = 1; i < 4; i++)
+      {
+        minCol = std::min(minCol, corners[i].x);
+        maxCol = std::max(maxCol, corners[i].x);
+        minRow = std::min(minRow, corners[i].y);
+        maxRow = std::max(maxRow, corners[i].y);
       }
+
+      // Margin for tiles taller than a cell, which stick out of their diamond.
+      const int margin = 2;
+      colStart = std::max(static_cast<int>(std::floor(minCol)) - margin, 0);
+      colEnd   = std::min(static_cast<int>(std::ceil(maxCol)) + margin, m_width);
+      rowStart = std::max(static_cast<int>(std::floor(minRow)) - margin, 0);
+      rowEnd   = std::min(static_cast<int>(std::ceil(maxRow)) + margin, m_height);
     }
-  }
-
-  void TileMap::RenderIsometric(Batch& b, const Rectangle& view) const
-  {
-    const glm::vec2 halfCell = m_tileSize * m_scale * 0.5f;
-    const glm::vec2 origin   = glm::vec2{m_position.x, m_position.y} + m_offset * m_scale;
-    if (halfCell.x <= 0.0f || halfCell.y <= 0.0f)
-      return;
-
-    // Inverse of GridToScreen(): sx = (col - row) * halfW, sy = (col + row) * halfH
-    auto screenToGrid = [&](glm::vec2 p) -> glm::vec2
-    {
-      const glm::vec2 local = p - origin;
-      return {(local.x / halfCell.x + local.y / halfCell.y) * 0.5f,
-              (local.y / halfCell.y - local.x / halfCell.x) * 0.5f};
-    };
-
-    const float right  = view.x + view.w;
-    const float bottom = view.y + view.h;
-    const glm::vec2 corners[4] = {
-      screenToGrid({view.x, view.y}), screenToGrid({right, view.y}),
-      screenToGrid({view.x, bottom}), screenToGrid({right, bottom}),
-    };
-
-    float minCol = corners[0].x, maxCol = corners[0].x;
-    float minRow = corners[0].y, maxRow = corners[0].y;
-    for (int i = 1; i < 4; i++)
-    {
-      minCol = std::min(minCol, corners[i].x);
-      maxCol = std::max(maxCol, corners[i].x);
-      minRow = std::min(minRow, corners[i].y);
-      maxRow = std::max(maxRow, corners[i].y);
-    }
-
-    // Margin for tiles taller than a cell, which stick out of their diamond.
-    const int margin   = 2;
-    const int colStart = std::max(static_cast<int>(std::floor(minCol)) - margin, 0);
-    const int colEnd   = std::min(static_cast<int>(std::ceil(maxCol)) + margin, m_width);
-    const int rowStart = std::max(static_cast<int>(std::floor(minRow)) - margin, 0);
-    const int rowEnd   = std::min(static_cast<int>(std::ceil(maxRow)) + margin, m_height);
 
     // Row-major, top-to-bottom / left-to-right: painter's algorithm.
     for (int row = rowStart; row < rowEnd; row++)
@@ -185,9 +179,9 @@ namespace ENG
           continue;
 
         const TilePaletteEntry& entry = m_palette[index];
-        const glm::vec2 pos  = origin + GridToScreen(col, row);
-        const glm::vec2 size = entry.m_uv.m_pixelSize * m_scale;
-        b.DrawAtlasIsometric(m_atlasLayer, entry.m_uv, pos, size, entry.m_offsetY);
+        const glm::vec2 pos = origin + GridToScreen(col, row);
+        // Feet of the tile: bottom of its cell (orthogonal) or of its diamond (isometric).
+        fn(TileDraw{pos.y + cell.y, pos, entry.m_uv.m_pixelSize * m_scale, &entry, m_atlasLayer, iso});
       }
     }
   }
