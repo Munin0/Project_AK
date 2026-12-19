@@ -9,9 +9,11 @@
 #include "nlohmann/json_fwd.hpp"
 #include <nlohmann/json.hpp>
 // | -------------------------------
-#include <ios>
+#include <filesystem>
 #include <fstream>
+#include <ios>
 #include <memory>
+#include <optional>
 #include <string>
 // | -------------------------------
 #if defined(__has_feature)
@@ -34,35 +36,56 @@ extern "C" const char* __asan_default_options()
 #endif
 // | -------------------------------
 
+namespace
+{
+  /// @brief Reads a JSON file; nullopt (logged) if it is missing (when @p required) or broken.
+  std::optional<nlohmann::json> ReadJson(const std::filesystem::path& file, bool required)
+  {
+    std::ifstream f(file);
+    if (!f.is_open())
+    {
+      if (required)
+        LOG_ERROR("CONFIGURATION " + file.string() + " doesn't exist, using defaults");
+      return std::nullopt;
+    }
+    // A broken file (bad syntax, wrong types) is not fatal: keep what we have.
+    try
+    {
+      nlohmann::json j;
+      f >> j;
+      return j;
+    }
+    catch (const nlohmann::json::exception& e)
+    {
+      LOG_ERROR("CONFIGURATION " + file.string() + " is not valid, ignored: " + std::string(e.what()));
+      return std::nullopt;
+    }
+  }
+}
+
 int main(void)
 {
-  // Configurations object: defaults, overwritten by what eng.json has.
+  // Configurations object: defaults, overwritten by the game's eng.json, then by the player's.
   ENG::EngineConfig config;
   config.m_eFullscreen = false;
   config.m_title       = "Project_AK";
   config.m_viewHeight  = 1080;
   config.m_viewWidth   = 1920;
-  // Loading path to open the configurations json.
-  nlohmann::json fJson;
   auto& path = ENG::Path::Get();
-  std::ifstream f(path.ConfigPath / "eng.json");
-  if(!f.is_open())
+  // 1. The game's defaults (read-only, next to the executable): also names the user folder.
+  if (auto j = ReadJson(path.ConfigPath / "eng.json", true))
   {
-    LOG_ERROR("CONFIGURATION for the engine doesn't exist [IN]: eng.json, using defaults");
+    try { config.Load(*j); }
+    catch (const nlohmann::json::exception& e) { LOG_ERROR("CONFIGURATION eng.json has a wrong type: " + std::string(e.what())); }
   }
-  else
+  // 2. The per-user folder (player settings, input.json, imgui.ini, saves).
+  path.InitUserPath(config.m_orgName, config.GetAppName());
+  // 3. The player's settings over the game's (window, fullscreen, audio).
+  const std::filesystem::path userConfig = path.UserPath / "eng.json";
+  if (auto j = ReadJson(userConfig, false))
   {
-    // A broken eng.json (bad syntax, wrong types) is not fatal: keep the defaults.
-    try
-    {
-      f >> fJson;
-      config.Load(fJson);
-    }
-    catch(const nlohmann::json::exception& e)
-    {
-      LOG_ERROR("CONFIGURATION eng.json is not valid, using defaults: " + std::string(e.what()));
-    }
-    f.close();
+    try { config.LoadUser(*j); }
+    catch (const nlohmann::json::exception& e) { LOG_ERROR("CONFIGURATION user eng.json has a wrong type: " + std::string(e.what())); }
   }
   // Pointer to the Engine object.
   auto engine = std::make_unique<ENG::Engine>(config, std::make_unique<APP::Game>());
@@ -73,17 +96,16 @@ int main(void)
   engine->OnRun();
   // Engine saving all configurations.
   engine->OnSave();
-  // Save configurations of the engine to json. Failing only loses the window
-  // size for the next run: log it and keep shutting down cleanly.
-  std::ofstream fOut(path.ConfigPath / "eng.json", std::ios::out | std::ios::trunc);
+  // Save the player's settings. Failing only loses them for the next run: log it and
+  // keep shutting down cleanly.
+  std::ofstream fOut(userConfig, std::ios::out | std::ios::trunc);
   if(!fOut.is_open())
   {
-    LOG_ERROR("CONFIGURATION could not be written [OUT]: eng.json");
+    LOG_ERROR("CONFIGURATION could not be written [OUT]: " + userConfig.string());
   }
   else
   {
-    fJson = config.Save();
-    fOut << fJson;
+    fOut << config.Save().dump(2);
     fOut.close();
   }
   // Cleaning the engine resources.

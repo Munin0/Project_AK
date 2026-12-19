@@ -2,9 +2,11 @@
 #include "WorldSaver.hpp"
 // | -------------------------------
 #include "Engine/Utils/Log.hpp"
+#include "Engine/Utils/Path.hpp"
 #include "nlohmann/json_fwd.hpp"
 // | -------------------------------
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <ios>
 #include <iostream>
@@ -152,15 +154,24 @@ namespace ENG
     return true;
   }
 
+  std::filesystem::path WorldSaver::ResolveSavePath(const std::string& path)
+  {
+    const std::filesystem::path p = std::filesystem::path(reinterpret_cast<const char8_t*>(path.c_str()));
+    return p.is_absolute() ? p : Path::Get().SavesPath / p;
+  }
+
   bool WorldSaver::SaveToDisk(const std::string& path)
   {
     // Load to data (json) the objects map
     to_json();
     // file to write data
-    std::ofstream file(path, std::ios::binary);
+    const std::filesystem::path file_path = ResolveSavePath(path);
+    std::error_code ec;
+    std::filesystem::create_directories(file_path.parent_path(), ec);
+    std::ofstream file(file_path, std::ios::binary);
     if (!file.is_open())
     {
-      LOG_ERROR("File cant be open");
+      LOG_ERROR("WorldSaver: cannot write " + file_path.string());
       return false;
     }
     // Convert to binary the data json & write
@@ -173,10 +184,11 @@ namespace ENG
   bool WorldSaver::LoadFromDisk(const std::string& path)
   {
     // File to read from the data
-    std::ifstream file(path, std::ios::binary);
+    const std::filesystem::path file_path = ResolveSavePath(path);
+    std::ifstream file(file_path, std::ios::binary);
     if (!file.is_open())
     {
-      LOG_ERROR("File cant be open");
+      LOG_ERROR("WorldSaver: cannot read " + file_path.string());
       return false;
     }
 

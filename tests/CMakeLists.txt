@@ -20,6 +20,7 @@ add_executable(AKTests
   TestCollision.cpp
   TestEvents.cpp
   TestObjectPool.cpp
+  TestPath.cpp
   TestPhysics.cpp
   TestUtf8.cpp
 )

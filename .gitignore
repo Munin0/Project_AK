@@ -12,3 +12,6 @@ valgrindTest.sh
 Doxyfile
 Guia.docx
 lsan_suppressions.txt
+
+# Old local save folder (saves now go to the user folder, Path::SavesPath)
+data/

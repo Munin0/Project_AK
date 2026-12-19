@@ -10,6 +10,7 @@
 #include "nlohmann/json_fwd.hpp"
 // | -------------------------------
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <string>
@@ -285,17 +286,21 @@ namespace ENG
       /**
        * @brief Writes the stored states to a file.
        *
-       * @param[in] path Path of the file to write.
+       * @param[in] path File to write: a relative path or a bare name ("slot1.ak") goes
+       *                 inside Path::SavesPath (the user folder); an absolute one is kept.
        * @return true if the file was written successfully, false otherwise.
        */
       bool SaveToDisk(const std::string& path);
       /**
        * @brief Reads the stored states from a file.
        *
-       * @param[in] path Path of the file to read.
+       * @param[in] path File to read, resolved like SaveToDisk().
        * @return true if the file was read successfully, false otherwise.
        */
       bool LoadFromDisk(const std::string& path);
+      /// @brief Where SaveToDisk() / LoadFromDisk() put @p path: Path::SavesPath / path,
+      ///        unless it is absolute.
+      static std::filesystem::path ResolveSavePath(const std::string& path);
     private:
       /// @brief Converts the stored object states into the JSON document.
       void to_json();

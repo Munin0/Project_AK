@@ -394,7 +394,7 @@ namespace ENG
 
   bool InputActions::Load(void)
   {
-    return Load(Path::Get().ConfigPath / FILE_NAME);
+    return Load(Path::Get().UserPath / FILE_NAME);
   }
 
   bool InputActions::LoadDefinitions(const std::filesystem::path& path)
@@ -527,6 +527,6 @@ namespace ENG
 
   bool InputActions::Save(void)
   {
-    return Save(Path::Get().ConfigPath / FILE_NAME);
+    return Save(Path::Get().UserPath / FILE_NAME);
   }
 }

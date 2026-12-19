@@ -1,6 +1,6 @@
 # Project_AK
 
-**Alpha 0.08c**
+**Alpha 0.09**
 
 A 2D game engine built from scratch in **C++20**, with **OpenGL 4.6 Core (DSA)** rendering and window, input and audio through **SDL3**.
 
@@ -56,14 +56,14 @@ The main systems are in place. The road to **v1** is not about missing features 
 - Free collision functions (`Physics/Collision.hpp`): AABB, circle, point/rectangle, and object vs. `CollisionGrid` for tile maps.
 
 ### Services and utilities
-- **Service locator** (`Services`): `AssetsManager` (images into a GPU `TextureArray` + atlas JSON with animations and tiles), `FontManager`, `ShaderManager`, `ScenesManager`, `MusicManager` and `SFXManager` (SDL3_mixer, pooled overlapping effects, a master volume each kept in `eng.json`), `ClockManager` (delta time clamped to 0.05 s, fixed 1/60 s step with interpolation alpha, total time, FPS, CPU time of the frame; game pause and time scale with a separate real-time clock for the UI; timers and tweens with easing curves), `CSVManager` (rapidcsv; used for dialog texts, one column per language), `WorldSaver`.
+- **Service locator** (`Services`): `AssetsManager` (images into a GPU `TextureArray` + atlas JSON with animations and tiles), `FontManager`, `ShaderManager`, `ScenesManager`, `MusicManager` and `SFXManager` (SDL3_mixer, pooled overlapping effects, a master volume each kept in the player's `eng.json`), `ClockManager` (delta time clamped to 0.05 s, fixed 1/60 s step with interpolation alpha, total time, FPS, CPU time of the frame; game pause and time scale with a separate real-time clock for the UI; timers and tweens with easing curves), `CSVManager` (rapidcsv; used for dialog texts, one column per language), `WorldSaver`.
 - **Application layer** (`GameLayer`): the only seam between the engine and a game.
 - **Utilities**: `Vector2`, `Log` (`LOG_INFO`/`LOG_DEBUG`/`LOG_ERROR`/`LOG_FATAL`, with an in-memory history), `Path` (everything relative to the executable), interpolation, Bézier.
 - **Error policy**: loaders don't throw; a recoverable failure returns `bool`/`std::optional` and is logged where it happens, and only unrecoverable ones (no window, no default shader) are fatal.
 
 ### Debug tools
 - **Debug UI** (Dear ImGui, docking), only in Debug and RelWithDebInfo builds (`ENABLE_DEBUG_UI`); Release builds none of it.
-  - **F1**: panels over the game. **F2**: editor mode, Unity-like: the game in a "Game" panel in the middle, panels around it. Each mode keeps its own layout (`config/imgui.ini`); *View → Reset layout* restores it.
+  - **F1**: panels over the game. **F2**: editor mode, Unity-like: the game in a "Game" panel in the middle, panels around it. Each mode keeps its own layout (`imgui.ini` in the user folder); *View → Reset layout* restores it.
   - **Performance**: FPS, frame-time and CPU-time graphs, fixed steps, time controls (scale, game pause, freeze, step one fixed step; also Freeze/Step in the menu bar) and the running timers, draw calls / vertices / triangles of the batch.
   - **Scene**: change or restart scenes, the pool of the current scene with a name filter.
   - **Inspector**: edit the selected object (position, layer, space, visibility, native components, widget state and anchor, panel children, game components through their JSON).
@@ -113,7 +113,7 @@ The next milestone is a small but **complete game** (menu plus a couple of level
 ```
 Project_AK/
 ├── assets/              # Game resources: Atlas/, Font/, Map/ (Tiled), Dialogs/ (CSV), Music/, SFX/...
-├── config/              # eng.json: window title, size, UI canvas, fullscreen, audio volumes.
+├── config/              # Game defaults (read-only): eng.json (title, app folder names, size, canvas, fullscreen, audio), actions.json (keys).
 ├── external/glad/       # Vendored OpenGL loader.
 ├── shaders/             # GLSL shaders.
 ├── src/
@@ -188,7 +188,7 @@ Or use the script (Linux, macOS, or Git Bash on Windows), which configures if ne
 Notes:
 - **Debug builds use ASan/UBSan** (`ENABLE_SANITIZERS=ON`). They are slower: judge smoothness and performance in Release or RelWithDebInfo.
 - **Debug UI**: F1 / F2 in Debug and RelWithDebInfo; configure with `-DENABLE_DEBUG_UI=OFF` to leave it out.
-- The build copies `assets/`, `shaders/` and `config/` next to the executable; paths are resolved relative to it.
+- The build copies `assets/`, `shaders/` and `config/` next to the executable; paths are resolved relative to it. Nothing is written there: the player's files (`eng.json` with window/fullscreen/audio, `input.json`, `imgui.ini`, `saves/`) go to the user folder from `SDL_GetPrefPath("AKEngine", "Project_AK")` (Linux `~/.local/share/AKEngine/Project_AK/`, Windows `%APPDATA%\AKEngine\Project_AK\`). A `portable.txt` next to the executable keeps them in `userdata/` beside it instead.
 - Sources are collected with `GLOB_RECURSE`: after adding or removing a `.cpp`, re-run the CMake configure step.
 - CI (GitHub Actions) builds Release on Ubuntu (GCC, Clang) and Windows (MSVC).
 

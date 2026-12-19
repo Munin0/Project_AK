@@ -6,6 +6,14 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.09
+
+`Alpha 0.09 | feature > User folder: Path::InitUserPath(org, app) sets Path::UserPath with SDL_GetPrefPath (Linux ~/.local/share/AKEngine/Project_AK/, Windows %APPDATA%\AKEngine\Project_AK\) and Path::SavesPath = UserPath/saves/, in every build type. A portable.txt next to the executable keeps everything in <executable>/userdata/ (also the fallback if SDL_GetPrefPath fails). config/ next to the executable is now read-only game defaults.`
+
+`Alpha 0.09 | change > eng.json in two layers: the game's config/eng.json (EngineConfig::Load: title, "app" {org, name} for the user folder, canvas, and the player defaults) and the player's <UserPath>/eng.json (LoadUser / Save: only window size, fullscreen and audio, so it never overrides the title or the canvas). main.cpp reads both and writes only the player's. input.json and imgui.ini go to UserPath; WorldSaver::SaveToDisk/LoadFromDisk resolve relative names inside SavesPath (ResolveSavePath). Path::DataPath, the data/ copy of the build and data/data.ak (old save) were removed from the repository. F1 View -> "Open user folder".`
+
+`Alpha 0.09 | feature > Tests for the user folder (SetUserPath, portable mode, save names) and the two eng.json layers.`
+
 ## Alpha 0.08c
 
 `Alpha 0.08c | feature > Unit tests: AKTests target (tests/, doctest by FetchContent, run with ctest): physics, ObjectPool (deferred queue, lifecycle, Y order), EventQueue, InputActions (synthetic SDL events, rebinding, input.json, actions.json layers), Utf8 and collision helpers; no window or GL needed.`

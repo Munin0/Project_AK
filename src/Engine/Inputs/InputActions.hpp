@@ -67,7 +67,7 @@ namespace ENG
    *    with the game): LoadDefinitions() replaces the keys / label / rebindable of the
    *    actions it lists, adds new ones and gives the menu order. If the file is missing
    *    or malformed nothing of it is applied (the prefab stays).
-   * 3. **Player bindings** (`config/input.json`, written by the options menu): Load()
+   * 3. **Player bindings** (`<Path::UserPath>/input.json`, written by the options menu): Load()
    *    applies them over the defaults. ResetToDefaults() goes back to layer 1 + 2.
    * Queries go through PollEvent, so its rules still hold: keyboard queries are false
    * while a TextBox has the text input, captured input (debug UI) is not seen, and a
@@ -85,7 +85,7 @@ namespace ENG
    * actions.Define("jump",  {ENG::InputBinding::Key(SDL_SCANCODE_SPACE), ENG::InputBinding::Key(SDL_SCANCODE_W)});
    * actions.Define("left",  {ENG::InputBinding::Key(SDL_SCANCODE_A), ENG::InputBinding::Key(SDL_SCANCODE_LEFT)});
    * actions.Define("right", {ENG::InputBinding::Key(SDL_SCANCODE_D), ENG::InputBinding::Key(SDL_SCANCODE_RIGHT)});
-   * actions.Load();   // config/input.json, if the player changed something
+   * actions.Load();   // <UserPath>/input.json, if the player changed something
    *
    * // A scene
    * if (actions.IsPress("jump")) ...
@@ -97,7 +97,7 @@ namespace ENG
     public:
       /// @brief Most bindings per action.
       static constexpr int MAX_BINDINGS = 4;
-      /// @brief File used by Load() / Save() without a path, inside Path::ConfigPath.
+      /// @brief File used by Load() / Save() without a path, inside Path::UserPath.
       static constexpr const char* FILE_NAME = "input.json";
       /// @brief File used by LoadDefinitions() without a path, inside Path::ConfigPath.
       static constexpr const char* DEFINITIONS_FILE = "actions.json";
@@ -192,7 +192,7 @@ namespace ENG
        * @return true if the file was read.
        */
       bool Load(const std::filesystem::path& path);
-      /// @brief Load() from Path::ConfigPath / FILE_NAME.
+      /// @brief Load() from Path::UserPath / FILE_NAME.
       bool Load(void);
       /**
        * @brief Applies the game's action definitions (layer 2) from @p path.
@@ -218,7 +218,7 @@ namespace ENG
       bool LoadDefinitions(void);
       /// @brief Writes every action and its bindings to @p path. Clears IsDirty() on success.
       bool Save(const std::filesystem::path& path);
-      /// @brief Save() to Path::ConfigPath / FILE_NAME.
+      /// @brief Save() to Path::UserPath / FILE_NAME.
       bool Save(void);
       /// @brief Whether the bindings changed since the last Load() / Save().
       bool IsDirty(void) const { return m_dirty; }

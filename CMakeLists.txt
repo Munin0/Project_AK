@@ -202,9 +202,6 @@ add_custom_command(TARGET Project_AK POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         ${CMAKE_SOURCE_DIR}/config
         $<TARGET_FILE_DIR:Project_AK>/config
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_SOURCE_DIR}/data
-        $<TARGET_FILE_DIR:Project_AK>/data
 )
 
 ### | ------------------------------------------------- |

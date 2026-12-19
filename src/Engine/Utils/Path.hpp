@@ -72,16 +72,52 @@ namespace ENG
       std::filesystem::path AssetsPath;
       /// @brief Shaders directory ("Shaders/"), resolved from ExecutableDir().
       std::filesystem::path ShadersPath;
-      /// @brief Config directory ("Config/"), resolved from ExecutableDir().
+      /// @brief Config directory ("config/"), resolved from ExecutableDir(). Read-only:
+      ///        the game's defaults (eng.json, actions.json); nothing is written here.
       std::filesystem::path ConfigPath;
-      /// @brief Data directory ("Data/"), resolved from ExecutableDir().
-      std::filesystem::path DataPath;
+      /**
+       * @brief Per-user writable folder: the player's eng.json and input.json, imgui.ini.
+       *
+       * Set by InitUserPath(): `SDL_GetPrefPath(org, app)` (Linux
+       * `~/.local/share/<org>/<app>/`, Windows `%APPDATA%\<org>\<app>\`, macOS
+       * `~/Library/Application Support/<app>/`), or `<executable>/userdata/` in portable
+       * mode or if that fails. Before InitUserPath() it is `<executable>/userdata/`.
+       */
+      std::filesystem::path UserPath;
+      /// @brief Save games: UserPath / "saves/" (WorldSaver resolves relative names here).
+      std::filesystem::path SavesPath;
+
+      /// @brief File next to the executable that turns on portable mode.
+      static constexpr const char* PORTABLE_FILE = "portable.txt";
+      /// @brief Folder next to the executable used in portable mode (and as fallback).
+      static constexpr const char* PORTABLE_DIR  = "userdata";
+
+      /**
+       * @brief Resolves UserPath / SavesPath for this game and creates them.
+       *
+       * If `portable.txt` exists next to the executable, everything goes to
+       * `<executable>/userdata/` (zips, USB sticks). Otherwise `SDL_GetPrefPath`
+       * (no SDL_Init needed). If that fails it logs and falls back to the portable folder.
+       * Call it once at start, before any user file is read (main.cpp does).
+       *
+       * @param[in] org Studio / brand folder (e.g. "AKEngine").
+       * @param[in] app Game folder (e.g. "Project_AK").
+       * @return false if no writable folder could be created (logged).
+       */
+      bool InitUserPath(const std::string& org, const std::string& app);
+      /**
+       * @brief Uses @p dir as UserPath (SavesPath = dir / "saves/") and creates both.
+       * @return false if the folders could not be created (logged).
+       */
+      bool SetUserPath(const std::filesystem::path& dir);
+      /// @brief Whether InitUserPath() chose portable mode.
+      bool IsPortable(void) const { return m_portable; }
     private:
       /**
        * @brief Default constructor. Private: the instance is managed through Get().
        *
        * Locates the executable's directory and builds the resource paths
-       * (AssetsPath, ShadersPath, ConfigPath and DataPath) from it.
+       * (AssetsPath, ShadersPath, ConfigPath; UserPath until InitUserPath()) from it.
        */
       Path();
       /// @brief Default destructor. Private: the instance is released through Destroy().
@@ -102,6 +138,8 @@ namespace ENG
     private:
       /// @brief Base directory derived from the executable's location.
       std::filesystem::path m_executableDir;
+      /// @brief Whether UserPath is the portable folder (portable.txt found).
+      bool                  m_portable = false;
       /// @brief Pointer to the global Path instance. nullptr while no instance exists.
       static inline Path* m_instance = nullptr;
   };

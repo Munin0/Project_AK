@@ -2,6 +2,8 @@
 #include "DebugUI.hpp"
 // | -------------------------------
 #include "SDL3/SDL_events.h"
+#include "SDL3/SDL_misc.h"
+#include "SDL3/SDL_error.h"
 // | -------------------------------
 
 #if defined(AK_DEBUG_UI)
@@ -157,8 +159,8 @@ namespace ENG
     // No keyboard navigation: a focused debug window would keep the keyboard
     // from the game. The keyboard is only taken while a text field is edited.
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-    // The layout is kept next to eng.json (the executable's config/ folder).
-    m_iniPath      = (Path::Get().ConfigPath / "imgui.ini").string();
+    // The layout is kept in the user folder, next to the player's eng.json.
+    m_iniPath      = (Path::Get().UserPath / "imgui.ini").string();
     io.IniFilename = m_iniPath.c_str();
     ImGui::StyleColorsDark();
     RegisterSettings();   // before the first NewFrame(), which reads imgui.ini
@@ -401,6 +403,16 @@ namespace ENG
       ImGui::Separator();
       if (ImGui::MenuItem("Reset layout"))
         m_resetLayout = true;   // applied next frame, before the windows are submitted
+      ImGui::Separator();
+      // Where the player's files go (eng.json, input.json, imgui.ini, saves/).
+      if (ImGui::MenuItem("Open user folder"))
+      {
+        const std::string url = "file://" + Path::Get().UserPath.generic_string();
+        if (!SDL_OpenURL(url.c_str()))
+          LOG_ERROR("DebugUI: cannot open " + url + " (" + SDL_GetError() + ")");
+      }
+      if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s%s", Path::Get().UserPath.string().c_str(), Path::Get().IsPortable() ? " (portable)" : "");
       ImGui::Separator();
       if (ImGui::MenuItem("Hide", m_mode == Mode::Editor ? "F2" : "F1"))
         SetMode(Mode::Hidden);

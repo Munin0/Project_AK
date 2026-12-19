@@ -1,12 +1,20 @@
 {
-  "name" : "Project_AK",
-  "screen" : {
-    "w" : 1920,
-    "h" : 1080
+  "name": "Project_AK",
+  "app": {
+    "org": "AKEngine",
+    "name": "Project_AK"
   },
-  "canvas" : {
-    "w" : 1920,
-    "h" : 1080
+  "screen": {
+    "w": 1920,
+    "h": 1080
   },
-  "fullscreen" : true
+  "canvas": {
+    "w": 1920,
+    "h": 1080
+  },
+  "fullscreen": true,
+  "audio": {
+    "music": 80,
+    "sfx": 80
+  }
 }

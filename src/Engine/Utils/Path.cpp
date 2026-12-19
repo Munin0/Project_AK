@@ -3,6 +3,10 @@
 // | -------------------------------
 #include "Engine/Utils/Log.hpp"
 // | -------------------------------
+#include "SDL3/SDL_filesystem.h"
+#include "SDL3/SDL_error.h"
+#include "SDL3/SDL_stdinc.h"
+// | -------------------------------
 #include <filesystem>
 #include <fstream>
 #include <ios>
@@ -92,7 +96,47 @@ namespace ENG
     AssetsPath  = m_executableDir / "assets/";
     ShadersPath = m_executableDir / "shaders/";
     ConfigPath  = m_executableDir / "config/";
-    DataPath    = m_executableDir / "data/";
+    UserPath    = m_executableDir / PORTABLE_DIR / "";
+    SavesPath   = UserPath / "saves/";
+  }
+
+  bool Path::SetUserPath(const std::filesystem::path& dir)
+  {
+    std::error_code ec;
+    std::filesystem::create_directories(dir / "saves", ec);
+    if (ec)
+    {
+      LOG_ERROR("Path: cannot create the user folder " + dir.string() + " (" + ec.message() + ")");
+      return false;
+    }
+    UserPath  = dir / "";
+    SavesPath = UserPath / "saves/";
+    return true;
+  }
+
+  bool Path::InitUserPath(const std::string& org, const std::string& app)
+  {
+    std::error_code ec;
+    m_portable = std::filesystem::exists(m_executableDir / PORTABLE_FILE, ec);
+    if (!m_portable)
+    {
+      if (char* pref = SDL_GetPrefPath(org.c_str(), app.c_str()))
+      {
+        const std::filesystem::path dir = std::filesystem::path(reinterpret_cast<const char8_t*>(pref));
+        SDL_free(pref);
+        if (SetUserPath(dir))
+        {
+          LOG_INFO("Path: user folder " + UserPath.string());
+          return true;
+        }
+      }
+      else
+        LOG_ERROR(std::string("Path: SDL_GetPrefPath failed (") + SDL_GetError() + "), using the folder next to the executable");
+    }
+    const bool ok = SetUserPath(m_executableDir / PORTABLE_DIR);
+    if (ok)
+      LOG_INFO("Path: user folder " + UserPath.string() + (m_portable ? " (portable)" : ""));
+    return ok;
   }
 
   Path& Path::Get()
