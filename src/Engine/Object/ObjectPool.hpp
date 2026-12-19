@@ -13,6 +13,8 @@
 
 namespace ENG
 {
+  class EventQueue;
+
   /**
    * @brief Owns the objects of the world and gives access to them by ID.
    *
@@ -205,6 +207,20 @@ namespace ENG
         return static_cast<int>(m_dense.size());
       }
 
+      /**
+       * @brief Links the pool to an event queue, so its objects can publish
+       *        (Object::GetEvents()).
+       *
+       * Scene links its m_pool to its m_events in its constructor; a pool
+       * that is not a scene's has none unless its owner links one.
+       *
+       * @param[in] events Queue (not owned; must outlive the pool's use of it), or nullptr.
+       */
+      void SetEventQueue(EventQueue* events) { m_events = events; }
+
+      /// @brief The linked event queue, or nullptr if there is none (see SetEventQueue()).
+      EventQueue* GetEventQueue(void) const { return m_events; }
+
       /// @brief Most passes of one PushObjects() (an OnStart / OnDestroy may add or remove more).
       static constexpr int MAX_PUSH_PASSES = 8;
 
@@ -251,6 +267,9 @@ namespace ENG
 
       /// @brief Whether `renderQueue` is up to date with the objects of the pool.
       bool m_sortedQueue = false;
+
+      /// @brief Event queue of the scene that owns the pool. Not owned. nullptr if none.
+      EventQueue* m_events = nullptr;
 
       /// @brief Whether PushObjects() is running (it must not be re-entered from an OnStart / OnDestroy).
       bool m_pushing = false;

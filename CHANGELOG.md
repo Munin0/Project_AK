@@ -6,6 +6,26 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.08
+
+`Alpha 0.08 | feature > Event queue: ENG::EventQueue (Engine/Events/EventQueue.hpp) for what happened in the game (observer pattern). Events are plain structs; Subscribe<E>(callback) returns an ENG::Subscription (RAII, move-only: unsubscribes when destroyed or Reset(), safe from inside its own callback and after the queue is gone); Publish(event) only queues a copy and Dispatch() delivers them in publish order (any type), each to its subscribers in subscribe order. Events published by a callback are delivered in a later pass of the same Dispatch(), at most MAX_DISPATCH_PASSES (8); the rest waits for the next frame and an error is logged once. Pending events of each type live in a vector that keeps its memory, so a steady stream does not allocate.`
+
+`Alpha 0.08 | feature > Every Scene has an event queue (Scene::m_events), linked to its pool: objects publish with Object::GetEvents() (ObjectPool::SetEventQueue / GetEventQueue). The Engine dispatches the current scene's once per frame, after OnUpdate and before the last pool push (ScenesManager::DispatchCurrentEvents), so listeners may add / remove objects or change scene and what they create is drawn that frame. ChangeScene and DestroyScene drop the pending events of the scene they leave. Scene is no longer copyable.`
+
+`Alpha 0.08 | feature > Debug UI Performance panel: "Events (last frame)" section with events delivered, passes, events carried to the next frame, subscribers and event types of the current scene.`
+
+`Alpha 0.08 | change > DialogRunner publishes APP::DialogFinished (Game/Events/GameEvents.hpp, with the first row ID of the conversation) when a conversation reaches its end (not on Stop); Start(lines, id) takes an optional name. GameScene subscribes to it in Init and resets the subscription in Destroy (logs the finished dialog).`
+
+`Alpha 0.08 | feature > Coins in GameScene (event demo): APP::Coin (Game/Objects/Coin.hpp, a yellow circle with an IBoundingBox) publishes APP::CoinPicked and removes itself when the player touches it; three are placed in Tiled as point objects of type "Coin" (platformer.json). GameScene listens with two independent subscriptions (counter "Monedas: n / 3" in a Screen-space Label, and a real-time yellow flash of that Label) and, on the last coin, publishes APP::AllCoinsCollected from inside the listener (delivered in the same Dispatch).`
+
+`Alpha 0.08 | feature > Physics: ENG::PhysicsWorld (Engine/Physics/PhysicsSystem.hpp) replaces the free function StepPhysics; a scene keeps one (Step(pool, grid, dt) in UpdateFixed, Clear() in Destroy). After moving the bodies against the map it resolves body vs body: solid IBoundingBoxes with an IRigidBody (at least one Dynamic), sweep and prune on X, separation along the axis of least penetration split by inverse mass (Static and Kinematic never give way; what the map blocks goes to the other body), a mass-weighted common velocity on that axis for bodies moving into each other, SOLVER_ITERATIONS (4) passes for stacks and chains. Standing on another body sets MoveContacts::m_ground. Kinematic bodies push Dynamic ones.`
+
+`Alpha 0.08 | feature > Triggers and contact events: an IBoundingBox with SetTrigger(true) (no IRigidBody needed) detects solid boxes with an IRigidBody without pushing them. PhysicsWorld publishes ENG::TriggerEnter / TriggerExit / CollisionEnter (with the normal) / CollisionExit (Engine/Physics/PhysicsEvents.hpp) in the pool's EventQueue, once when a contact starts and once when it ends (also when an object is removed); boxes within CONTACT_SLOP still count as touching, so resting bodies do not flicker. IsTouching(a, b) and GetContactCount() ask the last step.`
+
+`Alpha 0.08 | feature > Collision filters: IBoundingBox::SetCategory / SetMask / CanCollideWith (both boxes must accept each other), saved in IBoundingBoxData. IRigidBody::SetFriction: horizontal braking while on the ground, saved in IRigidBodyData. Old saves still load. The Debug UI inspector edits Trigger and Friction and shows category / mask.`
+
+`Alpha 0.08 | change > APP::Coin is now a trigger box that subscribes to ENG::TriggerEnter in OnStart (no hand-made AABB check). GameScene has two pushable crates next to the spawn (mass 1 and a darker one of mass 4, with friction) and logs when the player starts touching a body (CollisionEnter).`
+
 ## Alpha 0.07e
 
 `Alpha 0.07e | bugfix > Path: on Windows the executable path is read with GetModuleFileNameW and a growing buffer, so long paths and non-ASCII folders no longer break asset loading.`

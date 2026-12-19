@@ -11,7 +11,7 @@
  "version": "1.10",
  "tiledversion": "1.10.2",
  "nextlayerid": 4,
- "nextobjectid": 2,
+ "nextobjectid": 5,
  "layers": [
   {
    "id": 1,
@@ -2362,6 +2362,42 @@
      "point": true,
      "x": 56,
      "y": 208,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "Coin",
+     "type": "Coin",
+     "point": true,
+     "x": 216,
+     "y": 136,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 3,
+     "name": "Coin",
+     "type": "Coin",
+     "point": true,
+     "x": 552,
+     "y": 136,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 4,
+     "name": "Coin",
+     "type": "Coin",
+     "point": true,
+     "x": 936,
+     "y": 104,
      "width": 0,
      "height": 0,
      "rotation": 0,

@@ -9,6 +9,7 @@
 #include "Engine/Component/Component.hpp"
 #include "Engine/Component/ComponentSerializers.hpp"
 #include "Engine/Debug/DebugView.hpp"
+#include "Engine/Events/EventQueue.hpp"
 #include "Engine/GUI/Panel.hpp"
 #include "Engine/GUI/Widget.hpp"
 #include "Engine/Inputs/PollEvent.hpp"
@@ -575,6 +576,18 @@ namespace ENG
       }
     }
 
+    // Events of the current scene (its last Dispatch: this frame's).
+    if (const Scene* scene = Services::Scenes().GetCurrent())
+    {
+      ImGui::SeparatorText("Events (last frame)");
+      const EventQueue&        events = scene->m_events;
+      const EventQueue::Stats& es     = events.GetStats();
+      ImGui::Text("Delivered:   %zu in %d pass(es)", es.m_delivered, es.m_passes);
+      if (es.m_carried > 0)
+        ImGui::TextColored({1.0f, 0.4f, 0.3f, 1.0f}, "Carried to next frame: %zu (cascade limit)", es.m_carried);
+      ImGui::Text("Subscribers: %zu   types: %zu", events.GetSubscriberCount(), events.GetTypeCount());
+    }
+
     ImGui::SeparatorText("Batch (last frame)");
     const Batch::FrameStats& stats = Render::Get().GetBatcher().GetFrameStats();
     ImGui::Text("Draw calls: %u", stats.m_drawCalls);
@@ -789,8 +802,11 @@ namespace ENG
       Vector2 size = box->GetSize();
       if (ImGui::DragFloat2("Size", &size.x, 1.0f, 0.0f, 100000.0f))
         box->ChangeSize(size);
-      ImGui::Text("Offset: %.1f, %.1f   %s", box->GetOffset().x, box->GetOffset().y,
-                  box->IsTrigger() ? "trigger" : "solid");
+      ImGui::Text("Offset: %.1f, %.1f", box->GetOffset().x, box->GetOffset().y);
+      bool trigger = box->IsTrigger();
+      if (ImGui::Checkbox("Trigger", &trigger))
+        box->SetTrigger(trigger);
+      ImGui::Text("Category: 0x%08X  Mask: 0x%08X", box->GetCategory(), box->GetMask());
     }
     if (auto* color = obj->GetComponent<IColor>(); color && Section("IColor"))
     {
@@ -850,6 +866,9 @@ namespace ENG
       float rebound = rb->GetRebound();
       if (ImGui::SliderFloat("Rebound", &rebound, 0.0f, 1.0f))
         rb->SetRebound(rebound);
+      float friction = rb->GetFriction();
+      if (ImGui::DragFloat("Friction", &friction, 1.0f, 0.0f, 100000.0f))
+        rb->SetFriction(friction);
       ImGui::PopID();
     }
 

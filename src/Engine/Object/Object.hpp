@@ -22,6 +22,7 @@ namespace ENG
   // Only used by reference/value in Save()/Load() declarations: the full type
   // (and nlohmann/json.hpp) lives in WorldSaver.hpp, included by Object.cpp.
   struct ObjectState;
+  class EventQueue;
   class ObjectPool;
   class Panel;
 
@@ -281,6 +282,18 @@ namespace ENG
       {
         return m_pool;
       }
+
+      /**
+       * @brief Returns the event queue of the scene that owns the object.
+       *
+       * Lets an object publish what happened to it (ENG::EventQueue), e.g.
+       * `if (auto* events = GetEvents()) events->Publish(CoinPicked{GetID(), 1});`.
+       * Children of a Panel are not in a pool: they reach it through their panel.
+       *
+       * @return The queue of its pool (ObjectPool::GetEventQueue()), or
+       *         nullptr if it is in no pool or the pool has no queue.
+       */
+      EventQueue* GetEvents(void) const;
 
       /**
        * @brief Returns the components of the object.

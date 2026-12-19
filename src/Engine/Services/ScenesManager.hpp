@@ -114,6 +114,16 @@ namespace ENG
       void PushCurrentObjects(void);
 
       /**
+       * @brief Delivers the pending events of the current scene (Scene::m_events).
+       *
+       * The Engine calls it once per frame, after OnUpdate and before the last
+       * PushCurrentObjects(), so what a callback adds is started and drawn in
+       * the same frame. Events published by the scene that is left are dropped
+       * by ChangeScene().
+       */
+      void DispatchCurrentEvents(void);
+
+      /**
        * @brief Requests a change to another scene.
        *
        * The change is not applied immediately: it is applied the next time

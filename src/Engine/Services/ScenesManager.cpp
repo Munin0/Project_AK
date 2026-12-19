@@ -52,6 +52,7 @@ namespace ENG
 
     it->second->Destroy();
     Services::Clock().Timers().CancelOwner(it->second.get());
+    it->second->m_events.Clear();
     m_scenesMap.erase(it);
     return true;
   }
@@ -60,6 +61,12 @@ namespace ENG
   {
     if (m_sceneCurrent && m_sceneCurrent->m_pool.HasPending())
       m_sceneCurrent->m_pool.PushObjects();
+  }
+
+  void ScenesManager::DispatchCurrentEvents(void)
+  {
+    if (m_sceneCurrent)
+      m_sceneCurrent->m_events.Dispatch();
   }
 
   Scene* ScenesManager::GetCurrent()
@@ -90,6 +97,9 @@ namespace ENG
     // and a pause / slow motion of that scene must not carry over.
     auto& clock = Services::Clock();
     clock.Timers().CancelOwner(m_sceneCurrent);
+    // Its pending events would be delivered after its Destroy().
+    if (m_sceneCurrent)
+      m_sceneCurrent->m_events.Clear();
     clock.SetPaused(false);
     clock.SetTimeScale(1.0f);
     m_sceneCurrent = it->second.get();

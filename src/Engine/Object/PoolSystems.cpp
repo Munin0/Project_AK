@@ -5,6 +5,7 @@
 #include "Engine/Inputs/Mouse.hpp"
 #include "Engine/Inputs/PollEvent.hpp"
 #include "Engine/Object/Object.hpp"
+#include "Engine/Object/ObjectID.hpp"
 #include "Engine/Object/ObjectPool.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Render/Batching/RenderEntry.hpp"

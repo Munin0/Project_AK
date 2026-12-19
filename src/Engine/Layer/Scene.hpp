@@ -1,6 +1,7 @@
 // | -------------------------------
 #pragma once
 // | -------------------------------
+#include "Engine/Events/EventQueue.hpp"
 #include "Engine/Object/ObjectPool.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Render/Camera/Camera2D.hpp"
@@ -21,8 +22,10 @@ namespace ENG
    * Render() is mandatory.
    *
    * Scene is only the interface plus the data every scene has: its objects
-   * (m_pool), its main camera (m_camera) and its ID. Everything else is
-   * composed by the scene that needs it:
+   * (m_pool), its event queue (m_events, dispatched by the Engine once per
+   * frame; its objects reach it with Object::GetEvents()), its main camera
+   * (m_camera) and its ID. Everything else is composed by the scene that
+   * needs it:
    * - Run the objects: ENG::UpdateObjects / DispatchPointer / RenderObjects
    *   on m_pool (Engine/Object/PoolSystems.hpp).
    * - A map: an ENG::SceneMap member (Engine/Map/SceneMap.hpp).
@@ -45,8 +48,15 @@ namespace ENG
   class Scene
   {
     public:
+      /// @brief Links m_pool to m_events, so the objects of the scene can publish.
+      Scene() { m_pool.SetEventQueue(&m_events); }
+
       /// @brief Virtual destructor, so derived scenes are destroyed correctly.
       virtual ~Scene() = default;
+
+      // m_pool points to m_events: a scene never moves (ScenesManager owns it by unique_ptr).
+      Scene(const Scene&)            = delete;
+      Scene& operator=(const Scene&) = delete;
 
       /**
        * @brief Called when the scene is initialized.
@@ -58,8 +68,10 @@ namespace ENG
       /**
        * @brief Called when the scene is destroyed.
        *
-       * Override it to release what the scene created (usually m_pool.Clear()).
-       * It may be called twice (see ScenesManager::DestroyScene()).
+       * Override it to release what the scene created (usually m_pool.Clear()),
+       * and Reset() the Subscriptions made in Init(): the Scene object is kept
+       * when it is left, so they would pile up on the next Init(). It may be
+       * called twice (see ScenesManager::DestroyScene()).
        */
       virtual void Destroy(void){};
 
@@ -112,8 +124,13 @@ namespace ENG
       // The debug UI reads and edits the pool (scene panel). Only it: game code
       // reaches a scene's objects from inside the scene.
       friend class DebugUI;
-      // Applies the pending adds / removes of m_pool (PushCurrentObjects), called by the Engine.
+      // Applies the pending adds / removes of m_pool (PushCurrentObjects) and
+      // dispatches m_events (DispatchCurrentEvents), called by the Engine.
       friend class ScenesManager;
+
+      /// @brief Events of the scene. Declared before m_pool, so it is destroyed
+      ///        after the objects (and their Subscriptions).
+      EventQueue m_events;
 
       /// @brief Objects of the scene. Owned by the scene.
       ObjectPool m_pool;

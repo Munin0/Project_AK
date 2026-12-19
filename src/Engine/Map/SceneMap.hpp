@@ -33,7 +33,7 @@ namespace ENG
    * m_map.Render(b, LAYER_PLAYER, LAYER_MAX);      // in front of the player
    *
    * // Physics
-   * const ENG::CollisionGrid& grid = m_map.GetCollision();   // e.g. ENG::StepPhysics
+   * const ENG::CollisionGrid& grid = m_map.GetCollision();   // e.g. ENG::PhysicsWorld::Step
    * @endcode
    */
   class SceneMap

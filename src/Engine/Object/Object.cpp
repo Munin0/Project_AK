@@ -14,6 +14,7 @@
 #include "Engine/Utils/Vector2.hpp"
 #include "Engine/Component/Component.hpp"
 #include "Engine/Services/WorldSaver.hpp"
+#include "Engine/Object/ObjectPool.hpp"
 #include "Engine/Component/ComponentSerializers.hpp"
 #include "nlohmann/json_fwd.hpp"
 // | -------------------------------
@@ -44,6 +45,11 @@ namespace ENG
 
   void Object::OnDestroy(void)
   { }
+
+  EventQueue* Object::GetEvents(void) const
+  {
+    return m_pool ? m_pool->GetEventQueue() : nullptr;
+  }
 
   void Object::Update(float dt)
   {
@@ -250,7 +256,9 @@ namespace ENG
         .m_width     = bb->GetSize().x,
         .m_height    = bb->GetSize().y,
         .m_isTrigger = bb->GetTrigger(),
-        .m_offset    = bb->GetOffset()};
+        .m_offset    = bb->GetOffset(),
+        .m_category  = bb->GetCategory(),
+        .m_mask      = bb->GetMask()};
     }
 
     if(auto* rb = GetComponent<IRigidBody>())
@@ -262,7 +270,8 @@ namespace ENG
         .m_drag = rb->GetDrag(),
         .m_gravity = rb->GetGravity(),
         .m_mass = rb->GetMass(),
-        .m_rebound = rb->GetRebound()
+        .m_rebound = rb->GetRebound(),
+        .m_friction = rb->GetFriction()
       };
     }
 
@@ -356,6 +365,8 @@ namespace ENG
           Vector2{state.m_bbData->m_width, state.m_bbData->m_height},
           state.m_bbData->m_isTrigger);
       bb.SetOffset(state.m_bbData->m_offset);
+      bb.SetCategory(state.m_bbData->m_category);
+      bb.SetMask(state.m_bbData->m_mask);
       bb.Update(t.m_position);
     }
 
@@ -369,6 +380,7 @@ namespace ENG
       rb.SetGravity(state.m_rbData->m_gravity);
       rb.SetMass(state.m_rbData->m_mass);
       rb.SetRebound(state.m_rbData->m_rebound);
+      rb.SetFriction(state.m_rbData->m_friction);
     }
 
     if(state.m_txData)

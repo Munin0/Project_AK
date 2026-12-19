@@ -9,8 +9,10 @@
 #include "Engine/Map/CollisionGridDebug.hpp"
 #include "Engine/Map/MapData.hpp"
 #include "Engine/Object/Object.hpp"
+#include "Engine/Object/ObjectID.hpp"
 #include "Engine/Object/ObjectPool.hpp"
 #include "Engine/Object/PoolSystems.hpp"
+#include "Engine/Physics/PhysicsEvents.hpp"
 #include "Engine/Physics/PhysicsSystem.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Render/Batching/Drawer.hpp"
@@ -33,8 +35,10 @@
 #include "Engine/Utils/Vector2.hpp"
 // | ------------------------------------ |
 #include "Game/Components/Platformer.hpp"
+#include "Game/Events/GameEvents.hpp"
 #include "Game/Map/LayerRules.hpp"
 #include "Game/Map/Spawn.hpp"
+#include "Game/Objects/Coin.hpp"
 #include "Game/Systems/Systems.hpp"
 // | ------------------------------------ |
 #include "Importers/Tiled/TiledLoader.hpp"
@@ -79,6 +83,19 @@ namespace
   constexpr float       BULLET_SECONDS    = 2.0f;    // real seconds
   constexpr float       SCALE_TWEEN_TIME  = 0.25f;   // real seconds to change the scale
 
+  // Coins demo
+  constexpr int         COIN_VALUE       = 10;
+  constexpr float       COIN_LABEL_FONT  = 40.0f;
+  constexpr float       COIN_FLASH_TIME  = 0.4f;            // real seconds
+  const ENG::Color      COIN_FLASH_COLOR = ENG::Color(1.0f, 0.82f, 0.1f, 1.0f);
+
+  // Pushable crates (feet = bottom center, from the player spawn)
+  const ENG::Vector2    CRATE_SIZE        = {16.0f, 16.0f};
+  constexpr float       CRATE_FRICTION    = 900.0f;   // braking on the ground
+  const ENG::Vector2    LIGHT_CRATE_FEET  = {64.0f, 0.0f};
+  const ENG::Vector2    HEAVY_CRATE_FEET  = {144.0f, 0.0f};
+  constexpr float       HEAVY_CRATE_MASS  = 4.0f;
+
   // Sprite transform demo
   const ENG::Vector2    SPIN_OFFSET = {28.0f, -36.0f};   // from the player spawn
   constexpr float       SPIN_SPEED  = 90.0f;             // degrees / s, clockwise
@@ -121,7 +138,16 @@ namespace APP
     // Map
     // ###############################
     if (LoadLevel())
+    {
       SpawnPlayer();
+      SpawnCoins();   // after the player: they need its ID
+      if (const ENG::Object* player = m_pool.Get(m_playerId))
+      {
+        const ENG::Vector2 feet = player->GetPosition() + ENG::Vector2{PLAYER_SIZE.x * 0.5f, PLAYER_SIZE.y};
+        SpawnPushCrate("LightCrate", feet + LIGHT_CRATE_FEET, 1.0f, ENG::Color::White);
+        SpawnPushCrate("HeavyCrate", feet + HEAVY_CRATE_FEET, HEAVY_CRATE_MASS, ENG::Color(0.55f, 0.55f, 0.6f, 1.0f));
+      }
+    }
 
     // ###############################
     // Sprite transform demo: spins around its center, drawn twice as big
@@ -144,6 +170,62 @@ namespace APP
     if (const ENG::ObjectID boxId = CreateDialogBox(); boxId != ENG::NULL_ID)
       m_dialog.SetBox(m_pool, boxId);
     m_pauseLabelId = CreatePauseLabel();
+    m_coinLabelId  = CreateCoinLabel();
+    RefreshCoinLabel();
+
+    // ###############################
+    // Events
+    // ###############################
+    // DialogRunner publishes it at the end of a conversation; delivered after Update.
+    m_onDialogFinished = m_events.Subscribe<DialogFinished>([](const DialogFinished& e)
+    {
+      LOG_INFO(" | << GameScene: dialog finished [ " + e.m_id + " ]");
+    });
+
+    // Coins. Two independent listeners of the same event, called in subscribe order;
+    // either can be removed without touching the other or the Coin.
+    m_onCoinScore = m_events.Subscribe<CoinPicked>([this](const CoinPicked& e)
+    {
+      ++m_coinsPicked;
+      m_score += e.m_value;
+      RefreshCoinLabel();
+      // An event published by a listener is delivered in this same Dispatch.
+      if (m_coinsPicked == m_coinsTotal)
+        m_events.Publish(AllCoinsCollected{m_score});
+    });
+
+    m_onCoinFlash = m_events.Subscribe<CoinPicked>([this](const CoinPicked&)
+    {
+      // Yellow -> white in real time; the label is looked up by ID every step.
+      auto& timers = ENG::Services::Clock().Timers();
+      timers.Cancel(m_coinFlash);
+      m_coinFlash = timers.TweenFloat(
+        0.0f, 1.0f, COIN_FLASH_TIME,
+        [this](float t)
+        {
+          if (auto* l = static_cast<ENG::Label*>(m_pool.Get(m_coinLabelId)))
+            l->SetColorText(ENG::Color::Black);
+        },
+        {.m_time       = ENG::TimeMode::Unscaled,
+         .m_owner      = this,
+         .m_onComplete = [this] { m_coinFlash = ENG::NULL_TIMER; }});
+    });
+
+    m_onAllCoins = m_events.Subscribe<AllCoinsCollected>([this](const AllCoinsCollected& e)
+    {
+      LOG_INFO(" | << GameScene: all coins collected, score " + std::to_string(e.m_total));
+      if (auto* l = static_cast<ENG::Label*>(m_pool.Get(m_coinLabelId)))
+        l->SetText("¡Todas las monedas! Puntos: " + std::to_string(e.m_total));
+    });
+
+    // Physics: a solid contact starts (once; standing on the crate does not repeat it).
+    m_onCollision = m_events.Subscribe<ENG::CollisionEnter>([this](const ENG::CollisionEnter& e)
+    {
+      if (!e.Involves(m_playerId))
+        return;
+      if (const ENG::Object* other = m_pool.Get(e.Other(m_playerId)))
+        LOG_INFO(" | << GameScene: player touches " + other->GetName());
+    });
 
     // LOG_INFO(" | << GameScene: A/D run | Space/W jump | G collision | Backspace menu");
     m_isInit = true;
@@ -151,6 +233,13 @@ namespace APP
 
   void GameScene::Destroy(void)
   {
+    // The scene object is kept: without this, the next Init() would subscribe twice.
+    m_onDialogFinished.Reset();
+    m_onCoinScore.Reset();
+    m_onCoinFlash.Reset();
+    m_onAllCoins.Reset();
+    m_onCollision.Reset();
+
     m_dialog.Stop();
     m_dialog.ClearBox();   // its Label goes away with m_pool.Clear()
 
@@ -159,9 +248,15 @@ namespace APP
     m_pausePulse   = ENG::NULL_TIMER;
     m_scaleTween   = ENG::NULL_TIMER;
     m_bulletEnd    = ENG::NULL_TIMER;
+    m_coinFlash    = ENG::NULL_TIMER;
     m_pauseLabelId = ENG::NULL_ID;
+    m_coinLabelId  = ENG::NULL_ID;
+    m_coinsTotal   = 0;
+    m_coinsPicked  = 0;
+    m_score        = 0;
 
     m_pool.Clear();
+    m_physics.Clear();
     m_map.Clear();
     m_objects.clear();
     m_playerId    = ENG::NULL_ID;
@@ -223,7 +318,7 @@ namespace APP
     // Player
     if (ENG::Object* player = m_pool.Get(m_playerId))
       System_Platformer(*player, m_input, dt);   // sets its velocity
-    ENG::StepPhysics(m_pool, m_map.GetCollision(), dt);   // gravity, movement, map collision
+    m_physics.Step(m_pool, m_map.GetCollision(), dt);   // movement, map + body collision, triggers
     // Turned in the fixed step: drawn with GetRenderAngle() (interpolated)
     if (ENG::Object* crate = m_pool.Get(m_spinCrateId))
       crate->SetAngle(std::fmod(crate->GetAngle() + SPIN_SPEED * dt, 360.0f));
@@ -383,6 +478,65 @@ namespace APP
     label->SetLayer(LAYER_UI);
     label->SetVisible(false);   // SetGamePaused shows it
     return id;
+  }
+
+  void GameScene::SpawnCoins()
+  {
+    const ENG::CollisionGrid& grid = m_map.GetCollision();
+    const float half = Coin::SIZE * 0.5f;
+    for (const ENG::MapObjectData& obj : m_objects)
+    {
+      if (obj.m_type != "Coin")
+        continue;
+      // The Tiled point is the center of the coin.
+      const ENG::Vector2 center = grid.GridToWorld(obj.m_gridPos.x, obj.m_gridPos.y);
+      const ENG::ObjectID id = m_pool.Add(std::make_unique<Coin>(m_playerId, COIN_VALUE));
+      ENG::Object* coin = m_pool.Get(id);
+      coin->SetPosition(center - ENG::Vector2{half, half});
+      coin->UpdateRenderPosition();
+      ++m_coinsTotal;
+    }
+  }
+
+  ENG::ObjectID GameScene::SpawnPushCrate(const std::string& name, const ENG::Vector2& feet, float mass, const ENG::Color& tint)
+  {
+    const ENG::ObjectID id = m_pool.Add(std::make_unique<ENG::Object>(name));
+    ENG::Object* crate = m_pool.Get(id);
+    crate->AddComponent<ENG::ISprite>(ATLAS_KEY, std::string("Crate"));
+    crate->AddComponent<ENG::IColor>(tint);
+    crate->AddComponent<ENG::IBoundingBox>(CRATE_SIZE);   // solid
+    auto& rb = crate->AddComponent<ENG::IRigidBody>();
+    rb.SetBodyType(ENG::BodyType::Dynamic);
+    rb.SetGravity(GRAVITY);
+    rb.SetMass(mass);
+    rb.SetFriction(CRATE_FRICTION);
+    crate->SetLayer(LAYER_WORLD);
+    crate->SetPosition(feet - ENG::Vector2{CRATE_SIZE.x * 0.5f, CRATE_SIZE.y});
+    crate->UpdateRenderPosition();
+    return id;
+  }
+
+  ENG::ObjectID GameScene::CreateCoinLabel()
+  {
+    ENG::Font* font = ENG::Services::Fonts().GetFont("CabinItalic");
+    if (!font)
+      return ENG::NULL_ID;   // CreateDialogBox() already logged it
+
+    const ENG::ObjectID id = m_pool.Add(std::make_unique<ENG::Label>("CoinLabel", ENG::Vector2{900.0f, 60.0f}));
+    auto* label = static_cast<ENG::Label*>(m_pool.Get(id));
+    label->SetFont(*font);
+    label->SetFontSize(COIN_LABEL_FONT);
+    label->SetColorText(ENG::Color::Black);
+    label->SetAnchor(ENG::Anchor::TopLeft, {DIALOG_MARGIN, DIALOG_MARGIN * 0.5f});
+    label->SetTextAlign(ENG::AlignText::TEXT_ALIGN_UPL);
+    label->SetLayer(LAYER_UI);
+    return id;
+  }
+
+  void GameScene::RefreshCoinLabel()
+  {
+    if (auto* l = static_cast<ENG::Label*>(m_pool.Get(m_coinLabelId)))
+      l->SetText("Monedas: " + std::to_string(m_coinsPicked) + " / " + std::to_string(m_coinsTotal));
   }
 
   void GameScene::SetGamePaused(bool paused)

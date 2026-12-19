@@ -24,7 +24,7 @@ namespace APP
    * @brief Platformer controller: tuning and state of a character that runs and jumps.
    *
    * Needs a Dynamic ENG::IRigidBody (System_Platformer sets its velocity) and an
-   * ENG::IBoundingBox (the collision box ENG::StepPhysics moves). Runtime only: it is not saved
+   * ENG::IBoundingBox (the collision box ENG::PhysicsWorld moves). Runtime only: it is not saved
    * (ComponentSerializers::Ignore in Game::OnInit).
    */
   class IPlatformer : public ENG::IComponent

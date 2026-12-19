@@ -1,11 +1,14 @@
 // | -------------------------------
 #include "DialogRunner.hpp"
 // | -------------------------------
+#include "Engine/Events/EventQueue.hpp"
 #include "Engine/GUI/Label.hpp"
 #include "Engine/Object/ObjectPool.hpp"
 #include "Engine/Services/CSVManager.hpp"
 #include "Engine/Services/Services.hpp"
 #include "Engine/Utils/Log.hpp"
+// | -------------------------------
+#include "Game/Events/GameEvents.hpp"
 // | -------------------------------
 #include <string>
 #include <utility>
@@ -23,10 +26,10 @@ namespace APP
       LOG_ERROR(" | << DialogRunner: no lines for '" + csvKey + "' " + from + " -> " + to);
       return false;
     }
-    return Start(std::move(lines));
+    return Start(std::move(lines), from);
   }
 
-  bool DialogRunner::Start(std::vector<std::string> lines)
+  bool DialogRunner::Start(std::vector<std::string> lines, std::string id)
   {
     if (lines.empty())
       return false;
@@ -38,6 +41,7 @@ namespace APP
     }
 
     m_lines  = std::move(lines);
+    m_id     = std::move(id);
     m_index  = 0;
     m_active = true;
     box->SetVisible(true);
@@ -65,9 +69,17 @@ namespace APP
 
     // 2) Next line, or the end.
     if (++m_index < m_lines.size())
+    {
       ShowCurrent();
-    else
-      Stop();
+      return;
+    }
+
+    // The end: tell whoever listens (Stop() clears m_id, so take it first).
+    std::string id = std::move(m_id);
+    ENG::EventQueue* events = m_pool ? m_pool->GetEventQueue() : nullptr;
+    Stop();
+    if (events)
+      events->Publish(DialogFinished{std::move(id)});
   }
 
   void DialogRunner::Stop(void)
@@ -76,6 +88,7 @@ namespace APP
       box->SetVisible(false);
     m_active = false;
     m_lines.clear();
+    m_id.clear();
     m_index = 0;
   }
 

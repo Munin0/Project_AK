@@ -22,6 +22,9 @@ namespace APP
    * The Label lives in the scene pool (Screen space, UI layer). The runner keeps
    * its ObjectID, not a pointer, so it never dangles: if the Label is removed,
    * the dialog just stops. The box is shown on Start() and hidden on Stop().
+   * When a conversation reaches its end (Advance() after the last line), it
+   * publishes APP::DialogFinished on the event queue of the box's pool;
+   * Stop() does not.
    * It is not a service: the conversation belongs to the scene and ends with it.
    *
    * @code
@@ -64,9 +67,10 @@ namespace APP
        * @brief Starts a dialog with lines given directly.
        *
        * @param[in] lines UTF-8 lines, in order.
+       * @param[in] id    Name of the conversation, sent in DialogFinished (may be empty).
        * @return false if @p lines is empty or there is no box.
        */
-      bool Start(std::vector<std::string> lines);
+      bool Start(std::vector<std::string> lines, std::string id = "");
 
       /// @brief Shows the whole line, or goes to the next one, or ends the dialog.
       void Advance(void);
@@ -87,6 +91,7 @@ namespace APP
       ENG::ObjectPool*         m_pool   = nullptr;   ///< Not owned.
       ENG::ObjectID            m_boxId  = ENG::NULL_ID;
       std::vector<std::string> m_lines;
+      std::string              m_id;                  ///< Sent in DialogFinished.
       size_t                   m_index  = 0;
       float                    m_speed  = 30.0f;
       bool                     m_active = false;

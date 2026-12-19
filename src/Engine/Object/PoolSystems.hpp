@@ -48,7 +48,7 @@ namespace ENG
    * First calls Object::UpdateRenderPosition() on every live object (the
    * position drawn between fixed steps starts here), then
    * Object::UpdateFixed(). Call it first in the scene's UpdateFixed, before
-   * moving or colliding anything (game systems, ENG::StepPhysics()).
+   * moving or colliding anything (game systems, ENG::PhysicsWorld::Step()).
    * Always game time: TimeMode does not apply to fixed steps.
    *
    * @param[in,out] pool Objects to step.

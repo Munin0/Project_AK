@@ -120,8 +120,11 @@ namespace ENG
       clock.UpdateTimers();
 
       m_game->OnUpdate(dt);
-      // Timers, Update and a scene change (the new scene's Init): what is drawn
-      // next is already in the pool and started.
+      // Events of the whole frame (Inputs, fixed steps, timers, Update), outside
+      // any pool loop: listeners may add / remove objects or change scene.
+      scenes.DispatchCurrentEvents();
+      // Timers, Update, event listeners and a scene change (the new scene's
+      // Init): what is drawn next is already in the pool and started.
       scenes.PushCurrentObjects();
 
       // Update Render

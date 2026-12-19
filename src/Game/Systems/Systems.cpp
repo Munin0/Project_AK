@@ -30,7 +30,7 @@ namespace APP
     if (!pf || !rb || rb->GetBodyType() != ENG::BodyType::Dynamic)
       return;
 
-    // Contacts of the last ENG::StepPhysics.
+    // Contacts of the last ENG::PhysicsWorld::Step().
     const bool onGround = rb->GetMoveContacts().m_ground;
     ENG::Vector2 v      = rb->GetVelocity();
 
@@ -52,7 +52,7 @@ namespace APP
     if (!input.m_jumpHeld && v.y < -pf->m_jumpCutSpeed)
       v.y = -pf->m_jumpCutSpeed;
 
-    // | Top falling speed: StepPhysics still adds this step's gravity.
+    // | Top falling speed: PhysicsWorld::Step still adds this step's gravity.
     v.y = std::min(v.y, pf->m_maxFall - rb->GetGravity() * dt);
 
     rb->SetVelocity(v);

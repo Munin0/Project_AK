@@ -1,11 +1,14 @@
 // | ------------------------------------ |
 #pragma once
 // | ------------------------------------ |
+#include "Engine/Events/EventQueue.hpp"
 #include "Engine/GUI/Label.hpp"
 #include "Engine/Layer/Scene.hpp"
 #include "Engine/Map/MapData.hpp"
 #include "Engine/Map/SceneMap.hpp"
+#include "Engine/Object/ObjectID.hpp"
 #include "Engine/Object/ObjectPool.hpp"
+#include "Engine/Physics/PhysicsSystem.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Services/TimerManager.hpp"
 #include "Engine/Utils/Vector2.hpp"
@@ -31,6 +34,8 @@ namespace APP
    * - E: start the test dialog / advance it (the player does not move while it is open).
    * - P: pause / resume (game time stops; the "PAUSA" label keeps pulsing in real time).
    * - T: bullet time: slow motion for 2 real seconds (tweens of the time scale + a timer).
+   * - Coins (map objects of type "Coin"): trigger boxes, touch them to pick them up.
+   * - Crates next to the spawn: Dynamic bodies the player pushes (the heavy one, slower).
    * - Backspace: back to the main menu.
    */
   class GameScene : public ENG::Scene
@@ -62,6 +67,27 @@ namespace APP
       /// @return Its ObjectID, or NULL_ID if the font is missing.
       ENG::ObjectID CreatePauseLabel();
 
+      /// @brief Creates a Coin on every map object of type "Coin" (placed in Tiled).
+      void SpawnCoins();
+
+      /**
+       * @brief Creates a pushable crate: Dynamic body, gravity, ground friction.
+       *
+       * @param[in] name    Object name.
+       * @param[in] feet    World position of the bottom center.
+       * @param[in] mass    IRigidBody mass (the player has 1).
+       * @param[in] tint    Sprite color.
+       * @return Its ObjectID.
+       */
+      ENG::ObjectID SpawnPushCrate(const std::string& name, const ENG::Vector2& feet, float mass, const ENG::Color& tint);
+
+      /// @brief Creates the coin counter: Screen space, top-left corner.
+      /// @return Its ObjectID, or NULL_ID if the font is missing.
+      ENG::ObjectID CreateCoinLabel();
+
+      /// @brief Writes "Monedas: picked / total" in the coin counter.
+      void RefreshCoinLabel();
+
       /// @brief Pauses / resumes the game time and shows the pulsing "PAUSA" label.
       void SetGamePaused(bool paused);
 
@@ -81,6 +107,8 @@ namespace APP
     private:
       /// @brief The level: tile layers + collision grid.
       ENG::SceneMap                   m_map;
+      /// @brief Movement, map / body collision and triggers (Step in UpdateFixed).
+      ENG::PhysicsWorld               m_physics;
       std::vector<ENG::MapObjectData> m_objects;
       ENG::ObjectID                   m_playerId      = ENG::NULL_ID;
       bool                            m_showCollision = false;
@@ -92,6 +120,20 @@ namespace APP
 
       /// @brief Runs the conversations; its box is a Label in m_pool.
       DialogRunner                    m_dialog;
+      /// @brief Event demo: listens to DialogFinished (subscribed in Init, reset in Destroy).
+      ENG::Subscription               m_onDialogFinished;
+
+      // | Coins demo (events): Coin publishes CoinPicked, the scene listens
+      ENG::ObjectID                   m_coinLabelId  = ENG::NULL_ID;
+      int                             m_coinsTotal   = 0;   ///< Coins created by SpawnCoins().
+      int                             m_coinsPicked  = 0;
+      int                             m_score        = 0;   ///< Sum of CoinPicked::m_value.
+      ENG::TimerID                    m_coinFlash    = ENG::NULL_TIMER;   ///< Counter flash.
+      ENG::Subscription               m_onCoinScore;   ///< Counts, updates the HUD, ends the level.
+      ENG::Subscription               m_onCoinFlash;   ///< Flashes the counter (independent).
+      ENG::Subscription               m_onAllCoins;    ///< Reacts to AllCoinsCollected.
+      /// @brief Logs when the player starts touching a crate (CollisionEnter demo).
+      ENG::Subscription               m_onCollision;
 
       // | Time demo (pause / bullet time)
       ENG::ObjectID                   m_pauseLabelId = ENG::NULL_ID;

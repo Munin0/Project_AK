@@ -53,9 +53,13 @@ namespace ENG
     bool    m_isTrigger = false;
     /// @brief Offset of the box from the object position.
     Vector2 m_offset{0.0f, 0.0f};
+    /// @brief Collision category bits (IBoundingBox::SetCategory).
+    uint32_t m_category = 1u;
+    /// @brief Categories it collides with (IBoundingBox::SetMask).
+    uint32_t m_mask     = 0xFFFFFFFFu;
     /// @brief Enables JSON conversion of all the members. Missing keys keep
     ///        their default value, so older saves still load.
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(IBoundingBoxData,m_width,m_height,m_isTrigger,m_offset)
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(IBoundingBoxData,m_width,m_height,m_isTrigger,m_offset,m_category,m_mask)
   };
 
   /**
@@ -151,7 +155,8 @@ namespace ENG
     float m_gravity     = 0.0f;
     float m_mass        = 1.0f;
     float m_rebound     = 0.0f;
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(IRigidBodyData,m_type,m_velocity,m_force,m_drag,m_gravity,m_mass,m_rebound)
+    float m_friction    = 0.0f;
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(IRigidBodyData,m_type,m_velocity,m_force,m_drag,m_gravity,m_mass,m_rebound,m_friction)
   };
 
   /**

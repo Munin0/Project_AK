@@ -221,11 +221,25 @@ namespace ENG
       bool IsTrigger(void) const {return this->m_isTrigger;}
       /// You can change a IBoundingBox from Solid to Trigger.
       void SetTrigger(bool isTrigger) {this->m_isTrigger = isTrigger;}
+
+      /// @brief What this box is: one or more bits (e.g. 1 << 0 player, 1 << 1 enemy).
+      void SetCategory(uint32_t category)     { this->m_category = category; }
+      /// @brief Which categories it collides with / detects (default: all).
+      void SetMask(uint32_t mask)             { this->m_mask = mask; }
+      uint32_t GetCategory(void) const        { return this->m_category; }
+      uint32_t GetMask(void) const            { return this->m_mask; }
+      /// @brief true when each box's category is in the other's mask (both must agree).
+      bool CanCollideWith(const IBoundingBox& other) const
+      {
+        return (this->m_category & other.m_mask) != 0 && (other.m_category & this->m_mask) != 0;
+      }
     private:
-      Vector2 m_position;
-      Vector2 m_size;
-      Vector2 m_offset{0.0f, 0.0f};
-      bool    m_isTrigger;
+      Vector2  m_position;
+      Vector2  m_size;
+      Vector2  m_offset{0.0f, 0.0f};
+      bool     m_isTrigger;
+      uint32_t m_category = 1u;            ///< See SetCategory().
+      uint32_t m_mask     = 0xFFFFFFFFu;   ///< See SetMask().
   };
 
   class ICircleBox : public IComponent
@@ -360,7 +374,7 @@ namespace ENG
     Dynamic
   };
 
-  /// What a body touched in its last physics step (written by ENG::StepPhysics).
+  /// What a body touched in its last physics step (written by ENG::PhysicsWorld::Step; also from other bodies).
   struct MoveContacts
   {
     bool m_ground   = false;   ///< Solid right under the feet (also while standing still).
@@ -385,6 +399,8 @@ namespace ENG
       void SetGravity(float gravity)                      {this->m_gravity = gravity;}
       void SetDrag(float drag)                            {this->m_drag = drag;}
       void SetMass(float mass)                            {this->m_mass = mass;}
+      /// @brief Horizontal braking while on the ground (world units / s^2; 0 = slides forever).
+      void SetFriction(float friction)                    {this->m_friction = friction;}
 
 
       MoveContacts GetMoveContacts(void) const    { return this->m_moveContacts;}
@@ -395,6 +411,7 @@ namespace ENG
       float GetGravity(void) const                {return this->m_gravity;}
       float GetMass(void) const                   {return this->m_mass;}
       float GetRebound(void) const                {return this->m_rebound;}
+      float GetFriction(void) const               {return this->m_friction;}
 
     private:
       BodyType m_type     = BodyType::Dynamic;
@@ -405,5 +422,6 @@ namespace ENG
       float m_gravity     = 0.0f;
       float m_mass        = 1.0f;
       float m_rebound     = 0.0f;
+      float m_friction    = 0.0f;
   };
 }

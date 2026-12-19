@@ -11,7 +11,7 @@ namespace APP
   /**
    * @brief One fixed step of a platformer character: run and jump.
    *
-   * Only sets the velocity of the ENG::IRigidBody (Dynamic): ENG::StepPhysics() then adds
+   * Only sets the velocity of the ENG::IRigidBody (Dynamic): ENG::PhysicsWorld::Step() then adds
    * gravity and moves it against the map, so call this one first. Needs an IPlatformer;
    * whether it stands on the ground comes from IRigidBody::GetMoveContacts().
    *
