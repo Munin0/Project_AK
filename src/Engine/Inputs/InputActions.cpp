@@ -6,18 +6,23 @@
 #include "Engine/Utils/Path.hpp"
 // | -------------------------------
 #include "nlohmann/json.hpp"
+// | -------------------------------
 #include "SDL3/SDL_keyboard.h"
+#include <SDL3/SDL_scancode.h>
 #include "SDL3/SDL_mouse.h"
 // | -------------------------------
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstddef>
 #include <fstream>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
+#include <vector>
 // | -------------------------------
 
 namespace
@@ -117,8 +122,7 @@ namespace ENG
 
   // | ---- Definition
 
-  void InputActions::Define(const std::string& action, std::vector<InputBinding> defaults,
-                            const std::string& label, bool rebindable)
+  void InputActions::Define(const std::string& action, std::vector<InputBinding> defaults, const std::string& label, bool rebindable)
   {
     std::erase_if(defaults, [](const InputBinding& b) { return !b.IsValid(); });
     if (defaults.size() > static_cast<std::size_t>(MAX_BINDINGS))

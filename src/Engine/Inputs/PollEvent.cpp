@@ -212,6 +212,9 @@ namespace ENG
     // Wheel motion is a one-shot delta, not a held state -- only valid for the frame it fires in.
     m_wheel = 0.0f;
 
+    const bool keyboardCaptured = IsKeyboardCaptured();
+    const bool mouseCaptured    = IsMouseCaptured();
+
     SDL_Event event;
     while(SDL_PollEvent(&event))
     {
@@ -227,20 +230,20 @@ namespace ENG
           s_statusApp = true;
           break;
         case SDL_EVENT_KEY_DOWN:
-          if (m_keyboardCaptured)
+          if (keyboardCaptured)
             break;
           m_keys.OnDown(event.key.scancode);
           m_typedKeys.push_back({event.key.scancode, event.key.mod});   // repeats too (holding Backspace)
           break;
         case SDL_EVENT_TEXT_INPUT:
-          if (m_textOwner && !m_keyboardCaptured)
+          if (m_textOwner && !keyboardCaptured)
             m_textInput += event.text.text;            // UTF-8, already composed by SDL
           break;
         case SDL_EVENT_KEY_UP:
           m_keys.OnUp(event.key.scancode);
           break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
-          if (m_mouseCaptured)
+          if (mouseCaptured)
             m_capturedPress.insert(event.button.button);
           else
           {
@@ -252,7 +255,7 @@ namespace ENG
           m_mouse.OnUp(event.button.button);
           break;
         case SDL_EVENT_MOUSE_WHEEL:
-          if (!m_mouseCaptured)
+          if (!mouseCaptured)
             m_wheel += (event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) ? -event.wheel.y : event.wheel.y;
           break;
       }

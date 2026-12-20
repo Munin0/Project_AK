@@ -141,6 +141,23 @@ namespace
     }
     return false;
   }
+
+  /// "global", or the owners of an asset (scene IDs; "?" for an owner that is not a scene).
+  void DrawAssetOwner(const ENG::AssetsManager::AssetUse* use)
+  {
+    if (!use)
+    {
+      ImGui::TextDisabled("-");
+      return;
+    }
+    std::string text = use->m_permanent ? "global" : "";
+    for (const void* owner : use->m_owners)
+    {
+      const std::string id = ENG::Services::Scenes().FindSceneID(owner);
+      text += (text.empty() ? "" : ", ") + (id.empty() ? std::string("?") : id);
+    }
+    ImGui::TextUnformatted(text.c_str());
+  }
 }
 
 namespace ENG
@@ -650,10 +667,11 @@ namespace ENG
       }
       ImGui::SameLine();
       if (ImGui::Button("Go to"))
-        scenes.SetPendingScene(ids[m_sceneChoice]);
+        scenes.SetPendingScene(ids[m_sceneChoice], {.m_transition = TRANSITION_NONE});
       ImGui::SameLine();
       if (current && ImGui::Button("Restart"))
-        scenes.SetPendingScene(current->GetSceneID());   // same ID = Destroy() + Init()
+        // Same ID = Destroy() + Init(). At once: a fade would not run while frozen.
+        scenes.SetPendingScene(current->GetSceneID(), {.m_transition = TRANSITION_NONE});
     }
     ImGui::Text("Current: %s", current ? current->GetSceneID().c_str() : "(none)");
     if (scenes.HasPendingScene())
@@ -1279,7 +1297,7 @@ namespace ENG
     const TextureArray& array = Services::Assets().GetTextureArray();
     if (!array.IsValid())
       return;
-    if (!force && layer == m_previewCopied && array.GetUsedLayers() == m_previewUsed)
+    if (!force && layer == m_previewCopied && array.GetRevision() == m_previewRevision)
       return;
 
     if (m_previewTexture == 0)
@@ -1296,7 +1314,7 @@ namespace ENG
     glCopyImageSubData(array.GetID(), GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, m_previewTexture, GL_TEXTURE_2D, 0,
                        0, 0, 0, array.GetWidth(), array.GetHeight(), 1);
     m_previewCopied = layer;
-    m_previewUsed   = array.GetUsedLayers();
+    m_previewRevision = array.GetRevision();
   }
 
   void DebugUI::DrawResourcesPanel(void)
@@ -1317,7 +1335,8 @@ namespace ENG
       {
         ImGui::Text("TextureArray %d x %d   layers %d / %d", array.GetWidth(), array.GetHeight(),
                     array.GetUsedLayers(), array.GetMaxLayers());
-        const int lastLayer = std::max(0, array.GetUsedLayers() - 1);
+        // Unloaded atlases leave free layers below the last one: walk up to it.
+        const int lastLayer = std::max(0, array.GetLayerEnd() - 1);
         m_previewLayer = std::clamp(m_previewLayer, 0, lastLayer);
         ImGui::SetNextItemWidth(160.0f);
         ImGui::SliderInt("Layer", &m_previewLayer, 0, lastLayer);
@@ -1326,6 +1345,11 @@ namespace ENG
         ImGui::SliderFloat("Zoom", &m_previewZoom, 0.05f, 2.0f, "%.2f");
         ImGui::SameLine();
         const bool refresh = ImGui::Button("Refresh");
+        if (array.GetUsedLayers() > 0 && !array.IsLayerUsed(m_previewLayer))
+        {
+          ImGui::SameLine();
+          ImGui::TextDisabled("(free)");
+        }
 
         // Atlases on this layer; one of them can list its regions.
         const auto& atlases = assets.GetAtlases();
@@ -1333,7 +1357,7 @@ namespace ENG
         for (const auto& [key, atlas] : atlases)
           keys.push_back(key);
         std::sort(keys.begin(), keys.end());
-        if (ImGui::BeginTable("##atlases", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
+        if (ImGui::BeginTable("##atlases", 6, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
                                                   ImGuiTableFlags_ScrollY, ImVec2(0.0f, 110.0f)))
         {
           ImGui::TableSetupScrollFreeze(0, 1);
@@ -1342,6 +1366,7 @@ namespace ENG
           ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed);
           ImGui::TableSetupColumn("Tiles", ImGuiTableColumnFlags_WidthFixed);
           ImGui::TableSetupColumn("Anims", ImGuiTableColumnFlags_WidthFixed);
+          ImGui::TableSetupColumn("Owner", ImGuiTableColumnFlags_WidthFixed);
           ImGui::TableHeadersRow();
           for (const std::string& key : keys)
           {
@@ -1363,6 +1388,8 @@ namespace ENG
             ImGui::Text("%zu", atlas.m_tiles.size());
             ImGui::TableNextColumn();
             ImGui::Text("%zu", atlas.m_animations.size());
+            ImGui::TableNextColumn();
+            DrawAssetOwner(assets.GetAtlasUse(key));
           }
           ImGui::EndTable();
         }
@@ -1447,7 +1474,10 @@ namespace ENG
           ImGui::Image(static_cast<ImTextureID>(image->GetID()),
                        ImVec2(image->GetWidth() * scale, image->GetHeight() * scale));
           ImGui::SameLine();
+          ImGui::BeginGroup();
           ImGui::Text("%s\n%d x %d   GL %u", key.c_str(), image->GetWidth(), image->GetHeight(), image->GetID());
+          DrawAssetOwner(assets.GetTextureUse(key));
+          ImGui::EndGroup();
         }
         ImGui::EndTabItem();
       }

@@ -20,6 +20,7 @@
 #include "Engine/Utils/Log.hpp"
 // | ------------------------------------ |
 #include "Game/Input/GameActions.hpp"
+#include "Game/Transitions/Curtain.hpp"
 // | ------------------------------------ |
 #include <cmath>
 #include <memory>
@@ -99,7 +100,7 @@ namespace APP
     ENG::DispatchPointer(m_pool);
     auto& in = ENG::Services::Actions();
     if (in.IsPress(Action::BACK))
-      ENG::Services::Scenes().SetPendingScene("MainMenu");
+      ENG::Services::Scenes().SetPendingScene("MainMenu", {.m_transition = TRANSITION_CURTAIN});
 
     m_move = {in.GetAxis(Action::LEFT, Action::RIGHT), in.GetAxis(Action::UP, Action::DOWN)};
   }
@@ -134,7 +135,7 @@ namespace APP
   /// Own methods of the scene
   bool TopDownScene::BuildMap()
   {
-    if (!ENG::Services::Assets().LoadAtlas(ATLAS_PATH, ATLAS_KEY))
+    if (!ENG::Services::Assets().LoadAtlas(ATLAS_PATH, ATLAS_KEY, this))
       return false;
 
     ENG::MapData map;

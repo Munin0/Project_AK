@@ -6,6 +6,18 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.09c
+
+`Alpha 0.09c | feature > Resource lifecycle: AssetsManager::Load / LoadAtlas take an owner (a scene passes this; no owner = permanent until Clear). Loading a key that is already loaded from the same path only adds the owner. ReleaseOwner(owner) unloads what is left with no owner; UnloadAtlas / UnloadTexture remove one at once. GameScene and TopDownScene own their atlas.`
+
+`Alpha 0.09c | change > TextureArray reuses freed layers (LayerAllocator: lowest free layer first; FreeLayer clears it), so the limit is 16 atlases loaded at the same time instead of 16 for the whole run. GetUsedLayers counts the layers in use; IsLayerUsed / GetLayerEnd / GetRevision for tools.`
+
+`Alpha 0.09c | feature > ScenesManager::ApplyPendingScene(): ChangeScene, Destroy of the old scene, Init of the new one, then the old scene's assets are released (after the new Init, so shared ones are kept; a restart releases before its Init). Game::OnUpdate uses it; DestroyScene releases too. FindSceneID(ptr) names an owner.`
+
+`Alpha 0.09c | feature > Scene transitions: ENG::SceneTransition (Draw by phase Out / In and progress, default times, OnBegin) registered by name in ScenesManager (AddTransition, GetTransition, SetDefaultTransition). The engine registers FadeTransition as "fade", the default; "none" changes at once. SetPendingScene(id, {.m_transition, .m_outTime, .m_inTime}) picks one per change. The Engine runs it (UpdateTransition before OnUpdate, in real time: the change happens fully covered, then one covered frame so the load does not show) and draws it after OnRender; the game input is blocked meanwhile (PollEvent::SetInputBlocked). The game no longer applies scene changes itself. Example of a game transition: APP::CurtainTransition ("curtain", back to the menu). The debug UI Scene panel changes at once.`
+
+`Alpha 0.09c | feature > Debug UI Resources: owner column for atlases and textures, free layers marked, preview refreshed when a layer changes. Tests for LayerAllocator.`
+
 ## Alpha 0.09b
 
 `Alpha 0.09b | change > Ready for a shared engine library: the global state is defined once in .cpp files instead of static inline in headers (the 10 Services pointers, the Logger / Path / Render / TextAPI / PollEvent instances and PollEvent::s_statusApp), and the ComponentSerializers registries (List, Ignored) moved to ComponentSerializers.cpp. Same behavior and same calls; with a shared library every module now sees one copy.`

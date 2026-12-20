@@ -7,6 +7,7 @@
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/Path.hpp"
 // | -------------------------------
+#include <algorithm>
 #include <exception>
 #include <filesystem>
 #include <format>
@@ -14,36 +15,77 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 // | -------------------------------
 
 namespace ENG
 {
+  namespace
+  {
+    /// Adds an owner to an asset (nullptr makes it permanent); an owner is listed once.
+    void AddOwner(AssetsManager::AssetUse& use, const void* owner)
+    {
+      if (!owner)
+        use.m_permanent = true;
+      else if (std::find(use.m_owners.begin(), use.m_owners.end(), owner) == use.m_owners.end())
+        use.m_owners.push_back(owner);
+    }
+
+    /// New use record for an asset loaded from @p path by @p owner.
+    AssetsManager::AssetUse MakeUse(const std::string& path, const void* owner)
+    {
+      AssetsManager::AssetUse use;
+      use.m_path = path;
+      AddOwner(use, owner);
+      return use;
+    }
+
+    /// Whether an asset already loaded under that key can be shared (same path); logs if not.
+    bool CanShare(const AssetsManager::AssetUse& use, const std::string& path,
+                  const std::string& key, const char* kind)
+    {
+      if (use.m_path == path)
+        return true;
+      LOG_ERROR(std::format("AssetsManager: {} key '{}' is already loaded from '{}', not '{}'",
+                            kind, key, use.m_path, path));
+      return false;
+    }
+  }
+
   void AssetsManager::Init()
   {
     m_textureArray.Init(2048, 2048, 16);
   }
 
-  bool AssetsManager::Load(const std::string& path, const std::string& keyName)
+  bool AssetsManager::Load(const std::string& path, const std::string& keyName, const void* owner)
   {
-    auto p = Path::Get().AssetsPath / path;
-    if (m_mapImages.contains(keyName)) 
+    if (auto it = m_textureUse.find(keyName); it != m_textureUse.end())
     {
-      LOG_ERROR("mapImages contains: " + keyName);
-      return false;
+      if (!CanShare(it->second, path, keyName, "texture"))
+        return false;
+      AddOwner(it->second, owner);
+      return true;
     }
 
+    auto p = Path::Get().AssetsPath / path;
     auto img = std::make_shared<RImage>(p.string(),keyName);
     if (!img->LoadImage())
       return false;   // RImage logged why
 
     m_mapImages[keyName] = img;
+    m_textureUse.emplace(keyName, MakeUse(path, owner));
     return true;
   }
 
-  bool AssetsManager::LoadAtlas(const std::string& path, const std::string& idkey)
+  bool AssetsManager::LoadAtlas(const std::string& path, const std::string& idkey, const void* owner)
   {
-    if (m_atlases.contains(idkey))
+    if (auto it = m_atlasUse.find(idkey); it != m_atlasUse.end())
+    {
+      if (!CanShare(it->second, path, idkey, "atlas"))
+        return false;
+      AddOwner(it->second, owner);
       return true;
+    }
 
     const auto jsonPath = Path::Get().AssetsPath / path;
 
@@ -117,7 +159,78 @@ namespace ENG
     data.m_containerHeight = m_textureArray.GetHeight();
 
     m_atlases.emplace(idkey, std::move(data));
+    m_atlasUse.emplace(idkey, MakeUse(path, owner));
     return true;
+  }
+
+  bool AssetsManager::UnloadTexture(const std::string& keyName)
+  {
+    auto it = m_mapImages.find(std::string_view{keyName});
+    if (it == m_mapImages.end())
+    {
+      LOG_ERROR("AssetsManager::UnloadTexture: no texture '" + keyName + "'");
+      return false;
+    }
+    m_mapImages.erase(it);
+    m_textureUse.erase(keyName);
+    return true;
+  }
+
+  bool AssetsManager::UnloadAtlas(const std::string& key)
+  {
+    auto it = m_atlases.find(key);
+    if (it == m_atlases.end())
+    {
+      LOG_ERROR("AssetsManager::UnloadAtlas: no atlas '" + key + "'");
+      return false;
+    }
+    if (it->second.m_atlasLayer >= 0)
+      m_textureArray.FreeLayer(it->second.m_atlasLayer);
+    m_atlases.erase(it);
+    m_atlasUse.erase(key);
+    return true;
+  }
+
+  int AssetsManager::ReleaseOwner(const void* owner)
+  {
+    if (!owner)
+      return 0;
+
+    // Takes the owner out and collects the keys left with nobody (not while erasing).
+    const auto release = [owner](std::unordered_map<std::string, AssetUse>& uses)
+    {
+      std::vector<std::string> unused;
+      for (auto& [key, use] : uses)
+      {
+        auto& owners = use.m_owners;
+        const auto found = std::find(owners.begin(), owners.end(), owner);
+        if (found == owners.end())
+          continue;
+        owners.erase(found);
+        if (owners.empty() && !use.m_permanent)
+          unused.push_back(key);
+      }
+      return unused;
+    };
+
+    int count = 0;
+    for (const std::string& key : release(m_atlasUse))
+      count += UnloadAtlas(key) ? 1 : 0;
+    for (const std::string& key : release(m_textureUse))
+      count += UnloadTexture(key) ? 1 : 0;
+    return count;
+  }
+
+  const AssetsManager::AssetUse* AssetsManager::GetAtlasUse(const std::string& key) const
+  {
+    auto it = m_atlasUse.find(key);
+    return it == m_atlasUse.end() ? nullptr : &it->second;
+  }
+
+  const AssetsManager::AssetUse* AssetsManager::GetTextureUse(const std::string& keyName) const
+  {
+    auto it = m_textureUse.find(keyName);
+    return it == m_textureUse.end() ? nullptr : &it->second;
   }
 
   std::shared_ptr<RImage> AssetsManager::GetTexture(const std::string& keyName)
@@ -153,6 +266,8 @@ namespace ENG
   {
     m_mapImages.clear();
     m_atlases.clear();
+    m_atlasUse.clear();
+    m_textureUse.clear();
     m_textureArray.Destroy();
   }
 }

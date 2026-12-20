@@ -337,11 +337,27 @@ namespace ENG
        */
       void SetInputCapture(bool mouse, bool keyboard);
 
-      /// @brief Whether an external layer owns the mouse (see SetInputCapture()).
-      bool IsMouseCaptured(void) const { return m_mouseCaptured; }
+      /**
+       * @brief Blocks the game's input, mouse and keyboard, like SetInputCapture(true, true).
+       *
+       * Separate from SetInputCapture() (which the debug UI sets every frame),
+       * so both can be on at once. ScenesManager sets it while a scene
+       * transition runs. Keys already held stay down until released.
+       *
+       * @param[in] blocked true to block, false to give the input back.
+       */
+      void SetInputBlocked(bool blocked) { m_inputBlocked = blocked; }
 
-      /// @brief Whether an external layer owns the keyboard (see SetInputCapture()).
-      bool IsKeyboardCaptured(void) const { return m_keyboardCaptured; }
+      /// @brief Whether the game's input is blocked (see SetInputBlocked()).
+      bool IsInputBlocked(void) const { return m_inputBlocked; }
+
+      /// @brief Whether the game does not get the mouse: an external layer owns
+      ///        it (SetInputCapture()) or the input is blocked (SetInputBlocked()).
+      bool IsMouseCaptured(void) const { return m_mouseCaptured || m_inputBlocked; }
+
+      /// @brief Whether the game does not get the keyboard: an external layer owns
+      ///        it (SetInputCapture()) or the input is blocked (SetInputBlocked()).
+      bool IsKeyboardCaptured(void) const { return m_keyboardCaptured || m_inputBlocked; }
       /// @}
 
       /// @name Gamepad
@@ -426,5 +442,8 @@ namespace ENG
 
       /// @brief An external layer owns the keyboard (SetInputCapture()).
       bool m_keyboardCaptured = false;
+
+      /// @brief The game's input is blocked (SetInputBlocked(): scene transitions).
+      bool m_inputBlocked = false;
   };
 }

@@ -283,7 +283,7 @@ namespace ENG
       unsigned int m_previewTexture = 0;    ///< GL 2D texture with a copy of one TextureArray layer.
       int          m_previewLayer   = 0;    ///< Layer chosen in the panel.
       int          m_previewCopied  = -1;   ///< Layer currently in m_previewTexture (-1: none).
-      int          m_previewUsed    = 0;    ///< Used layers when it was copied (new uploads refresh it).
+      uint32_t     m_previewRevision = 0;   ///< TextureArray::GetRevision() when it was copied.
       float        m_previewZoom    = 0.25f;  ///< Preview size relative to the layer.
       std::string  m_selectedAtlas;         ///< Atlas whose regions are listed.
 

@@ -2,6 +2,7 @@
 #pragma once
 // | -------------------------------
 #include "Engine/Layer/Scene.hpp"
+#include "Engine/Layer/SceneTransition.hpp"
 #include "Engine/Services/KeyHash.hpp"
 // | -------------------------------
 #include <cstdint>
@@ -23,19 +24,22 @@ namespace ENG
    * Scene changes are deferred, so a scene never destroys itself in the
    * middle of its own Update():
    * 1. Any code requests a change with SetPendingScene("<id>").
-   * 2. On the next update, the GameLayer applies it with ChangeScene().
-   *    Only if it succeeds does the GameLayer destroy the old scene and
-   *    initialize the new one:
+   * 2. The Engine runs it with UpdateTransition() every frame, before the
+   *    GameLayer's OnUpdate: the transition covers the screen (Out), the
+   *    change is applied with ApplyPendingScene() (ChangeScene(), the old
+   *    scene's Destroy(), the new one's Init(), the old one's assets released
+   *    with AssetsManager::ReleaseOwner()), one frame stays covered and the
+   *    transition uncovers the new scene (In). The Engine draws it over the
+   *    game's render with RenderTransition().
+   *
+   * Transitions (SceneTransition) are registered by name. The engine adds
+   * TRANSITION_FADE (FadeTransition, black, the default); TRANSITION_NONE
+   * changes at once. A game adds its own with AddTransition() and picks one
+   * per change or as the default:
    * @code
-   * if (scenes.HasPendingScene())
-   * {
-   *   ENG::Scene* old = scenes.GetCurrent();
-   *   if (scenes.ChangeScene())          // validates the ID and clears the request
-   *   {
-   *     old->Destroy();
-   *     scenes.GetCurrent()->Init();
-   *   }
-   * }
+   * scenes.SetPendingScene("GameScene");                               // default (fade)
+   * scenes.SetPendingScene("MainMenu", {.m_transition = "curtain"});   // the game's own
+   * scenes.SetPendingScene("GameScene", {.m_transition = ENG::TRANSITION_NONE});   // at once
    * @endcode
    *
    * Changing scene never deletes a Scene object: it stays in the manager
@@ -44,8 +48,8 @@ namespace ENG
   class ScenesManager
   {
     public:
-      /// @brief Default constructor.
-      ScenesManager() = default;
+      /// @brief Registers the engine's transitions (TRANSITION_FADE, the default).
+      ScenesManager();
 
       /// @brief Default destructor. Destroys every scene it owns.
       ~ScenesManager() = default;
@@ -101,6 +105,77 @@ namespace ENG
        *         On false the current scene is untouched.
        */
       bool ChangeScene(void);
+      /**
+       * @brief Applies the pending scene change from start to end.
+       *
+       * ChangeScene(); if it succeeds, Destroy() on the old scene, Init() on
+       * the new one, then AssetsManager::ReleaseOwner(old): what the old scene
+       * loaded with itself as owner is unloaded, unless the new scene's Init()
+       * loaded it too (then it is kept, not read again). When a scene restarts
+       * (its own ID), its assets are released before Init(), which loads them
+       * again.
+       *
+       * The old scene's pool must be empty after its Destroy() (m_pool.Clear()):
+       * objects left there would keep the layers of unloaded atlases. If assets
+       * were unloaded and the pool is not empty, an error is logged.
+       *
+       * @return true if the scene changed; false if there was no pending
+       *         change or the ID is unknown (see ChangeScene()).
+       */
+      bool ApplyPendingScene(void);
+      /**
+       * @brief Runs the scene transition; the Engine calls it once per frame,
+       *        before GameLayer::OnUpdate.
+       *
+       * With a pending request and no transition running, it starts the
+       * requested one (TransitionOptions of SetPendingScene()); with
+       * TRANSITION_NONE, a duration of 0 for both phases, an unknown ID or an
+       * unknown transition (logged) the change is applied at once. When the
+       * Out phase ends it calls ApplyPendingScene(); if the request was
+       * cancelled meanwhile (DestroyScene()), it just uncovers the same scene.
+       * A request made during the In phase starts when it ends. The game's
+       * input is blocked (PollEvent::SetInputBlocked()) while it runs.
+       *
+       * @param[in] dt Real (unscaled) seconds of the frame.
+       * @return true if the scene changed in this call.
+       */
+      bool UpdateTransition(float dt);
+      /**
+       * @brief Draws the running transition over the frame (no-op if none).
+       *
+       * The Engine calls it right after GameLayer::OnRender. Draws in Screen
+       * space with the default material and restores the batcher camera.
+       *
+       * @param[in] b Batcher of the frame.
+       */
+      void RenderTransition(Batch& b);
+      /// @brief Whether a transition is running (from the start of Out to the end of In).
+      bool IsTransitioning(void) const { return m_transitionState != TransitionState::Idle; }
+      /**
+       * @brief Registers a transition under a name, for SetPendingScene() and SetDefaultTransition().
+       *
+       * @param[in] name       Name to use it with; not empty and not TRANSITION_NONE.
+       * @param[in] transition The transition; the manager owns it.
+       * @return false if the name is invalid, already registered or the
+       *         transition is null (logged; @p transition is discarded).
+       */
+      bool AddTransition(const std::string& name, std::unique_ptr<SceneTransition> transition);
+      /**
+       * @brief Returns a registered transition, to change its times or look.
+       *
+       * @param[in] name Name it was registered with (TRANSITION_FADE for the engine's fade).
+       * @return nullptr if no transition has that name.
+       */
+      SceneTransition* GetTransition(const std::string& name);
+      /**
+       * @brief Sets the transition used when SetPendingScene() names none.
+       *
+       * @param[in] name A registered name or TRANSITION_NONE (every change at once).
+       * @return false if the name is not registered (logged; the default stays).
+       */
+      bool SetDefaultTransition(const std::string& name);
+      /// @brief Name of the default transition (TRANSITION_FADE unless changed).
+      const std::string& GetDefaultTransition(void) const { return m_defaultTransition; }
 
       /**
        * @brief Applies the pending adds / removes of the current scene's pool.
@@ -126,15 +201,19 @@ namespace ENG
       /**
        * @brief Requests a change to another scene.
        *
-       * The change is not applied immediately: it is applied the next time
-       * ChangeScene() is called (the next update). The ID is not checked here;
+       * The change is not applied immediately: UpdateTransition() starts it on
+       * the next frame with the transition of @p options, and the scene
+       * changes when its Out phase ends. The ID is not checked here;
        * ChangeScene() validates it. Requesting the same ID that is already
-       * pending is ignored. Requesting the current scene's ID restarts it
-       * (Destroy() + Init()).
+       * pending is ignored. A new ID while the Out phase runs replaces the
+       * target (the running transition goes on). Requesting the current
+       * scene's ID restarts it (Destroy() + Init()).
        *
-       * @param[in] id ID of the scene to change to.
+       * @param[in] id      ID of the scene to change to.
+       * @param[in] options Transition to use and its times; {} = the default
+       *                    transition with its own times.
        */
-      void SetPendingScene(const std::string& id);
+      void SetPendingScene(const std::string& id, const TransitionOptions& options = {});
 
       /**
        * @brief Whether a scene change is waiting to be applied.
@@ -149,6 +228,14 @@ namespace ENG
        * @return A copy of the IDs (for tools like the debug UI scene list).
        */
       std::vector<std::string> GetSceneIDs(void) const;
+      /**
+       * @brief Returns the ID of the scene at an address (tools: name an owner
+       *        of timers or assets, which is a `const void*`).
+       *
+       * @param[in] scene Address to look for.
+       * @return The scene's ID, or an empty string if no scene in the manager is there.
+       */
+      std::string FindSceneID(const void* scene) const;
 
       /**
        * @brief Removes a scene from the manager for good.
@@ -157,7 +244,8 @@ namespace ENG
        * not go back to (splash, credits, a finished level) or to rebuild one
        * from its constructor (DestroyScene() + AddScene() + SetPendingScene()).
        * If the pending change points to this scene, the request is cancelled.
-       * Its timers and tweens (owner = the scene) are cancelled too.
+       * Its timers and tweens (owner = the scene) are cancelled too, and the
+       * assets it owns are released (AssetsManager::ReleaseOwner()).
        *
        * Destroy() is called even if the scene was already destroyed (the scene
        * left behind by a change already went through it), so Destroy() must
@@ -190,6 +278,8 @@ namespace ENG
       bool GetCheckScene(const std::string& id);
 
     private:
+      /// @brief AssetsManager::ReleaseOwner(scene); logs if its pool still has objects.
+      void ReleaseSceneAssets(Scene* scene);
       /// @brief Current scene. nullptr if there is none. Owned by m_scenesMap.
       Scene* m_sceneCurrent = nullptr;
       /// @brief ID of the scene requested by SetPendingScene(). Empty if none.
@@ -198,5 +288,33 @@ namespace ENG
       bool m_hasPending = false;
       /// @brief Scenes owned by the manager, indexed by ID.
       std::unordered_map<std::string, std::unique_ptr<Scene>, StringHash, std::equal_to<>> m_scenesMap;
+
+      /// @brief Where the running transition is.
+      enum class TransitionState : uint8_t
+      {
+        Idle,   ///< No transition.
+        Out,    ///< Covering the old scene.
+        Hold,   ///< Changed; one frame fully covered (the load does not show).
+        In,     ///< Uncovering the new scene.
+      };
+      /// @brief Starts the transition of the pending request, or applies it at once.
+      /// @return true if the scene changed at once.
+      bool StartTransition(void);
+      /// @brief Ends the running transition and gives the input back.
+      void EndTransition(void);
+
+      /// @brief Options of the pending request (SetPendingScene()).
+      TransitionOptions m_pendingOptions;
+      /// @brief Registered transitions, indexed by name.
+      std::unordered_map<std::string, std::unique_ptr<SceneTransition>, StringHash, std::equal_to<>> m_transitions;
+      /// @brief Name used when a request names none.
+      std::string m_defaultTransition = TRANSITION_FADE;
+      /// @brief Transition running; nullptr when Idle.
+      SceneTransition* m_transition = nullptr;
+      /// @brief Phase of the running transition.
+      TransitionState m_transitionState = TransitionState::Idle;
+      float m_transitionElapsed = 0.0f;   ///< Seconds into the current phase.
+      float m_transitionOut     = 0.0f;   ///< Seconds of the Out phase of the running transition.
+      float m_transitionIn      = 0.0f;   ///< Seconds of the In phase of the running transition.
   };
 }

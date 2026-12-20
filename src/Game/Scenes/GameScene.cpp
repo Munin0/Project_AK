@@ -41,6 +41,7 @@
 #include "Game/Map/Spawn.hpp"
 #include "Game/Objects/Coin.hpp"
 #include "Game/Systems/Systems.hpp"
+#include "Game/Transitions/Curtain.hpp"
 // | ------------------------------------ |
 #include "Importers/Tiled/TiledLoader.hpp"
 // | ------------------------------------ |
@@ -276,7 +277,7 @@ namespace APP
     m_input.m_jumpHeld = false;
 
     if (in.IsPress(Action::BACK))
-      ENG::Services::Scenes().SetPendingScene("MainMenu");
+      ENG::Services::Scenes().SetPendingScene("MainMenu", {.m_transition = TRANSITION_CURTAIN});
 
     // Time: P pauses, T starts the bullet time.
     auto& clock = ENG::Services::Clock();
@@ -365,7 +366,7 @@ namespace APP
   /// Own methods of the scene
   bool GameScene::LoadLevel()
   {
-    if (!ENG::Services::Assets().LoadAtlas(ATLAS_PATH, ATLAS_KEY))
+    if (!ENG::Services::Assets().LoadAtlas(ATLAS_PATH, ATLAS_KEY, this))
     {
       LOG_ERROR(std::string("GameScene: cannot load atlas ") + ATLAS_PATH);
       return false;

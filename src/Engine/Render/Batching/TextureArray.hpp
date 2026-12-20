@@ -1,6 +1,8 @@
 // | ------------------------------------ |
 #pragma once
 // | ------------------------------------ |
+#include "Engine/Render/Batching/LayerAllocator.hpp"
+// | ------------------------------------ |
 #include <glad/glad.h>
 // | ------------------------------------ |
 #include <cstdint>
@@ -13,7 +15,9 @@ namespace ENG
    *
    * TextureArray reserves space on the GPU for a fixed number of layers of
    * the same size and lets images (for example, atlases) be uploaded into
-   * them one by one. A shader can then pick any layer with a single
+   * them one by one. Layers can be given back with FreeLayer(), and the
+   * next upload reuses the lowest free one (see LayerAllocator), so the limit
+   * is the number of layers in use at the same time. A shader can then pick any layer with a single
    * sampler, which allows drawing sprites from different atlases in the
    * same batch (see Vertex::ArrayLayer).
    *
@@ -78,22 +82,34 @@ namespace ENG
     bool Init(int width, int height, int maxLayers);
 
     /**
-     * @brief Uploads pixel data to the next free layer.
+     * @brief Uploads pixel data to the lowest free layer.
      *
      * @param[in] pixels Pixel data of the image.
      * @param[in] width  Width of the image, in pixels.
      * @param[in] height Height of the image, in pixels.
      * @return The index of the layer where the image was stored, or -1 if
-     *         the upload failed.
+     *         the upload failed (nothing is taken).
      */
     int UploadLayer(const uint8_t* pixels, int width, int height);
+
+    /**
+     * @brief Gives a layer back so a later UploadLayer() can reuse it.
+     *
+     * The layer is cleared to transparent. Whoever still draws with that
+     * index draws whatever is uploaded there next, so free a layer only when
+     * nothing uses it (AssetsManager does it when an atlas is unloaded).
+     *
+     * @param[in] layer Index of the layer.
+     * @return false if the layer was not in use (logged; nothing changes).
+     */
+    bool FreeLayer(int layer);
 
     /**
      * @brief Replaces the pixel data of a layer that was already uploaded.
      *
      * Useful to reload an image while the game is running (hot-reload).
      *
-     * @param[in] layer  Index of the layer to update.
+     * @param[in] layer  Index of the layer to update (must be in use).
      * @param[in] pixels New pixel data of the image.
      * @param[in] width  Width of the image, in pixels.
      * @param[in] height Height of the image, in pixels.
@@ -138,16 +154,35 @@ namespace ENG
     int    GetMaxLayers() const { return m_maxLayers; }
 
     /**
-     * @brief Returns the number of layers already in use.
-     * @return The number of layers that have been uploaded.
+     * @brief Returns the number of layers in use.
+     * @return The number of layers uploaded and not freed.
      */
-    int    GetUsedLayers()const { return m_nextLayer; }
+    int    GetUsedLayers()const { return m_layers.GetUsedCount(); }
+
+    /**
+     * @brief Tells whether a layer is in use.
+     * @param[in] layer Index of the layer.
+     * @return true if it holds an uploaded image that was not freed.
+     */
+    bool   IsLayerUsed(int layer) const { return m_layers.IsUsed(layer); }
+
+    /**
+     * @brief One past the highest layer in use.
+     * @return 0 if no layer is in use. Freed layers can leave holes below it.
+     */
+    int    GetLayerEnd()  const { return m_layers.GetLayerEnd(); }
 
     /**
      * @brief Tells whether the texture array exists on the GPU.
      * @return true if the OpenGL texture exists (its ID is not 0), false otherwise.
      */
     bool   IsValid()      const { return m_id != 0; }
+
+    /**
+     * @brief Counter that changes on every upload, update and free.
+     * @return A value to compare with a previous one (tools: to know a cached copy is stale).
+     */
+    uint32_t GetRevision() const { return m_revision; }
 
   private:
     /// @brief OpenGL texture ID. 0 if there is no texture.
@@ -162,7 +197,10 @@ namespace ENG
     /// @brief Maximum number of layers.
     int    m_maxLayers = 0;
 
-    /// @brief Index of the next free layer (that is, the number of layers in use).
-    int    m_nextLayer = 0;
+    /// @brief Which layers are in use.
+    LayerAllocator m_layers;
+
+    /// @brief Changes on every upload, update and free (see GetRevision()).
+    uint32_t m_revision = 0;
   };
 }

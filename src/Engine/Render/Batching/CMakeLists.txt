@@ -3,5 +3,6 @@
 target_sources(AKEngine PRIVATE
   Batch.cpp
   Drawer.cpp
+  LayerAllocator.cpp
   TextureArray.cpp
 )

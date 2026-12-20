@@ -5,6 +5,7 @@
 // | ------------------------------------ |
 #include <cstdint>
 #include <string>
+#include <utility>
 // | ------------------------------------ |
 
 namespace ENG
@@ -15,9 +16,10 @@ namespace ENG
   }
 
   TextureArray::TextureArray(TextureArray&& other) noexcept
-    : m_id(other.m_id), m_width(other.m_width), m_height(other.m_height), m_maxLayers(other.m_maxLayers), m_nextLayer(other.m_nextLayer)
+    : m_id(other.m_id), m_width(other.m_width), m_height(other.m_height), m_maxLayers(other.m_maxLayers), m_layers(std::move(other.m_layers))
   {
     other.m_id = 0;
+    other.m_layers.Reset(0);
   }
 
   TextureArray& TextureArray::operator=(TextureArray&& other) noexcept
@@ -30,9 +32,10 @@ namespace ENG
       m_width     = other.m_width;
       m_height    = other.m_height;
       m_maxLayers = other.m_maxLayers;
-      m_nextLayer = other.m_nextLayer;
+      m_layers    = std::move(other.m_layers);
 
       other.m_id = 0;
+      other.m_layers.Reset(0);
     }
     return *this;
   }
@@ -48,7 +51,7 @@ namespace ENG
     m_width     = width;
     m_height    = height;
     m_maxLayers = maxLayers;
-    m_nextLayer = 0;
+    m_layers.Reset(maxLayers);
 
     glGenTextures(1, &m_id);
     glBindTexture(GL_TEXTURE_2D_ARRAY, m_id);
@@ -99,13 +102,13 @@ namespace ENG
       return -1;
     }
 
-    if (m_nextLayer >= m_maxLayers)
+    const int layer = m_layers.Allocate();
+    if (layer < 0)
     {
-      LOG_ERROR("TextureArray::UploadLayer no more layers free, upgrade the space of layers");
+      LOG_ERROR("TextureArray::UploadLayer no free layer (" + std::to_string(m_maxLayers) +
+                " in use); unload an atlas or reserve more layers");
       return -1;
     }
-
-    int layer = m_nextLayer;
 
     glBindTexture(GL_TEXTURE_2D_ARRAY, m_id);
     glTexSubImage3D(
@@ -118,14 +121,28 @@ namespace ENG
       pixels
     );
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-
-    m_nextLayer++;
+    ++m_revision;
     return layer;
+  }
+
+  bool TextureArray::FreeLayer(int layer)
+  {
+    if (!IsValid() || !m_layers.Free(layer))
+    {
+      LOG_ERROR("TextureArray::FreeLayer layer " + std::to_string(layer) + " is not in use");
+      return false;
+    }
+    // Transparent, so the debug preview shows it empty and a smaller image uploaded
+    // later does not keep the old pixels around it.
+    glClearTexSubImage(m_id, 0, 0, 0, layer, m_width, m_height, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                       nullptr);
+    ++m_revision;
+    return true;
   }
 
   bool TextureArray::UpdateLayer(int layer, const uint8_t* pixels, int width, int height)
   {
-    if (!IsValid() || layer < 0 || layer >= m_nextLayer)
+    if (!IsValid() || !m_layers.IsUsed(layer))
     {
       LOG_ERROR("TextureArray::UpdateLayer invalid index");
       return false;
@@ -148,7 +165,7 @@ namespace ENG
       pixels
     );
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-
+    ++m_revision;
     return true;
   }
 
@@ -165,6 +182,7 @@ namespace ENG
       glDeleteTextures(1, &m_id);
       m_id = 0;
     }
-    m_nextLayer = 0;
+    m_layers.Reset(0);
+    ++m_revision;
   }
 }

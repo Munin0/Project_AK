@@ -39,12 +39,28 @@ namespace ENG
     int    m_code   = 0;              ///< SDL_Scancode or SDL_MouseButton.
 
     /// @brief A keyboard key.
-    static InputBinding Key(SDL_Scancode key) { return {Device::Key, static_cast<int>(key)}; }
+    static InputBinding Key(SDL_Scancode key)
+    {
+      return {
+        Device::Key,
+        static_cast<int>(key)
+      };
+    }
     /// @brief A mouse button (SDL_BUTTON_LEFT...).
-    static InputBinding Mouse(SDL_MouseButton button) { return {Device::Mouse, static_cast<int>(button)}; }
+    static InputBinding Mouse(SDL_MouseButton button)
+    {
+      return {
+        Device::Mouse,
+        static_cast<int>(button)
+      };
+    }
 
     /// @brief Whether it is bound to something.
-    bool IsValid(void) const { return m_device != Device::None; }
+    bool IsValid(void) const
+    {
+      return m_device != Device::None;
+    }
+
     bool operator==(const InputBinding&) const = default;
 
     /// @brief Text form for files: "Key:Space", "Mouse:Left"; "" for an empty slot.
@@ -114,8 +130,7 @@ namespace ENG
        * @param[in] label      Text for menus ("" = the name).
        * @param[in] rebindable Whether the player may change it (options menu).
        */
-      void Define(const std::string& action, std::vector<InputBinding> defaults,
-                  const std::string& label = "", bool rebindable = true);
+      void Define(const std::string& action, std::vector<InputBinding> defaults, const std::string& label = "", bool rebindable = true);
       /// @brief Text for menus of @p action (its name if it has no label).
       std::string GetLabel(std::string_view action) const;
       /// @brief Whether the player may rebind @p action (false for an unknown one).

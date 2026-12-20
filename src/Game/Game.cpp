@@ -21,6 +21,7 @@
 #include "Game/Scenes/GameScene.hpp"
 #include "Game/Scenes/TopDownScene.hpp"
 #include "Game/Scenes/MainMenu.hpp"
+#include "Game/Transitions/Curtain.hpp"
 // | ------------------------------------ |
 // | ------------------------------------ |
 #include <memory>
@@ -62,6 +63,9 @@ namespace APP
 
     // Adding Shaders
     ENG::Services::Shaders().Load("mono.fs","mono.vs","Mono");
+    // Scene transitions: the engine's fade is the default; this game adds its own.
+    ENG::Services::Scenes().AddTransition(TRANSITION_CURTAIN, std::make_unique<CurtainTransition>());
+
     // Adding Scenes (the first one added is the starting scene)
     ENG::Services::Scenes().AddScene(std::make_unique<MainMenu>("MainMenu"));
     ENG::Services::Scenes().AddScene(std::make_unique<GameScene>("GameScene"));
@@ -96,21 +100,8 @@ namespace APP
 
   void Game::OnUpdate(float dt)
   {
-    auto s_current = ENG::Services::Scenes().GetCurrent();
-    auto& sceneManeger = ENG::Services::Scenes();
-    // while running the current scene
-    if(sceneManeger.HasPendingScene())
-    {
-      auto* old = s_current;
-      if(sceneManeger.ChangeScene())
-      {
-        old->Destroy();
-        sceneManeger.GetCurrent()->Init();
-        return;
-      }
-    }
-    // Update current scene
-    s_current->Update(dt);
+    // Scene changes (and their transitions) are run by the Engine before this call.
+    ENG::Services::Scenes().GetCurrent()->Update(dt);
   }
 
   void Game::OnUpdateFixed(float dt)

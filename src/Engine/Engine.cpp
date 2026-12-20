@@ -126,6 +126,9 @@ namespace ENG
       // Timers and tweens: after physics, before Update / Render, outside any pool loop.
       clock.UpdateTimers();
 
+      // Scene change with its transition (real time): when the Out phase ends the
+      // old scene is destroyed and the new one initialized, before its OnUpdate.
+      scenes.UpdateTransition(clock.GetUnscaledDT());
       m_game->OnUpdate(dt);
       // Events of the whole frame (Inputs, fixed steps, timers, Update), outside
       // any pool loop: listeners may add / remove objects or change scene.
@@ -141,6 +144,8 @@ namespace ENG
       {
         ENG::Render::Get().Clear(ENG::Color::Gray); 
         m_game->OnRender(dt);
+        // The running scene transition, over the whole game frame.
+        scenes.RenderTransition(r.GetBatcher());
       }
       r.EndDraw();
       // Debug UI on top of the whole frame, in window pixels.
