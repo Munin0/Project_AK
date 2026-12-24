@@ -6,6 +6,14 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.09e
+
+`Alpha 0.09e | change > assets/ only holds what the sample scenes use (Platformer atlas and map, dialog.csv, CabinItalic); unused images, icons, music, sounds and fonts were removed. Game no longer loads the Cabin and PottaOne fonts, which nothing drew.`
+
+`Alpha 0.09e | change > README and THIRD_PARTY_NOTICES up to date (rapidcsv, stb, doctest and the Cabin font added; fast-cpp-csv-parser, not used, removed). Comments fixed: nobody calls Destroy() on Render, TextAPI and Path; input.json is in the user folder.`
+
+`Alpha 0.09e | change > commands.cmd is no longer in the repository (runner.sh does the same).`
+
 ## Alpha 0.09d
 
 `Alpha 0.09d | feature > Camera2D::SetClamp(rect): the visible area (GetRectCamera, so zoom and rotation count) stays inside a rectangle of the world; applied after Follow, SetPosition, Move, SetZoom, SetRotation and Resize. An axis where the view does not fit is left as given; an empty rectangle removes the clamp (GetClamp, HasClamp).`

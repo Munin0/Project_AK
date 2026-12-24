@@ -36,7 +36,7 @@ namespace ENG
       /**
        * @brief Destroys the global Path instance.
        *
-       * Must be called once, at engine shutdown. Any reference previously
+       * Optional: the engine never calls it. Any reference previously
        * obtained through Get() becomes invalid after this call.
        */
       static void Destroy();

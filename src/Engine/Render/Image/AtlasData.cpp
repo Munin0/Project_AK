@@ -103,7 +103,7 @@ namespace ENG
       const auto jsonContent = Path::Get().ReadFileString(jsonPath);
       if (!jsonContent)
         throw std::runtime_error("could not open the file");   // AssetsManager::LoadAtlas catches it
-      // ignore_comments = true: atlas files may carry // comments (e.g. Scenario1)
+      // ignore_comments = true: atlas files may carry // comments
       const nlohmann::json j = nlohmann::json::parse(*jsonContent, nullptr, true, true);
 
       data.m_name        = j.value("name", std::string{});

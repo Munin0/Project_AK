@@ -18,8 +18,8 @@ namespace ENG
    * engine: string formatting, drawing text on screen and measuring text
    * so it can be laid out (centering, alignment, UI sizing, etc.).
    *
-   * Access the instance through TextAPI::Get() and release it with
-   * TextAPI::Destroy() during engine shutdown.
+   * Access the instance through TextAPI::Get(). It lives until the process ends
+   * (nobody calls Destroy(): it holds no resources).
    *
    * @note The class is not copyable through public means: the constructor is
    *       private, so the only valid instance is the one returned by Get().
@@ -39,7 +39,7 @@ namespace ENG
       /**
        * @brief Destroys the global TextAPI instance.
        *
-       * Must be called once, at engine shutdown. Any reference previously
+       * Optional: the engine never calls it (see the class notes). Any reference previously
        * obtained through Get() becomes invalid after this call.
        */
       static void Destroy(void);
@@ -88,7 +88,7 @@ namespace ENG
       void DrawTextEx(const Font& font, const Vector2& position, const std::string& text, float size, const Color& color,
                       const std::vector<float>& lineOffsets = {});
 
-      // TODO: Not available yet. Planned version of DrawTextEx() with rotation support.
+      // TODO: rotated text is not supported yet (sprites are: SpriteTransform).
       //void DrawTextPro(const Font& font, const Vector2& position, const std::string& text, float size, float rotation, const Color& color);
 
       /**
@@ -145,7 +145,7 @@ namespace ENG
       static float GetCenteredBaseline(float centerY, const std::string& text, float height);
 
     private:
-      /// @brief Private constructor; instances are managed through Get() and Destroy().
+      /// @brief Private constructor; the instance is created by the first Get().
       explicit TextAPI() = default;
 
       /// @brief Pointer to the global instance. nullptr while no instance exists.

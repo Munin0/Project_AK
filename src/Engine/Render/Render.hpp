@@ -44,8 +44,9 @@ namespace ENG
    * converted from the view to the game's screen in both cases, so scenes
    * work the same. EndDraw() binds the window again for the tool.
    *
-   * Access the instance through Render::Get() and release it with
-   * Render::Destroy() during engine shutdown.
+   * Access the instance through Render::Get(). It lives until the process ends:
+   * at shutdown the Engine only frees what it holds (DestroyBatch(),
+   * DestroyWindowSDLContext()) and nobody calls Destroy().
    */
   class Render
   {
@@ -58,7 +59,7 @@ namespace ENG
       /**
        * @brief Destroys the global Render instance.
        *
-       * Must be called once, at engine shutdown. Any reference previously
+       * Optional: the engine never calls it (see the class notes). Any reference previously
        * obtained through Get() becomes invalid after this call.
        */
       static void Destroy(void);
@@ -352,7 +353,7 @@ namespace ENG
       /// @brief Display mode of the display the window is shown on.
       const SDL_DisplayMode* m_display = nullptr;
     private:
-      /// @brief Private constructor; the instance is managed through Get() and Destroy().
+      /// @brief Private constructor; the instance is created by the first Get().
       explicit Render() = default;
       /// @brief Pointer to the global Render instance. nullptr while no instance exists.
       static Render* m_render;

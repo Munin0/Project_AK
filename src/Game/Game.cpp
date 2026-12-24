@@ -45,14 +45,12 @@ namespace APP
     ENG::ComponentSerializers::Ignore<IPlatformer>();
     
     // Load All Fonts
-    ENG::Services::Fonts().LoadFont(std::make_unique<ENG::Font>("PottaOne"));
-    ENG::Services::Fonts().LoadFont(std::make_unique<ENG::Font>("Cabin"));
     ENG::Services::Fonts().LoadFont(std::make_unique<ENG::Font>("CabinItalic"));
     // Load All Atlas
 
     // Controls: the engine prefab is already there; add this game's own actions in code,
     // then the game's keys (config/actions.json; if it fails the code ones stay), then
-    // the player's (config/input.json, if they rebound something).
+    // the player's (input.json in the user folder, if they rebound something).
     auto& actions = ENG::Services::Actions();
     DefineGameActions(actions);
     actions.LoadDefinitions();

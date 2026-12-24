@@ -14,7 +14,7 @@
  * The keys live in three layers: the engine prefab (ENG::ApplyActionPrefab, plus
  * DefineGameActions() below for the actions only this game has), then
  * `config/actions.json` (the game's own keys, labels and menu order, edited by the
- * developer), then `config/input.json` (what the player rebinds in Opciones).
+ * developer), then `input.json` in the user folder (what the player rebinds in Opciones).
  * Scenes use the names below, never raw keys.
  */
 namespace APP
