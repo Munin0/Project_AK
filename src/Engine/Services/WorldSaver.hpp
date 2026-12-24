@@ -78,9 +78,15 @@ namespace ENG
     int m_step = 1;
     /// @brief Playback speed of the animation.
     float m_speed = 0.0f;
+    /// @brief Whether it was advancing (older saves: stopped).
+    bool m_playing = false;
+    /// @brief Frame it was showing.
+    int m_currentFrame = 0;
+    /// @brief Time spent in that frame, in seconds.
+    float m_elapsed = 0.0f;
     /// @brief Enables JSON conversion of all the members (an old save's "m_scale" is ignored:
     ///        the drawn scale comes from ISprite).
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(IAnimatorData,m_key,m_keyAtlas,m_frames,m_step,m_speed)
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(IAnimatorData,m_key,m_keyAtlas,m_frames,m_step,m_speed,m_playing,m_currentFrame,m_elapsed)
   };
 
   /**

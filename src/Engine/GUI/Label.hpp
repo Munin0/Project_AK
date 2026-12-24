@@ -10,6 +10,7 @@
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
 #include <string>
+#include <vector>
 // | -------------------------------
 
 namespace ENG
@@ -143,6 +144,9 @@ namespace ENG
 
       /// @brief Position where the text is drawn (computed by OnLayoutChanged()).
       Vector2 m_fontPosition;
+
+      /// @brief X offset of each line, right / center alignments with several lines (OnLayoutChanged()).
+      std::vector<float> m_lineOffsets;
 
       /// @brief Offset applied to the position of the text.
       Vector2 m_offset;

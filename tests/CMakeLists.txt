@@ -17,6 +17,7 @@ target_include_directories(ak_doctest SYSTEM INTERFACE ${doctest_SOURCE_DIR})
 add_executable(AKTests
   Main.cpp
   TestActions.cpp
+  TestCamera.cpp
   TestCollision.cpp
   TestEvents.cpp
   TestLayers.cpp
@@ -24,6 +25,7 @@ add_executable(AKTests
   TestPath.cpp
   TestPhysics.cpp
   TestSave.cpp
+  TestTileMap.cpp
   TestUtf8.cpp
 )
 target_link_libraries(AKTests PRIVATE AKEngine ak_doctest)

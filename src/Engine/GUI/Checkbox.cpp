@@ -66,7 +66,8 @@ namespace ENG
     const Rectangle rect     = GetRect();
     auto&           api      = TextAPI::Get();
     const Vector2   textSize = api.GetMeasureTextEx(font, m_text.GetText(), m_text.GetFontSize());
-    const Vector2   position = {box.x + box.w + box.w * 0.3f, (rect.y + rect.h / 2.0f) + (textSize.y / 4.0f)};
+    const Vector2   position = {box.x + box.w + box.w * 0.3f,
+                                TextAPI::GetCenteredBaseline(rect.y + rect.h / 2.0f, m_text.GetText(), textSize.y)};
     api.DrawTextEx(*font, position, m_text.GetText(), m_text.GetFontSize(), StateTint(m_textColor.GetColor()));
   }
 

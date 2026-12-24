@@ -97,12 +97,14 @@ namespace APP
       /// @brief Tweens the time scale to @p target in real time (replaces the running one).
       void TweenTimeScale(float target, float duration);
       /**
-       * @brief Camera center for @p target, kept inside the map.
+       * @brief Puts the camera's Y so a level shorter than the view stays
+       *        against the bottom of the screen.
        *
-       * @param[in] target Point to center the view on (the player).
-       * @return The clamped center.
+       * Only what the camera clamp leaves to the game: on an axis where the
+       * view does not fit, the clamp does nothing. Call it after Follow() /
+       * SetPosition().
        */
-      ENG::Vector2 ClampCamera(const ENG::Vector2& target) const;
+      void KeepLevelAtBottom(void);
 
     private:
       /// @brief The level: tile layers + collision grid.
@@ -111,7 +113,6 @@ namespace APP
       ENG::PhysicsWorld               m_physics;
       std::vector<ENG::MapObjectData> m_objects;
       ENG::ObjectID                   m_playerId      = ENG::NULL_ID;
-      bool                            m_showCollision = false;
       /// @brief Player input, filled in Inputs() and used by the next fixed step.
       PlatformerInput                 m_input;
 

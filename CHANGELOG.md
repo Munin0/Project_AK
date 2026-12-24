@@ -6,6 +6,36 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.09d
+
+`Alpha 0.09d | feature > Camera2D::SetClamp(rect): the visible area (GetRectCamera, so zoom and rotation count) stays inside a rectangle of the world; applied after Follow, SetPosition, Move, SetZoom, SetRotation and Resize. An axis where the view does not fit is left as given; an empty rectangle removes the clamp (GetClamp, HasClamp).`
+
+`Alpha 0.09d | feature > Camera2D::SetDeadZone(w, h) (fractions of the view, 0 = none on that axis): Follow only moves the camera when the target leaves that rectangle centered on the view, just enough to put it back on its edge; SetPosition / Move ignore it, the clamp is applied after it. GetDeadZoneRect() gives it in the world (the debug UI draws it).`
+
+`Alpha 0.09d | change > Debug UI editor (F2): the game is drawn at the real window's resolution and the Game panel shows it scaled with the window's aspect, so it is never cut when the panels take space (before, a smaller panel showed less of the world). View -> "Game: resize to the panel" keeps the old behavior (Render::SetGameViewMatchRect); the mouse is converted with the panel's offset and scale.`
+
+`Alpha 0.09d | feature > Debug UI cameras: every Camera2D registers itself (DebugView::AddCamera / RemoveCamera, nothing in Release; Camera2D::SetName). The Debug draw panel lists them, selects one, views through it ("View through" / "Back to main") and edits position, zoom and rotation; the new "Camera rects" overlay draws each camera's view, dead zone and clamp. Scenes reset their camera in Destroy().`
+
+`Alpha 0.09d | change > Debug UI Resources, Texture array tab: one control per row (layer, zoom from 2.0 up to 8, atlas table, regions in a collapsible section, preview with the rest of the height), so a narrow panel hides nothing.`
+
+`Alpha 0.09d | change > The collision grid and camera rectangles are only drawn by the debug UI: ENG::DrawCollisionGrid (CollisionGridDebug) and GameScene's m_showCollision code path were removed.`
+
+`Alpha 0.09d | feature > SceneMap::GetBounds(): the area of the world the map covers (isometric: the box around the diamond), for SetClamp.`
+
+`Alpha 0.09d | change > GameScene uses SetClamp(m_map.GetBounds()) instead of its own ClampCamera and a dead zone of 15% x 35%; it only keeps a level shorter than the view against the bottom (KeepLevelAtBottom, after Follow). Tests for the camera clamp, the dead zone and the map bounds.`
+
+`Alpha 0.09d | fix > WorldSaver: IRigidBody is written to disk and read back (key "body"). Object::Save() collected it but the file never had it, so a loaded object lost its physics. Older saves load as before, without a body. Test with the native components that need no GL.`
+
+`Alpha 0.09d | fix > Windows build: Path.cpp includes windows.h without GDI (NOGDI), whose ERROR macro broke LOG_ERROR.`
+
+`Alpha 0.09d | fix > IAnimator: the playback (playing, current frame, time in the frame) is saved and restored by Object::Save / Load (IAnimator::RestorePlayback, IsPlaying, GetElapsed); a loaded animation used to stay stopped on frame 0. Older saves load as before.`
+
+`Alpha 0.09d | fix > ENG::Text is drawn at GetRenderPosition() (interpolated), like the sprites.`
+
+`Alpha 0.09d | fix > Text with '\n': GetMeasureTextEx returns the widest line and the height of every line; Label (every alignment), Button and Checkbox place several lines correctly, and right / centered lines are aligned one by one (TextAPI::GetLineOffsets, GetCenteredBaseline, CountLines).`
+
+`Alpha 0.09d | fix > TileMap (orthogonal): a tile of another size than the cell keeps its bottom-left corner on the cell's, like Tiled (a taller one was drawn downwards, over the cells below), and it is drawn while any part of it is in the view, not only its cell. Tests in tests/TestTileMap.cpp.`
+
 ## Alpha 0.09c
 
 `Alpha 0.09c | feature > Resource lifecycle: AssetsManager::Load / LoadAtlas take an owner (a scene passes this; no owner = permanent until Clear). Loading a key that is already loaded from the same path only adds the owner. ReleaseOwner(owner) unloads what is left with no owner; UnloadAtlas / UnloadTexture remove one at once. GameScene and TopDownScene own their atlas.`

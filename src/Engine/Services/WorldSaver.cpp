@@ -76,6 +76,8 @@ namespace ENG
         j["color"] = *obj.m_cData;
       if(obj.m_bbData)
         j["bbox"] = *obj.m_bbData;
+      if(obj.m_rbData)
+        j["body"] = *obj.m_rbData;
       if(obj.m_txData)
         j["text"] = *obj.m_txData;
       if(obj.m_ccData)
@@ -126,6 +128,9 @@ namespace ENG
 
         if (item.contains("bbox"))
           objState.m_bbData = item.at("bbox").get<IBoundingBoxData>();
+
+        if(item.contains("body"))   // older saves never had it
+          objState.m_rbData = item.at("body").get<IRigidBodyData>();
 
         if(item.contains("text"))
           objState.m_txData = item.at("text").get<ITextData>();

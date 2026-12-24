@@ -63,9 +63,10 @@ namespace ENG
     const Vector2 textSize = api.GetMeasureTextEx(font, m_text.GetText(), m_text.GetFontSize());
     const Vector2 position = {
       (rect.x + rect.w / 2.0f) - (textSize.x / 2.0f),
-      (rect.y + rect.h / 2.0f) + (textSize.y / 4.0f)
+      TextAPI::GetCenteredBaseline(rect.y + rect.h / 2.0f, m_text.GetText(), textSize.y)
     };
-    api.DrawTextEx(*font, position, m_text.GetText(), m_text.GetFontSize(), StateTint(m_fontColor.GetColor()));
+    api.DrawTextEx(*font, position, m_text.GetText(), m_text.GetFontSize(), StateTint(m_fontColor.GetColor()),
+                   api.GetLineOffsets(font, m_text.GetText(), m_text.GetFontSize(), 0.5f));
   }
 
   // | ====================================================== |

@@ -34,7 +34,7 @@ namespace ENG
     (void)b;
     if (const Font* font = this->m_text.GetFont())
       TextAPI::Get().DrawTextEx(*font, this->m_fontPosition, std::string(m_reveal.GetVisible()),
-                                this->m_text.GetFontSize(), StateTint(this->m_colorText.GetColor()));
+                                this->m_text.GetFontSize(), StateTint(this->m_colorText.GetColor()), m_lineOffsets);
   }
 
   void Label::OnLayoutChanged(void)
@@ -45,6 +45,16 @@ namespace ENG
     // The whole text is measured (not the revealed part), so it does not move while appearing.
     const Vector2 textSize = font ? TextAPI::Get().GetMeasureTextEx(font, m_text.GetText(), size)
                                   : Vector2{0.0f, 0.0f};
+    const float lineHeight = textSize.y / static_cast<float>(TextAPI::CountLines(m_text.GetText()));
+    const float moreLines  = textSize.y - lineHeight;   // height of the lines after the first one
+
+    // Several lines: each one is aligned too, not only the block.
+    float factor = 0.0f;
+    if (m_align == AlignText::TEXT_ALIGN_CENTER)
+      factor = 0.5f;
+    else if (m_align == AlignText::TEXT_ALIGN_UPR || m_align == AlignText::TEXT_ALIGN_DOWNR)
+      factor = 1.0f;
+    m_lineOffsets = TextAPI::Get().GetLineOffsets(font, m_text.GetText(), size, factor);
 
     switch (m_align)
     {
@@ -52,16 +62,17 @@ namespace ENG
         m_fontPosition = {rect.x + m_offset.x, rect.y + size / 2.0f + m_offset.y};
         break;
       case AlignText::TEXT_ALIGN_UPR:
-        m_fontPosition = {(rect.x + rect.w) - textSize.x - m_offset.x, (rect.y + m_offset.y) + textSize.y / 2.0f};
+        m_fontPosition = {(rect.x + rect.w) - textSize.x - m_offset.x, (rect.y + m_offset.y) + lineHeight / 2.0f};
         break;
       case AlignText::TEXT_ALIGN_DOWNL:
-        m_fontPosition = {rect.x + m_offset.x, rect.y + rect.h - m_offset.y};
+        m_fontPosition = {rect.x + m_offset.x, rect.y + rect.h - m_offset.y - moreLines};
         break;
       case AlignText::TEXT_ALIGN_DOWNR:
-        m_fontPosition = {(rect.x + rect.w) - textSize.x - m_offset.x, (rect.y + rect.h) - m_offset.y};
+        m_fontPosition = {(rect.x + rect.w) - textSize.x - m_offset.x, (rect.y + rect.h) - m_offset.y - moreLines};
         break;
       case AlignText::TEXT_ALIGN_CENTER:
-        m_fontPosition = {(rect.x + rect.w / 2.0f) - (textSize.x / 2.0f), (rect.y + rect.h / 2.0f) + (textSize.y / 4.0f)};
+        m_fontPosition = {(rect.x + rect.w / 2.0f) - (textSize.x / 2.0f),
+                          TextAPI::GetCenteredBaseline(rect.y + rect.h / 2.0f, m_text.GetText(), textSize.y)};
         break;
       default:
         LOG_ERROR("Label: alignment not valid");

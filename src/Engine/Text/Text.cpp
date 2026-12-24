@@ -20,6 +20,7 @@ namespace ENG
     auto& t = AddComponent<IText>(text);
     t.SetFontSize(fontSize);
     this->SetPosition(position);
+    this->UpdateRenderPosition();   // placed at once: do not slide from {0, 0}
   }
 
   void Text::Draw(Batch& b) const
@@ -43,7 +44,7 @@ namespace ENG
     if(const auto* c = GetComponent<IColor>())
       color = c->GetColor();
 
-    TextAPI::Get().DrawTextEx(*t->GetFont(), GetPosition(), t->GetText(), t->GetFontSize(), color);
+    TextAPI::Get().DrawTextEx(*t->GetFont(), GetRenderPosition(), t->GetText(), t->GetFontSize(), color);
   }
 
   void Text::Update(float dt)

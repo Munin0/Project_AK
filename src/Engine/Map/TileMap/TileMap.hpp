@@ -21,7 +21,8 @@ namespace ENG
   {
     /// @brief UV rectangle (and pixel size) of the tile in the atlas.
     UVRect m_uv;
-    /// @brief Vertical offset for tiles taller than the grid cell (isometric).
+    /// @brief How much taller than the grid cell the tile is, scaled: it is drawn that much
+    ///        higher, so its bottom stays on the bottom of the cell.
     float  m_offsetY = 0.0f;
   };
 
@@ -49,6 +50,9 @@ namespace ENG
    *
    * The texture coordinates are resolved once in Build(), so drawing only
    * walks the visible part of the grid.
+   *
+   * A tile bigger than the grid cell keeps its bottom-left corner on the cell's
+   * (like Tiled): it sticks out upwards and to the right.
    *
    * Usage:
    * @code
@@ -153,5 +157,7 @@ namespace ENG
       std::vector<int16_t> m_cells;
       /// @brief Distinct tiles used by the layer, resolved once in Build().
       std::vector<TilePaletteEntry> m_palette;
+      /// @brief Most a tile of the palette sticks out of its cell (right, up), scaled.
+      glm::vec2 m_overhang{0.0f, 0.0f};
   };
 }

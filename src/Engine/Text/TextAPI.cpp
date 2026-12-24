@@ -9,10 +9,12 @@
 // | -------------------------------
 #include "glm/ext/vector_float2.hpp"
 // | -------------------------------
+#include <algorithm>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <vector>
 // | -------------------------------
 
 namespace ENG
@@ -82,13 +84,16 @@ namespace ENG
     }
   }
 
-  void TextAPI::DrawTextEx(const Font& font, const Vector2& position, const std::string& text, float size, const Color& color)
+  void TextAPI::DrawTextEx(const Font& font, const Vector2& position, const std::string& text, float size, const Color& color,
+                           const std::vector<float>& lineOffsets)
   {
     auto& b = Render::Get().GetBatcher();
     const auto tx = font.GetTexture();
     float scaleFactor = size / font.GetLineHeight();
 
-    glm::vec2 cursor = position;
+    size_t line = 0;
+    auto lineX = [&]() { return position.x + (line < lineOffsets.size() ? lineOffsets[line] : 0.0f); };
+    glm::vec2 cursor = {lineX(), position.y};
     
     // UTF-8: one glyph per codepoint ("ó" is two bytes but one glyph).
     for(size_t i = 0; i < text.size();)
@@ -96,7 +101,8 @@ namespace ENG
       const uint32_t c = Utf8::Next(text, i);
       if(c == '\n')
       {
-        cursor.x = position.x;
+        ++line;
+        cursor.x = lineX();
         cursor.y += font.GetLineHeight() * scaleFactor;
         continue;
       }
@@ -119,20 +125,56 @@ namespace ENG
     return GetMeasureTextEx(font, text, fontSize).x;
   }
 
-  // Return Vector2, X = FontSize Width, Y return scaleRender if the size of the font is > of GetLineHeight().
-  // GetLineHeight, gets the default size of he font*.
+  // X = width of the widest line, Y = line height (fontSize, or the font's own if 0) * lines.
   Vector2 TextAPI::GetMeasureTextEx(const Font* font, const std::string& text, const float fontSize)
   {
     float scale = fontSize != 0 ? fontSize / font->GetLineHeight() : 1.0f;
-    float measure = 0.0f;
+    float measure = 0.0f;   // current line
+    float widest  = 0.0f;
     // UTF-8 codepoints; glyphs missing in the font are skipped (as DrawTextEx does).
     for(size_t i = 0; i < text.size();)
     {
-      if(const Glyph* g = font->GetGlyphs(static_cast<int>(Utf8::Next(text, i))))
+      const uint32_t c = Utf8::Next(text, i);
+      if(c == '\n')
+      {
+        widest  = std::max(widest, measure);
+        measure = 0.0f;
+        continue;
+      }
+      if(const Glyph* g = font->GetGlyphs(static_cast<int>(c)))
         measure += g->xadvance * scale;
     }
     float height = fontSize != 0 ? fontSize : font->GetLineHeight();
-    return {measure, height};
+    return {std::max(widest, measure), height * static_cast<float>(CountLines(text))};
+  }
+
+  int TextAPI::CountLines(const std::string& text)
+  {
+    return 1 + static_cast<int>(std::count(text.begin(), text.end(), '\n'));
+  }
+
+  std::vector<float> TextAPI::GetLineOffsets(const Font* font, const std::string& text, float fontSize, float factor)
+  {
+    std::vector<float> offsets;
+    if(!font || factor == 0.0f || text.find('\n') == std::string::npos)
+      return offsets;
+
+    const float width = GetMeasureTextEx(font, text, fontSize).x;
+    for(size_t start = 0; start <= text.size();)
+    {
+      const size_t end = std::min(text.find('\n', start), text.size());
+      offsets.push_back((width - GetMeasureTextEx(font, text.substr(start, end - start), fontSize).x) * factor);
+      start = end + 1;
+    }
+    return offsets;
+  }
+
+  float TextAPI::GetCenteredBaseline(float centerY, const std::string& text, float height)
+  {
+    // One line: a quarter of its height below the center. The others grow the block
+    // downwards, so the first one goes up half of what they add.
+    const float line = height / static_cast<float>(CountLines(text));
+    return centerY + line / 4.0f - (height - line) / 2.0f;
   }
 
 }

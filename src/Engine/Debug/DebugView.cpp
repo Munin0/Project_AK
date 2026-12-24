@@ -17,6 +17,7 @@ namespace ENG::DebugView
     bool                  s_enabled = false;   ///< The debug UI is shown (layers are hidden only then).
     std::vector<MapNote>  s_maps;           ///< Maps drawn this frame.
     std::vector<ClipNote> s_clips;          ///< Clip rectangles applied this frame.
+    std::vector<Camera2D*> s_cameras;       ///< Live cameras (AddCamera / RemoveCamera).
   }
 
   bool IsLayerHidden(uint8_t layer)
@@ -71,6 +72,27 @@ namespace ENG::DebugView
   const std::vector<ClipNote>& GetClipRects(void)
   {
     return s_clips;
+  }
+
+  void AddCamera(Camera2D* camera)
+  {
+    if (camera && std::find(s_cameras.begin(), s_cameras.end(), camera) == s_cameras.end())
+      s_cameras.push_back(camera);
+  }
+
+  void RemoveCamera(const Camera2D* camera)
+  {
+    std::erase(s_cameras, camera);
+  }
+
+  const std::vector<Camera2D*>& GetCameras(void)
+  {
+    return s_cameras;
+  }
+
+  bool IsCameraAlive(const Camera2D* camera)
+  {
+    return camera && std::find(s_cameras.begin(), s_cameras.end(), camera) != s_cameras.end();
   }
 }
 

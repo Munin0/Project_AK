@@ -16,6 +16,16 @@
 #include <cstddef>
 // | -------------------------------
 #if defined(_WIN32)
+// NOGDI: wingdi.h defines ERROR as a macro, which breaks LogLevel::ERROR (LOG_ERROR).
+#ifndef NOGDI
+#define NOGDI
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
 #include <windows.h>
 #elif defined(__linux__)
 #include <linux/limits.h>

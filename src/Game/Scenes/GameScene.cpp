@@ -6,7 +6,6 @@
 #include "Engine/Inputs/InputActions.hpp"
 #include "Engine/Layer/Scene.hpp"
 #include "Engine/Map/CollisionGrid.hpp"
-#include "Engine/Map/CollisionGridDebug.hpp"
 #include "Engine/Map/MapData.hpp"
 #include "Engine/Object/Object.hpp"
 #include "Engine/Object/ObjectID.hpp"
@@ -69,6 +68,7 @@ namespace
 
   // Camera
   constexpr float       CAMERA_ZOOM  = 3.0f;
+  const ENG::Vector2    CAMERA_DEAD_ZONE = {0.15f, 0.35f};   // fractions of the view (Camera2D::SetDeadZone)
   const ENG::Color      SKY_COLOR    = ENG::Color(0.45f, 0.72f, 0.95f, 1.0f);
 
   // Dialog
@@ -133,6 +133,8 @@ namespace APP
     const ENG::Vector2 screen = ENG::Render::Get().GetScreenSize();
     m_camera = std::make_unique<ENG::Camera2D>(screen.x, screen.y);
     m_camera->SetZoom(CAMERA_ZOOM);
+    // The player walks inside this share of the view before the camera moves.
+    m_camera->SetDeadZone(CAMERA_DEAD_ZONE.x, CAMERA_DEAD_ZONE.y);
     ENG::Render::Get().GetBatcher().SetCamera2D(m_camera.get());
 
     // ###############################
@@ -259,6 +261,7 @@ namespace APP
     m_pool.Clear();
     m_physics.Clear();
     m_map.Clear();
+    m_camera.reset();   // Init() makes a new one (ChangeScene already took it off the batcher)
     m_objects.clear();
     m_playerId    = ENG::NULL_ID;
     m_spinCrateId = ENG::NULL_ID;
@@ -332,7 +335,10 @@ namespace APP
     if (ENG::Object* player = m_pool.Get(m_playerId))
     {
       if (m_camera)
-        m_camera->Follow(ClampCamera(player->GetRenderPosition() + PLAYER_SIZE * 0.5f), dt);
+      {
+        m_camera->Follow(player->GetRenderPosition() + PLAYER_SIZE * 0.5f, dt);
+        KeepLevelAtBottom();
+      }
     }
 
     ENG::UpdateObjects(m_pool, dt);   // includes the dialog box (letter-by-letter effect)
@@ -351,12 +357,6 @@ namespace APP
       ENG::Drawer::DrawRectangle(player->GetRenderPosition(), PLAYER_SIZE, PLAYER_COLOR);
 
     m_map.Render(b, LAYER_PLAYER, LAYER_MAX);      // in front of the player
-
-    if (m_showCollision)
-    {
-      ENG::Drawer::DrawRectangleOutline(m_camera->GetRectCamera(), ENG::Color::Blue);
-      ENG::DrawCollisionGrid(m_map.GetCollision());
-    }
 
     // UI last, so foreground tiles never cover it. Screen-space objects ignore
     // the camera; hidden ones (the dialog box when closed) are skipped.
@@ -382,6 +382,9 @@ namespace APP
     // Drawable layers + collision grid, resolved with the game's layer table
     if (!m_map.Load(*map, {ATLAS_KEY}, GameLayerRules(), MAP_SCALE))
       return false;
+    // The view never shows outside the level.
+    if (m_camera)
+      m_camera->SetClamp(m_map.GetBounds());
     m_objects = std::move(map->m_objects);
     return true;
   }
@@ -408,30 +411,21 @@ namespace APP
     player->UpdateRenderPosition();
     if (auto* rb = player->GetComponent<ENG::IRigidBody>())
       rb->SetVelocity({0.0f, 0.0f});
-    m_camera->SetPosition(ClampCamera(pos + PLAYER_SIZE * 0.5f));
+    m_camera->SetPosition(pos + PLAYER_SIZE * 0.5f);
+    KeepLevelAtBottom();
   }
 
-  ENG::Vector2 GameScene::ClampCamera(const ENG::Vector2& target) const
+  void GameScene::KeepLevelAtBottom(void)
   {
-    const ENG::CollisionGrid& grid = m_map.GetCollision();
-    const ENG::Vector2 mapMin = grid.GridToWorld(0.0f, 0.0f);
-    const ENG::Vector2 mapMax = grid.GridToWorld(static_cast<float>(grid.GetWidth()), static_cast<float>(grid.GetHeight()));
-    const ENG::Rectangle view = m_camera->GetRectCamera();
-    const float halfW = view.w * 0.5f;
-    const float halfH = view.h * 0.5f;
-
-    // Inside the map on each axis; a view larger than the map keeps the map against
-    // the bottom (horizontal: centered), so the extra space is sky.
-    ENG::Vector2 c = target;
-    if (mapMax.x - mapMin.x <= view.w)
-      c.x = (mapMin.x + mapMax.x) * 0.5f;
-    else
-      c.x = std::clamp(c.x, mapMin.x + halfW, mapMax.x - halfW);
-    if (mapMax.y - mapMin.y <= view.h)
-      c.y = mapMax.y - halfH;
-    else
-      c.y = std::clamp(c.y, mapMin.y + halfH, mapMax.y - halfH);
-    return c;
+    // The camera keeps the view inside the map (SetClamp in LoadLevel). On an axis
+    // where the level is smaller than the view it leaves the position as given:
+    // vertically this game keeps the level against the bottom, so the extra space is sky.
+    if (!m_camera || !m_camera->HasClamp())
+      return;
+    const ENG::Rectangle bounds = m_camera->GetClamp();
+    const ENG::Rectangle view   = m_camera->GetRectCamera();
+    if (view.h >= bounds.h)
+      m_camera->SetPosition(m_camera->GetPosition().x, bounds.y + bounds.h - view.h * 0.5f);
   }
 
   ENG::ObjectID GameScene::CreateDialogBox()

@@ -79,6 +79,7 @@ namespace ENG
       const UVRect uv = GetTileUV(atlas, id);
       const auto index = static_cast<int16_t>(tm.m_palette.size());
       tm.m_palette.push_back({uv, (uv.m_pixelSize.y - map.m_tileSize.y) * scale});
+      tm.m_overhang = glm::max(tm.m_overhang, (uv.m_pixelSize - map.m_tileSize) * scale);
       resolved[id]  = index;
       tm.m_cells[i] = index;
     }
@@ -128,10 +129,14 @@ namespace ENG
     int colStart, colEnd, rowStart, rowEnd;
     if (!iso)
     {
-      colStart = std::max(static_cast<int>(std::floor((view.x - origin.x) / cell.x)), 0);
+      // Tiles bigger than a cell stick out to the right and upwards: also the cells
+      // left of the view and below it can have a visible part.
+      const int extraCols = static_cast<int>(std::ceil(m_overhang.x / cell.x));
+      const int extraRows = static_cast<int>(std::ceil(m_overhang.y / cell.y));
+      colStart = std::max(static_cast<int>(std::floor((view.x - origin.x) / cell.x)) - extraCols, 0);
       colEnd   = std::min(static_cast<int>(std::ceil((view.x + view.w - origin.x) / cell.x)), m_width);
       rowStart = std::max(static_cast<int>(std::floor((view.y - origin.y) / cell.y)), 0);
-      rowEnd   = std::min(static_cast<int>(std::ceil((view.y + view.h - origin.y) / cell.y)), m_height);
+      rowEnd   = std::min(static_cast<int>(std::ceil((view.y + view.h - origin.y) / cell.y)) + extraRows, m_height);
     }
     else
     {
@@ -181,7 +186,10 @@ namespace ENG
         const TilePaletteEntry& entry = m_palette[index];
         const glm::vec2 pos = origin + GridToScreen(col, row);
         // Feet of the tile: bottom of its cell (orthogonal) or of its diamond (isometric).
-        fn(TileDraw{pos.y + cell.y, pos, entry.m_uv.m_pixelSize * m_scale, &entry, m_atlasLayer, iso});
+        // Orthogonal: the bottom of the tile on the bottom of the cell (DrawAtlasIsometric
+        // applies the offset itself).
+        const glm::vec2 drawPos = iso ? pos : glm::vec2{pos.x, pos.y - entry.m_offsetY};
+        fn(TileDraw{pos.y + cell.y, drawPos, entry.m_uv.m_pixelSize * m_scale, &entry, m_atlasLayer, iso});
       }
     }
   }

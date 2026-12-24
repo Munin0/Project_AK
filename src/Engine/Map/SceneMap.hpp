@@ -6,6 +6,7 @@
 #include "Engine/Map/MapLayerRules.hpp"
 #include "Engine/Map/TileMap/TileMap.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
+#include "Engine/Utils/RawGeometry.hpp"
 // | -------------------------------
 #include <cstdint>
 #include <string>
@@ -96,6 +97,19 @@ namespace ENG
 
       /// @brief Solid cells of the loaded map. Empty (0 x 0) if none.
       const CollisionGrid& GetCollision(void) const { return m_collision; }
+
+      /**
+       * @brief Returns the area of the world the map covers.
+       *
+       * Computed from the grid of the map (size, cell size, scale and
+       * position), so it is the same for every layer. For an isometric map it
+       * is the box around the diamond; tile images taller than their cell are
+       * not counted. Meant for Camera2D::SetClamp().
+       *
+       * @return The area in world units (`x`/`y` = top-left corner); empty
+       *         ({0, 0, 0, 0}) if no map is loaded.
+       */
+      Rectangle GetBounds(void) const;
 
       /// @brief The tile maps, sorted by layer (tools: debug UI layer list).
       const std::vector<TileMap>& GetTileMaps(void) const { return m_tileMaps; }

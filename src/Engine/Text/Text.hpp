@@ -49,7 +49,9 @@ namespace ENG
        * @brief Submits the text for rendering.
        *
        * Does nothing if the text has no font. Uses the IColor component as the
-       * text color, or white if the object has none.
+       * text color, or white if the object has none. Drawn at GetRenderPosition()
+       * (interpolated), so a text moved in the fixed step moves smoothly; after placing
+       * it at once call UpdateRenderPosition().
        *
        * @param[in,out] b Batch that collects the draw data of this frame.
        */

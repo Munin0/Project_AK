@@ -89,6 +89,7 @@ namespace APP
   {
     m_pool.Clear();
     m_map.Clear();
+    m_camera.reset();   // Init() makes a new one (ChangeScene already took it off the batcher)
     m_playerId = ENG::NULL_ID;
     m_move     = {0.0f, 0.0f};
     m_isInit   = false;

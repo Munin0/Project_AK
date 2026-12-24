@@ -6,6 +6,7 @@
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
 #include <string>
+#include <vector>
 // | -------------------------------
 
 namespace ENG
@@ -81,8 +82,11 @@ namespace ENG
        * @param[in] text     Text to draw.
        * @param[in] size     Font size to render with.
        * @param[in] color    Color used to tint the text.
+       * @param[in] lineOffsets Extra X of each line (see GetLineOffsets()); a line
+       *                     without one starts at position.x.
        */
-      void DrawTextEx(const Font& font, const Vector2& position, const std::string& text, float size, const Color& color);
+      void DrawTextEx(const Font& font, const Vector2& position, const std::string& text, float size, const Color& color,
+                      const std::vector<float>& lineOffsets = {});
 
       // TODO: Not available yet. Planned version of DrawTextEx() with rotation support.
       //void DrawTextPro(const Font& font, const Vector2& position, const std::string& text, float size, float rotation, const Color& color);
@@ -103,6 +107,9 @@ namespace ENG
       /**
        * @brief Measures the full dimensions of a text string.
        *
+       * With several lines ('\n') the width is the widest line's and the height is
+       * one line height per line, like DrawTextEx() draws them.
+       *
        * @param[in] font     Font used to measure the text.
        * @param[in] text     Text to measure.
        * @param[in] fontSize Size to measure with. When 0.0f (default), the
@@ -113,6 +120,29 @@ namespace ENG
        * @see GetMeasureText() if only the width is needed.
        */
       Vector2 GetMeasureTextEx(const Font* font, const std::string& text, const float fontSize = 0.0f);
+
+      /// @brief Number of lines of a text: its '\n' + 1 (an empty text is one line).
+      static int CountLines(const std::string& text);
+
+      /**
+       * @brief X offset of each line inside the text block, to align the lines with each other.
+       *
+       * @param[in] font     Font used to measure the text.
+       * @param[in] text     Whole text (also when only a part of it is drawn).
+       * @param[in] fontSize Size to measure with.
+       * @param[in] factor   0 = left, 0.5 = centered, 1 = right.
+       * @return One offset per line; empty (nothing to move) for one line or factor 0.
+       */
+      std::vector<float> GetLineOffsets(const Font* font, const std::string& text, float fontSize, float factor);
+
+      /**
+       * @brief Baseline of the first line so the whole text is vertically centered on @p centerY.
+       *
+       * @param[in] centerY Center of the area, same units as the text.
+       * @param[in] text    Text to center.
+       * @param[in] height  Its height (GetMeasureTextEx().y).
+       */
+      static float GetCenteredBaseline(float centerY, const std::string& text, float height);
 
     private:
       /// @brief Private constructor; instances are managed through Get() and Destroy().

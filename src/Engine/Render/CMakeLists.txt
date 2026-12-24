@@ -6,6 +6,7 @@ target_sources(AKEngine PRIVATE
 )
 
 add_subdirectory(Batching)
+add_subdirectory(Camera)
 add_subdirectory(Color)
 add_subdirectory(Geometry)
 add_subdirectory(Image)

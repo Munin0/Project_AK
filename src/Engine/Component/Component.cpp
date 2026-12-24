@@ -173,6 +173,13 @@ namespace ENG
     m_playing = true;
   }
 
+  void IAnimator::RestorePlayback(int frame, float elapsed, bool playing)
+  {
+    m_currentFrame = (frame >= 0 && frame < m_frames) ? frame : 0;
+    m_elapsed      = (elapsed >= 0.0f && elapsed * m_speed < 1.0f) ? elapsed : 0.0f;
+    m_playing      = playing;
+  }
+
   void IAnimator::Advance(float dt)
   {
     if(!m_playing || m_frames <= 0 || m_speed <= 0.0f) return;

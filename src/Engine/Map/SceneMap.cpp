@@ -11,6 +11,8 @@
 #include "Engine/Services/AssetsManager.hpp"
 #include "Engine/Services/Services.hpp"
 #include "Engine/Utils/Log.hpp"
+#include "Engine/Utils/RawGeometry.hpp"
+#include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
 #include <algorithm>
 #include <cstddef>
@@ -100,5 +102,27 @@ namespace ENG
   bool SceneMap::IsEmpty(void) const
   {
     return m_tileMaps.empty() && m_collision.GetWidth() == 0 && m_collision.GetHeight() == 0;
+  }
+
+  Rectangle SceneMap::GetBounds(void) const
+  {
+    const float w = static_cast<float>(m_collision.GetWidth());
+    const float h = static_cast<float>(m_collision.GetHeight());
+    if (w <= 0.0f || h <= 0.0f)
+      return {0.0f, 0.0f, 0.0f, 0.0f};
+
+    // The four corners of the grid: a rectangle (orthogonal) or a diamond (isometric).
+    const Vector2 corners[] = {m_collision.GridToWorld(0.0f, 0.0f), m_collision.GridToWorld(w, 0.0f),
+                               m_collision.GridToWorld(0.0f, h), m_collision.GridToWorld(w, h)};
+    Vector2 min = corners[0];
+    Vector2 max = corners[0];
+    for (const Vector2& c : corners)
+    {
+      min.x = std::min(min.x, c.x);
+      min.y = std::min(min.y, c.y);
+      max.x = std::max(max.x, c.x);
+      max.y = std::max(max.y, c.y);
+    }
+    return {min.x, min.y, max.x - min.x, max.y - min.y};
   }
 }

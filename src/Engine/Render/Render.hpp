@@ -34,11 +34,15 @@ namespace ENG
    *
    * Game view (tools: the editor mode of the debug UI, F2): with
    * SetGameView(true) the frame is drawn into an offscreen texture
-   * (GetGameViewTexture()) instead of the window, and the screen size becomes
-   * the size of that view (SetGameViewRect(): where a tool shows it inside the
-   * window). The cameras, the canvas, the clip rectangles and the mouse
-   * (GetMousePosition() is relative to the view) follow it, so scenes work
-   * the same in both cases. EndDraw() binds the window again for the tool.
+   * (GetGameViewTexture()) instead of the window; SetGameViewRect() says where
+   * a tool shows it inside the window. By default the texture keeps the
+   * window's resolution and the tool shows it scaled, so the game sees the
+   * same screen size, cameras and canvas as without the tool (nothing is cut
+   * when the view is small). With SetGameViewMatchRect(true) the screen size
+   * becomes the size of the view instead (the world shown grows or shrinks
+   * with it). The mouse (GetMousePosition(), through WindowToScreen()) is
+   * converted from the view to the game's screen in both cases, so scenes
+   * work the same. EndDraw() binds the window again for the tool.
    *
    * Access the instance through Render::Get() and release it with
    * Render::Destroy() during engine shutdown.
@@ -270,6 +274,21 @@ namespace ENG
       const Rectangle& GetGameViewRect(void) const { return m_gameViewRect; }
 
       /**
+       * @brief Whether the game's screen takes the size of the view rectangle.
+       *
+       * false (default): the game keeps the window's resolution and the view
+       * shows it scaled (a tool should give a rectangle with the window's aspect).
+       * true: the screen size is the rectangle's size (a smaller view shows
+       * less of the world). Takes effect in the next UpdateRender().
+       *
+       * @param[in] match true to resize the game to the view.
+       */
+      void SetGameViewMatchRect(bool match) { m_gameViewMatch = match; }
+
+      /// @brief See SetGameViewMatchRect().
+      bool IsGameViewMatchRect(void) const { return m_gameViewMatch; }
+
+      /**
        * @brief Texture with the last frame of the game view (GL origin: bottom-left).
        * @return The GL texture id, or 0 if the game view is off.
        */
@@ -279,7 +298,8 @@ namespace ENG
        * @brief Converts a window position to the game's screen position.
        *
        * The identity when the game is drawn on the window; with the game view,
-       * relative to the view's rectangle.
+       * relative to the view's rectangle and scaled from its size to the
+       * game's screen size.
        *
        * @param[in] windowPos Position in window logical pixels.
        * @return The position in screen space of the game (what cameras expect).
@@ -303,6 +323,7 @@ namespace ENG
 
       bool         m_gameView      = false;          ///< Draw offscreen (SetGameView()).
       Rectangle    m_gameViewRect{0.0f, 0.0f, 0.0f, 0.0f};  ///< Where the view is shown (window coords).
+      bool         m_gameViewMatch = false;          ///< Screen size = view size (SetGameViewMatchRect()).
       unsigned int m_viewFramebuffer = 0;            ///< FBO of the game view.
       unsigned int m_viewTexture     = 0;            ///< Color texture of the FBO.
       int          m_viewWidth       = 0;            ///< Texture size, pixels.

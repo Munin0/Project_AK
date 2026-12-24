@@ -17,6 +17,7 @@ struct ImVec2;
 
 namespace ENG
 {
+  class Camera2D;
   class Object;
   class Panel;
   class Scene;
@@ -157,8 +158,23 @@ namespace ENG
       /// @brief Inspector panel: the object selected in the Scene panel.
       void DrawInspectorPanel(void);
 
-      /// @brief Debug draw panel: overlay toggles and the draw layers.
+      /// @brief Debug draw panel: overlay toggles, the cameras and the draw layers.
       void DrawDebugDrawPanel(void);
+
+      /**
+       * @brief Cameras section of the Debug draw panel: every live Camera2D
+       *        (DebugView::GetCameras()), select one, view through it, edit it.
+       */
+      void DrawCamerasSection(void);
+
+      /**
+       * @brief Name of a camera for the panel: its Camera2D::GetName(), or
+       *        "Camera N", plus "main" if it is the current scene's m_camera.
+       *
+       * @param[in] camera The camera.
+       * @param[in] index  Its position in DebugView::GetCameras().
+       */
+      std::string CameraLabel(const Camera2D* camera, size_t index) const;
 
       /**
        * @brief Draws the enabled overlays over the game image.
@@ -253,7 +269,8 @@ namespace ENG
       Mode        m_mode        = Mode::Hidden;    ///< Current mode (F1 / F2).
       bool        m_layoutDone[2] = {false, false};  ///< Default layout checked: [0] Overlay, [1] Editor.
       bool        m_gameHovered = false;  ///< The mouse is over the game image (Editor): not captured.
-      bool        m_gameFitCanvas = true; ///< Game panel keeps the canvas aspect (bars around it).
+      bool        m_gameFitCanvas = true; ///< Game panel resized to it keeps the canvas aspect (bars around it).
+      bool        m_gameMatchPanel = false; ///< Game panel: the game takes the panel size (else the window's, scaled).
       bool        m_resetLayout = false;  ///< View -> Reset layout: rebuild it at the start of the next frame.
 
       // | Settings (kept in imgui.ini)
@@ -269,6 +286,7 @@ namespace ENG
       bool  m_drawWidgets     = false;    ///< Overlay: rectangles of the widgets.
       bool  m_drawSelected    = true;     ///< Overlay: outline of the selected object.
       bool  m_drawClips       = false;    ///< Overlay: clip rectangles (Panel scissors).
+      bool  m_drawCameras     = false;    ///< Overlay: view rectangle, dead zone and clamp of every camera.
       bool  m_logInfo         = true;     ///< Console shows INFO.
       bool  m_logDebug        = true;     ///< Console shows DEBUG.
       bool  m_logError        = true;     ///< Console shows ERROR / FATAL.
@@ -284,7 +302,7 @@ namespace ENG
       int          m_previewLayer   = 0;    ///< Layer chosen in the panel.
       int          m_previewCopied  = -1;   ///< Layer currently in m_previewTexture (-1: none).
       uint32_t     m_previewRevision = 0;   ///< TextureArray::GetRevision() when it was copied.
-      float        m_previewZoom    = 0.25f;  ///< Preview size relative to the layer.
+      float        m_previewZoom    = 2.0f;   ///< Preview size relative to the layer.
       std::string  m_selectedAtlas;         ///< Atlas whose regions are listed.
 
       // | Console
@@ -298,6 +316,7 @@ namespace ENG
       // | Scene / Inspector
       const Scene* m_selectedScene = nullptr;   ///< Scene the selection belongs to (reset on change).
       ObjectID     m_selectedId    = NULL_ID;   ///< Object selected in the Scene panel.
+      Camera2D*    m_selectedCamera = nullptr;  ///< Camera selected in the Debug draw panel (checked alive each use).
       Widget*      m_selectedChild = nullptr;   ///< Child of a Panel of m_selectedId (checked before use).
       int          m_sceneChoice   = 0;         ///< Index in the scene combo.
       char         m_filter[64]    = {};        ///< Name filter of the object list.

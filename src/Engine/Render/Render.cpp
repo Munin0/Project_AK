@@ -178,15 +178,21 @@ namespace ENG
 
     if (m_gameView && m_gameViewRect.w >= 1.0f && m_gameViewRect.h >= 1.0f)
     {
-      // Offscreen: the game's screen is the view (same HiDPI ratio as the window).
-      const float ratio = m_windowsWidth > 0.0f ? static_cast<float>(pw) / m_windowsWidth : 1.0f;
-      const int   vw    = std::max(1, static_cast<int>(m_gameViewRect.w * ratio));
-      const int   vh    = std::max(1, static_cast<int>(m_gameViewRect.h * ratio));
+      // Offscreen. By default at the window's resolution (the tool scales the image),
+      // so the game sees the same screen as without the tool.
+      int vw = pw, vh = ph;
+      if (m_gameViewMatch)
+      {
+        // The game's screen is the view (same HiDPI ratio as the window).
+        const float ratio = m_windowsWidth > 0.0f ? static_cast<float>(pw) / m_windowsWidth : 1.0f;
+        vw = std::max(1, static_cast<int>(m_gameViewRect.w * ratio));
+        vh = std::max(1, static_cast<int>(m_gameViewRect.h * ratio));
+        this->m_windowsWidth  = m_gameViewRect.w;
+        this->m_windowsHeight = m_gameViewRect.h;
+        UpdateCanvas();
+      }
       UpdateGameViewTarget(vw, vh);
       glBindFramebuffer(GL_FRAMEBUFFER, m_viewFramebuffer);
-      this->m_windowsWidth  = m_gameViewRect.w;
-      this->m_windowsHeight = m_gameViewRect.h;
-      UpdateCanvas();
       pw = vw;
       ph = vh;
     }
@@ -330,9 +336,12 @@ namespace ENG
 
   Vector2 Render::WindowToScreen(const Vector2& windowPos) const
   {
-    if (m_viewFramebuffer == 0)
+    if (m_viewFramebuffer == 0 || m_gameViewRect.w <= 0.0f || m_gameViewRect.h <= 0.0f)
       return windowPos;
-    return {windowPos.x - m_gameViewRect.x, windowPos.y - m_gameViewRect.y};
+    // From the view's rectangle to the game's screen (1:1 when the screen matches the view).
+    const float sx = m_windowsWidth / m_gameViewRect.w;
+    const float sy = m_windowsHeight / m_gameViewRect.h;
+    return {(windowPos.x - m_gameViewRect.x) * sx, (windowPos.y - m_gameViewRect.y) * sy};
   }
 
   void Render::UpdateGameViewTarget(int width, int height)

@@ -102,6 +102,26 @@ namespace ENG
 
     /// @brief Clip rectangles applied this frame, once each.
     const std::vector<ClipNote>& GetClipRects(void);
+
+    /**
+     * @brief Registers a live camera (called by the Camera2D constructors).
+     *
+     * Unlike the notes, the list is not cleared every frame: a camera stays
+     * listed from its construction to its destruction, active or not, so the
+     * debug UI can show where every camera is.
+     *
+     * @param[in] camera The camera.
+     */
+    void AddCamera(Camera2D* camera);
+
+    /// @brief Unregisters a camera (called by the Camera2D destructor).
+    void RemoveCamera(const Camera2D* camera);
+
+    /// @brief Every live camera, in creation order.
+    const std::vector<Camera2D*>& GetCameras(void);
+
+    /// @brief Whether @p camera is still alive (it is in GetCameras()).
+    bool IsCameraAlive(const Camera2D* camera);
 #else
     inline constexpr bool IsLayerHidden(uint8_t) { return false; }
     inline void SetLayerHidden(uint8_t, bool) {}
@@ -110,6 +130,8 @@ namespace ENG
     inline void NoteMap(const SceneMap*, const Camera2D*) {}
     inline void NoteClipRect(int, int, int, int) {}
     inline void BeginFrame(void) {}
+    inline void AddCamera(Camera2D*) {}
+    inline void RemoveCamera(const Camera2D*) {}
 #endif
   }
 }

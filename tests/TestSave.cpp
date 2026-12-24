@@ -6,10 +6,12 @@
 #include "Engine/Object/Object.hpp"
 #include "Engine/Services/WorldSaver.hpp"
 #include "Engine/Utils/Path.hpp"
+#include "Engine/Utils/RawGeometry.hpp"
 // | -------------------------------
 #include "nlohmann/json.hpp"
 // | -------------------------------
 #include <filesystem>
+#include <vector>
 // | -------------------------------
 
 namespace
@@ -62,6 +64,130 @@ TEST_CASE("WorldSaver: a registered game component survives a save to disk")
   CHECK(loaded->m_armor == 3);
 
   ENG::ComponentSerializers::Clear();
+  path.UserPath  = oldUser;
+  path.SavesPath = oldSaves;
+}
+
+TEST_CASE("WorldSaver: the native components survive a save to disk")
+{
+  namespace fs = std::filesystem;
+  auto& path = ENG::Path::Get();
+  const fs::path oldUser = path.UserPath, oldSaves = path.SavesPath;
+  REQUIRE(path.SetUserPath(fs::temp_directory_path() / "ak_tests" / "user_save_native"));
+
+  // Every value is different from its default, so a lost field is noticed.
+  ENG::Object crate("Crate");
+  crate.SetPosition({5, 6});
+  auto& body = crate.AddComponent<ENG::IRigidBody>();
+  body.SetBodyType(ENG::BodyType::Kinematic);
+  body.SetVelocity({1, 2});
+  body.SetForce({3, 4});
+  body.SetDrag(0.5f);
+  body.SetGravity(900.0f);
+  body.SetMass(5.0f);
+  body.SetRebound(0.25f);
+  body.SetFriction(70.0f);
+  auto& box = crate.AddComponent<ENG::IBoundingBox>(ENG::Vector2{10, 20}, true);
+  box.SetOffset({1, 3});
+  box.SetCategory(2u);
+  box.SetMask(4u);
+  crate.AddComponent<ENG::ICircleBox>(8.0f, true);
+  crate.AddComponent<ENG::IColor>(0.1f, 0.2f, 0.3f, 0.4f);
+
+  // Without a body: it must not get one on load.
+  ENG::Object plain("Plain");
+
+  ENG::WorldSaver out;
+  out.SaveObject(crate.Save());
+  out.SaveObject(plain.Save());
+  REQUIRE(out.SaveToDisk("native.ak"));
+
+  ENG::WorldSaver in;
+  REQUIRE(in.LoadFromDisk("native.ak"));
+  const ENG::ObjectState* state = in.GetObject("Crate");
+  REQUIRE(state != nullptr);
+  ENG::Object copy("Crate");
+  copy.Load(*state);
+
+  const auto* rb = copy.GetComponent<ENG::IRigidBody>();
+  REQUIRE(rb != nullptr);
+  CHECK(rb->GetBodyType() == ENG::BodyType::Kinematic);
+  CHECK(rb->GetVelocity().x == doctest::Approx(1));
+  CHECK(rb->GetVelocity().y == doctest::Approx(2));
+  CHECK(rb->GetForce().x == doctest::Approx(3));
+  CHECK(rb->GetForce().y == doctest::Approx(4));
+  CHECK(rb->GetDrag() == doctest::Approx(0.5));
+  CHECK(rb->GetGravity() == doctest::Approx(900));
+  CHECK(rb->GetMass() == doctest::Approx(5));
+  CHECK(rb->GetRebound() == doctest::Approx(0.25));
+  CHECK(rb->GetFriction() == doctest::Approx(70));
+
+  const auto* bb = copy.GetComponent<ENG::IBoundingBox>();
+  REQUIRE(bb != nullptr);
+  CHECK(bb->GetSize().x == doctest::Approx(10));
+  CHECK(bb->GetSize().y == doctest::Approx(20));
+  CHECK(bb->IsTrigger());
+  CHECK(bb->GetOffset().x == doctest::Approx(1));
+  CHECK(bb->GetOffset().y == doctest::Approx(3));
+  CHECK(bb->GetCategory() == 2u);
+  CHECK(bb->GetMask() == 4u);
+
+  const auto* circle = copy.GetComponent<ENG::ICircleBox>();
+  REQUIRE(circle != nullptr);
+  CHECK(circle->GetRadius() == doctest::Approx(8));
+  CHECK(circle->IsTrigger());
+
+  const auto* color = copy.GetComponent<ENG::IColor>();
+  REQUIRE(color != nullptr);
+  CHECK(color->GetColor().m_r == doctest::Approx(0.1));
+  CHECK(color->GetColor().m_a == doctest::Approx(0.4));
+
+  const ENG::ObjectState* plainState = in.GetObject("Plain");
+  REQUIRE(plainState != nullptr);
+  CHECK_FALSE(plainState->m_rbData.has_value());
+
+  path.UserPath  = oldUser;
+  path.SavesPath = oldSaves;
+}
+
+TEST_CASE("WorldSaver: the animation playback survives a save to disk")
+{
+  namespace fs = std::filesystem;
+  auto& path = ENG::Path::Get();
+  const fs::path oldUser = path.UserPath, oldSaves = path.SavesPath;
+  REQUIRE(path.SetUserPath(fs::temp_directory_path() / "ak_tests" / "user_save_anim"));
+
+  // With rectangles: it needs no atlas (Object::Load() does, so the state is checked here).
+  const std::vector<ENG::Rectangle> rects(4, ENG::Rectangle{0, 0, 8, 8});
+  ENG::Object cat("Cat");
+  auto& anim = cat.AddComponent<ENG::IAnimator>("Atlas", "Idle", rects, 10.0f);
+  anim.Play();
+  anim.Advance(0.25f);   // 10 frames/s: 2 frames and half of the next one
+  REQUIRE(anim.GetCurrentFrame() == 2);
+
+  ENG::WorldSaver out;
+  out.SaveObject(cat.Save());
+  REQUIRE(out.SaveToDisk("anim.ak"));
+  ENG::WorldSaver in;
+  REQUIRE(in.LoadFromDisk("anim.ak"));
+  const ENG::ObjectState* state = in.GetObject("Cat");
+  REQUIRE(state != nullptr);
+  REQUIRE(state->m_anData.has_value());
+  CHECK(state->m_anData->m_playing);
+  CHECK(state->m_anData->m_currentFrame == 2);
+  CHECK(state->m_anData->m_elapsed == doctest::Approx(0.05));
+
+  // The restored animator goes on from there.
+  ENG::IAnimator copy("Atlas", "Idle", rects, 10.0f);
+  copy.RestorePlayback(state->m_anData->m_currentFrame, state->m_anData->m_elapsed, state->m_anData->m_playing);
+  copy.Advance(0.06f);
+  CHECK(copy.GetCurrentFrame() == 3);
+
+  // Values outside the animation (a broken save) do not break it.
+  copy.RestorePlayback(99, 1e30f, true);
+  CHECK(copy.GetCurrentFrame() == 0);
+  CHECK(copy.GetElapsed() == doctest::Approx(0));
+
   path.UserPath  = oldUser;
   path.SavesPath = oldSaves;
 }

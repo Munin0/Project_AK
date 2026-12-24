@@ -251,7 +251,10 @@ namespace ENG
         .m_keyAtlas = an->GetKeyAtlas(),
         .m_frames = an->GetFrames(),
         .m_step = an->GetStep(),
-        .m_speed = an->GetSpeed()};
+        .m_speed = an->GetSpeed(),
+        .m_playing = an->IsPlaying(),
+        .m_currentFrame = an->GetCurrentFrame(),
+        .m_elapsed = an->GetElapsed()};
     }
 
     // IColor
@@ -353,12 +356,16 @@ namespace ENG
 
     if(state.m_anData)
     {
-      AddComponent<IAnimator>(
+      auto& anim = AddComponent<IAnimator>(
           state.m_anData->m_keyAtlas,
           state.m_anData->m_key,
           state.m_anData->m_speed,
           state.m_anData->m_step
           );
+      anim.RestorePlayback(state.m_anData->m_currentFrame, state.m_anData->m_elapsed, state.m_anData->m_playing);
+      // The sprite was just built on frame 0: show the saved one from the first draw.
+      if(auto* sprite = GetComponent<ISprite>(); sprite && anim.IsValid())
+        sprite->SetFrame(anim.GetKeyAnimation(), anim.GetCurrentFrame());
     }
 
     if(state.m_cData)

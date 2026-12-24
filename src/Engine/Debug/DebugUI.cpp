@@ -50,12 +50,15 @@
 #include "imgui_internal.h"   // ImGuiSettingsHandler (our section of imgui.ini)
 #include "SDL3/SDL_keycode.h"
 #include "SDL3/SDL_mouse.h"
+#include "SDL3/SDL_video.h"
 #include "nlohmann/json.hpp"
 #include <glad/glad.h>
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/vector_float4.hpp>
+#include <glm/trigonometric.hpp>
 // | -------------------------------
 #include <algorithm>
+#include <cfloat>
 #include <map>
 #include <cstdint>
 #include <cstdio>
@@ -416,7 +419,16 @@ namespace ENG
       if (ImGui::MenuItem("Editor mode", "F2", m_mode == Mode::Editor))
         SetMode(Mode::Editor);
       if (m_mode == Mode::Editor)
-        changed |= ImGui::MenuItem("Game: keep canvas aspect", nullptr, &m_gameFitCanvas);
+      {
+        // Default: the game keeps the window's resolution and the panel shows it scaled.
+        changed |= ImGui::MenuItem("Game: resize to the panel", nullptr, &m_gameMatchPanel);
+        if (ImGui::IsItemHovered())
+          ImGui::SetTooltip("Off: the game is drawn at the window's resolution and scaled into the\n"
+                            "panel (it looks as in the real window). On: the game takes the panel's\n"
+                            "size (a smaller panel shows less of the world).");
+        if (m_gameMatchPanel)
+          changed |= ImGui::MenuItem("Game: keep canvas aspect", nullptr, &m_gameFitCanvas);
+      }
       ImGui::Separator();
       if (ImGui::MenuItem("Reset layout"))
         m_resetLayout = true;   // applied next frame, before the windows are submitted
@@ -1116,10 +1128,18 @@ namespace ENG
     ImGui::SameLine(180.0f);
     changed |= ImGui::Checkbox("Clip rects", &m_drawClips);
     changed |= ImGui::Checkbox("Selected object", &m_drawSelected);
+    ImGui::SameLine(180.0f);
+    changed |= ImGui::Checkbox("Camera rects", &m_drawCameras);
+    if (ImGui::IsItemHovered())
+      ImGui::SetTooltip("View rectangle (blue), dead zone (yellow) and clamp (orange) of every\n"
+                        "camera; the one selected below is drawn thicker.");
     if (changed)
       ImGui::MarkIniSettingsDirty();
     ImGui::TextDisabled("Maps this frame: %zu   clips: %zu", DebugView::GetMaps().size(),
                         DebugView::GetClipRects().size());
+
+    ImGui::SeparatorText("Cameras");
+    DrawCamerasSection();
 
     // | Layers: what the current scene draws (pool objects and the tile maps drawn this frame).
     ImGui::SeparatorText("Layers");
@@ -1179,6 +1199,115 @@ namespace ENG
       ImGui::EndTable();
     }
     ImGui::End();
+  }
+
+  std::string DebugUI::CameraLabel(const Camera2D* camera, size_t index) const
+  {
+    std::string label = camera->GetName().empty() ? "Camera " + std::to_string(index + 1) : camera->GetName();
+    if (Scene* scene = Services::Scenes().GetCurrent(); scene && scene->m_camera.get() == camera)
+      label += " (main)";
+    return label;
+  }
+
+  void DebugUI::DrawCamerasSection(void)
+  {
+    Batch&          batch   = Render::Get().GetBatcher();
+    const Camera2D* active  = batch.GetCamera2D();
+    Scene*          scene   = Services::Scenes().GetCurrent();
+    Camera2D*       main    = scene ? scene->m_camera.get() : nullptr;
+    const auto&     cameras = DebugView::GetCameras();
+    if (!DebugView::IsCameraAlive(m_selectedCamera))
+      m_selectedCamera = nullptr;
+    if (cameras.empty())
+    {
+      ImGui::TextDisabled("No camera (the scene draws in screen space).");
+      return;
+    }
+
+    // A few rows tall; scrolls with more cameras.
+    const float rows   = static_cast<float>(std::min<size_t>(cameras.size(), 4) + 1);
+    const float height = rows * ImGui::GetTextLineHeightWithSpacing() + 6.0f;
+    if (ImGui::BeginTable("##cameras", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
+                                              ImGuiTableFlags_ScrollY, ImVec2(0.0f, height)))
+    {
+      ImGui::TableSetupScrollFreeze(0, 1);
+      ImGui::TableSetupColumn("Camera", ImGuiTableColumnFlags_WidthStretch);
+      ImGui::TableSetupColumn("Position", ImGuiTableColumnFlags_WidthFixed);
+      ImGui::TableSetupColumn("Zoom", ImGuiTableColumnFlags_WidthFixed);
+      ImGui::TableSetupColumn("State", ImGuiTableColumnFlags_WidthFixed);
+      ImGui::TableHeadersRow();
+      for (size_t i = 0; i < cameras.size(); ++i)
+      {
+        Camera2D* cam = cameras[i];
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        if (ImGui::Selectable(CameraLabel(cam, i).c_str(), m_selectedCamera == cam,
+                              ImGuiSelectableFlags_SpanAllColumns))
+          m_selectedCamera = cam;
+        ImGui::TableNextColumn();
+        ImGui::Text("%.0f, %.0f", cam->GetPosition().x, cam->GetPosition().y);
+        ImGui::TableNextColumn();
+        ImGui::Text("%.2f", cam->GetZoom());
+        ImGui::TableNextColumn();
+        if (cam == active)
+          ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.5f, 1.0f), "viewing");
+        else
+          ImGui::TextDisabled("-");
+        ImGui::PopID();
+      }
+      ImGui::EndTable();
+    }
+
+    if (!m_selectedCamera)
+    {
+      ImGui::TextDisabled("Select a camera to view through it or edit it.");
+      return;
+    }
+
+    // The game is drawn with the batcher's camera: switch it (until the scene changes it).
+    Camera2D& cam = *m_selectedCamera;
+    ImGui::BeginDisabled(&cam == active);
+    if (ImGui::Button("View through"))
+      batch.SetCamera2D(&cam);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!main || main == active);
+    if (ImGui::Button("Back to main"))
+      batch.SetCamera2D(main);
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+      ImGui::SetTooltip("The scene's m_camera. A scene change also gives the view back.");
+
+    Vector2 pos = cam.GetPosition();
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::DragFloat2("##pos", &pos.x, 1.0f, 0.0f, 0.0f, "%.1f"))
+      cam.SetPosition(pos);   // the clamp still applies
+    if (ImGui::IsItemHovered())
+      ImGui::SetTooltip("Position (center of the view). A camera that follows a target goes back next frame.");
+    float zoom = cam.GetZoom();
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::SliderFloat("##zoom", &zoom, 0.1f, 10.0f, "zoom %.2f", ImGuiSliderFlags_Logarithmic))
+      cam.SetZoom(zoom);
+    float degrees = glm::degrees(cam.GetRotation());
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::SliderFloat("##rot", &degrees, -180.0f, 180.0f, "rotation %.0f deg"))
+      cam.SetRotation(glm::radians(degrees));
+
+    const Vector2& viewport = cam.GetViewportSize();
+    ImGui::TextDisabled("Viewport %.0f x %.0f", viewport.x, viewport.y);
+    if (cam.HasClamp())
+    {
+      const Rectangle& c = cam.GetClamp();
+      ImGui::TextDisabled("Clamp %.0f, %.0f  %.0f x %.0f", c.x, c.y, c.w, c.h);
+    }
+    else
+      ImGui::TextDisabled("Clamp: none");
+    const Vector2& zone = cam.GetDeadZone();
+    if (zone.x > 0.0f || zone.y > 0.0f)
+      ImGui::TextDisabled("Dead zone %.0f%% x %.0f%%", zone.x * 100.0f, zone.y * 100.0f);
+    else
+      ImGui::TextDisabled("Dead zone: none");
   }
 
   void DebugUI::DrawOverlays(ImDrawList* list, const ImVec2& origin, const ImVec2& size)
@@ -1248,6 +1377,36 @@ namespace ENG
         const ImVec2 min{origin.x + c.m_x * sx, origin.y + (pixels.y - static_cast<float>(c.m_y + c.m_h)) * sy};
         const ImVec2 max{origin.x + (c.m_x + c.m_w) * sx, origin.y + (pixels.y - static_cast<float>(c.m_y)) * sy};
         list->AddRect(min, max, IM_COL32(255, 120, 255, 230), 0.0f, 0, 2.0f);
+      }
+    }
+
+    if (m_drawCameras && camera)
+    {
+      // Every live camera, seen through the active one (world space).
+      if (!DebugView::IsCameraAlive(m_selectedCamera))
+        m_selectedCamera = nullptr;
+      const glm::mat4 viewProj = SpaceViewProj(RenderSpace::World, camera);
+      const auto&     cameras  = DebugView::GetCameras();
+      for (size_t i = 0; i < cameras.size(); ++i)
+      {
+        const Camera2D* cam      = cameras[i];
+        const bool      selected = cam == m_selectedCamera;
+        const float     width    = selected ? 3.0f : 1.5f;
+        if (cam->HasClamp())
+          DrawRect(list, viewProj, cam->GetClamp(), IM_COL32(255, 150, 40, selected ? 230 : 120), width);
+        const Rectangle zone = cam->GetDeadZoneRect();
+        if (zone.w > 0.0f || zone.h > 0.0f)
+          DrawRect(list, viewProj, zone, IM_COL32(255, 230, 60, selected ? 255 : 170), width);
+        const Rectangle view = cam->GetRectCamera();
+        DrawRect(list, viewProj, view, IM_COL32(80, 160, 255, selected ? 255 : 200), width);
+        // Center cross and the name at the top-left corner (inside the image).
+        const ImVec2 c = Project(viewProj, cam->GetPosition().x, cam->GetPosition().y);
+        list->AddLine({c.x - 6.0f, c.y}, {c.x + 6.0f, c.y}, IM_COL32(80, 160, 255, 255), width);
+        list->AddLine({c.x, c.y - 6.0f}, {c.x, c.y + 6.0f}, IM_COL32(80, 160, 255, 255), width);
+        const ImVec2 corner = Project(viewProj, view.x, view.y);
+        const ImVec2 label{std::clamp(corner.x + 4.0f, origin.x + 4.0f, origin.x + size.x - 120.0f),
+                           std::clamp(corner.y + 4.0f, origin.y + 4.0f, origin.y + size.y - 20.0f)};
+        list->AddText(label, IM_COL32(80, 160, 255, 255), CameraLabel(cam, i).c_str());
       }
     }
 
@@ -1333,34 +1492,35 @@ namespace ENG
       // | TextureArray + atlases: the preview of a layer with the atlas regions on it.
       if (ImGui::BeginTabItem("Texture array"))
       {
+        // One control per row, full width, so a narrow panel hides nothing:
+        // layer, zoom, the atlas table, then the preview with the rest of the height.
         ImGui::Text("TextureArray %d x %d   layers %d / %d", array.GetWidth(), array.GetHeight(),
                     array.GetUsedLayers(), array.GetMaxLayers());
+        ImGui::SameLine();
+        const bool refresh = ImGui::SmallButton("Refresh");
+
         // Unloaded atlases leave free layers below the last one: walk up to it.
         const int lastLayer = std::max(0, array.GetLayerEnd() - 1);
         m_previewLayer = std::clamp(m_previewLayer, 0, lastLayer);
-        ImGui::SetNextItemWidth(160.0f);
-        ImGui::SliderInt("Layer", &m_previewLayer, 0, lastLayer);
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(120.0f);
-        ImGui::SliderFloat("Zoom", &m_previewZoom, 0.05f, 2.0f, "%.2f");
-        ImGui::SameLine();
-        const bool refresh = ImGui::Button("Refresh");
-        if (array.GetUsedLayers() > 0 && !array.IsLayerUsed(m_previewLayer))
-        {
-          ImGui::SameLine();
-          ImGui::TextDisabled("(free)");
-        }
+        const bool freeLayer = array.GetUsedLayers() > 0 && !array.IsLayerUsed(m_previewLayer);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::SliderInt("##layer", &m_previewLayer, 0, lastLayer, freeLayer ? "layer %d (free)" : "layer %d");
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::SliderFloat("##zoom", &m_previewZoom, 0.25f, 8.0f, "zoom %.2f", ImGuiSliderFlags_Logarithmic);
 
-        // Atlases on this layer; one of them can list its regions.
+        // Atlases; selecting one shows its layer and lists its regions.
         const auto& atlases = assets.GetAtlases();
         std::vector<std::string> keys;
         for (const auto& [key, atlas] : atlases)
           keys.push_back(key);
         std::sort(keys.begin(), keys.end());
+        const float rows   = static_cast<float>(std::clamp<size_t>(keys.size(), 1, 4) + 1);
+        const float height = rows * ImGui::GetTextLineHeightWithSpacing() + 6.0f;
         if (ImGui::BeginTable("##atlases", 6, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
-                                                  ImGuiTableFlags_ScrollY, ImVec2(0.0f, 110.0f)))
+                                                  ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollX,
+                              ImVec2(0.0f, height)))
         {
-          ImGui::TableSetupScrollFreeze(0, 1);
+          ImGui::TableSetupScrollFreeze(1, 1);
           ImGui::TableSetupColumn("Atlas", ImGuiTableColumnFlags_WidthStretch);
           ImGui::TableSetupColumn("Layer", ImGuiTableColumnFlags_WidthFixed);
           ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed);
@@ -1394,14 +1554,15 @@ namespace ENG
           ImGui::EndTable();
         }
 
-        // Regions of the selected atlas; the hovered one is outlined on the preview.
+        // Regions of the selected atlas (collapsed by default); the hovered one is outlined on the preview.
         const AtlasData* selected = nullptr;
         if (auto it = atlases.find(m_selectedAtlas); it != atlases.end())
           selected = &it->second;
         int hx = 0, hy = 0, hw = 0, hh = 0;   // hovered region, pixels of the layer
-        if (selected)
+        if (selected && ImGui::CollapsingHeader(("Regions of " + m_selectedAtlas).c_str()))
         {
-          ImGui::BeginChild("##regions", ImVec2(180.0f, 0.0f), ImGuiChildFlags_Borders);
+          ImGui::BeginChild("##regions", ImVec2(0.0f, 8.0f * ImGui::GetTextLineHeightWithSpacing()),
+                            ImGuiChildFlags_Borders);
           if (!selected->m_animations.empty())
           {
             ImGui::SeparatorText("Animations");
@@ -1437,10 +1598,11 @@ namespace ENG
             }
           }
           ImGui::EndChild();
-          ImGui::SameLine();
         }
 
-        ImGui::BeginChild("##preview", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders,
+        // Preview: the rest of the height (at least a usable strip), scrolls both ways.
+        const float previewH = std::max(ImGui::GetContentRegionAvail().y, 160.0f);
+        ImGui::BeginChild("##preview", ImVec2(0.0f, previewH), ImGuiChildFlags_Borders,
                           ImGuiWindowFlags_HorizontalScrollbar);
         if (array.GetUsedLayers() > 0)
         {
@@ -1661,12 +1823,22 @@ namespace ENG
     auto&        render = ENG::Render::Get();
     const ImVec2 avail  = ImGui::GetContentRegionAvail();
     ImVec2       size   = avail;
-    if (m_gameFitCanvas)
+    render.SetGameViewMatchRect(m_gameMatchPanel);
+    // Aspect the image keeps: the real window's (the game is drawn at its resolution
+    // and scaled here, so nothing is cut), or the canvas when the game takes the panel size.
+    Vector2 aspect{0.0f, 0.0f};
+    if (!m_gameMatchPanel)
     {
-      // Canvas aspect (16:9 by default), centered: the game looks as in the real window.
-      const Vector2 canvas = render.GetCanvasSize();
-      const float   scale  = std::min(avail.x / canvas.x, avail.y / canvas.y);
-      size = ImVec2(std::floor(canvas.x * scale), std::floor(canvas.y * scale));
+      int w = 0, h = 0;
+      SDL_GetWindowSize(render.GetWindow(), &w, &h);
+      aspect = {static_cast<float>(w), static_cast<float>(h)};
+    }
+    else if (m_gameFitCanvas)
+      aspect = render.GetCanvasSize();
+    if (aspect.x > 0.0f && aspect.y > 0.0f)
+    {
+      const float scale = std::min(avail.x / aspect.x, avail.y / aspect.y);
+      size = ImVec2(std::floor(aspect.x * scale), std::floor(aspect.y * scale));
     }
     size.x = std::max(size.x, 1.0f);
     size.y = std::max(size.y, 1.0f);
@@ -1757,6 +1929,8 @@ namespace ENG
       else if (std::sscanf(line, "DebugDraw=%d", &i) == 1)   ui->m_showDebugDraw   = i != 0;
       else if (std::sscanf(line, "Resources=%d", &i) == 1)   ui->m_showResources   = i != 0;
       else if (std::sscanf(line, "GameFit=%d", &i) == 1)     ui->m_gameFitCanvas   = i != 0;
+      else if (std::sscanf(line, "GameMatch=%d", &i) == 1)   ui->m_gameMatchPanel  = i != 0;
+      else if (std::sscanf(line, "DrawCameras=%d", &i) == 1) ui->m_drawCameras     = i != 0;
       else if (std::sscanf(line, "DrawGrid=%d", &i) == 1)    ui->m_drawGrid        = i != 0;
       else if (std::sscanf(line, "DrawBoxes=%d", &i) == 1)   ui->m_drawBoxes       = i != 0;
       else if (std::sscanf(line, "DrawWidgets=%d", &i) == 1) ui->m_drawWidgets     = i != 0;
@@ -1780,6 +1954,8 @@ namespace ENG
       buf->appendf("DebugDraw=%d\n", ui->m_showDebugDraw ? 1 : 0);
       buf->appendf("Resources=%d\n", ui->m_showResources ? 1 : 0);
       buf->appendf("GameFit=%d\n", ui->m_gameFitCanvas ? 1 : 0);
+      buf->appendf("GameMatch=%d\n", ui->m_gameMatchPanel ? 1 : 0);
+      buf->appendf("DrawCameras=%d\n", ui->m_drawCameras ? 1 : 0);
       buf->appendf("DrawGrid=%d\n", ui->m_drawGrid ? 1 : 0);
       buf->appendf("DrawBoxes=%d\n", ui->m_drawBoxes ? 1 : 0);
       buf->appendf("DrawWidgets=%d\n", ui->m_drawWidgets ? 1 : 0);

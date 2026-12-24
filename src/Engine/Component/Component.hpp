@@ -149,6 +149,13 @@ namespace ENG
       void Advance(float dt);
       /// GetThe current frame where is playin the animation.
       int GetCurrentFrame(void) const {return this->m_currentFrame;}
+      /// Whether the animation is advancing (Play / Resume, not Pause / Stop).
+      bool IsPlaying(void) const {return this->m_playing;}
+      /// Time spent in the current frame, in seconds.
+      float GetElapsed(void) const {return this->m_elapsed;}
+      /// Puts the playback back where it was (Object::Load()). A frame or a time outside
+      /// the animation (a broken save) goes back to 0.
+      void RestorePlayback(int frame, float elapsed, bool playing);
 
       /// Changes the animation to play and updates the frame count from the atlas.
       /// If it is a different animation, it restarts from frame 0. Returns false (and the
