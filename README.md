@@ -1,10 +1,10 @@
 # Project_AK
 
-**Alpha 0.09f**
+**Alpha 0.10**
 
 A 2D game engine built from scratch in **C++20**, with **OpenGL 4.6 Core (DSA)** rendering and window, input and audio through **SDL3**.
 
-The goal isn't a one-off game, but a **reusable 2D engine that is understood end to end**: render pipeline, object/component system, scenes, maps, UI, assets and everything needed to build more than one game on the same foundation. `src/Game` is the sample game that lives on top of the engine and is used to try every feature out.
+The goal isn't a one-off game, but a **reusable 2D engine that is understood end to end**: render pipeline, object/component system, scenes, maps, UI, assets and everything needed to build more than one game on the same foundation. `example/` is the sample game that lives on top of the engine and is used to try every feature out; [`template/`](./template) is the starting point for a new one.
 
 The main systems are in place. **v1** is closed by the engine features any 2D game needs, not by a sample game; what is left is in [Where it's headed](#where-its-headed).
 
@@ -80,11 +80,11 @@ The main systems are in place. **v1** is closed by the engine features any 2D ga
   - **Resources**: texture array layers and atlas regions, textures, and shader hot reload.
   - **Console**: the log messages with level and text filters.
 
-### Sample game (`src/Game`)
+### Sample game (`example/`)
 - **MainMenu**: title, name `TextBox`, "Jugar", "Opciones" and "Salir" buttons; an options panel (fullscreen checkbox, music and effects volume sliders, key rebinding) and a version label anchored to the window corner.
-- **GameScene**: a side-view platformer on an orthogonal Tiled map: run and jump (`System_Platformer`), crates to push, coins (triggers and events), a camera with a dead zone and limits, a dialog box (E) fed from `assets/Dialogs/dialog.csv`, pause (P) and slow motion (T).
+- **GameScene**: a side-view platformer on an orthogonal Tiled map: run and jump (`System_Platformer`), crates to push, coins (triggers and events), a camera with a dead zone and limits, a dialog box (E) fed from `example/assets/Dialogs/dialog.csv`, pause (P) and slow motion (T).
 - **TopDownScene**: test of the draw order by Y; it is opened from the debug UI (F1, Scene panel).
-- `assets/` only holds what these scenes use.
+- `example/assets/` only holds what these scenes use.
 
 ---
 
@@ -128,34 +128,36 @@ After v1, in no particular order:
 
 ```
 Project_AK/
-├── assets/              # Game resources: Atlas/, Font/, Map/ (Tiled), Dialogs/ (CSV).
-├── config/              # Game defaults (read-only): eng.json (title, app folder names, size, canvas, fullscreen, audio), actions.json (keys).
-├── external/glad/       # Vendored OpenGL loader.
-├── shaders/             # GLSL shaders.
 ├── src/
-│   ├── Main/            # Entry point (main.cpp): reads config, runs the Engine with the Game.
 │   ├── Engine/          # The engine.
 │   │   ├── Component/   # Components, ComponentStorage, ComponentSerializers.
 │   │   ├── Debug/       # Debug UI (Dear ImGui, F1 / F2) and DebugView (what the frame drew).
 │   │   ├── Events/      # EventQueue.
-│   │   ├── Extern/      # Vendored headers (stb, rapidcsv).
 │   │   ├── GUI/         # Widget (base), Button, Label, TextBox, Checkbox, Slider, Panel, TextReveal.
 │   │   ├── Inputs/      # PollEvent, InputActions, ActionPrefab, ButtonSet, Mouse.
 │   │   ├── Layer/       # GameLayer, Scene (base interfaces) and SceneTransition.
 │   │   ├── Map/         # MapData, SceneMap, TileMap, CollisionGrid, MapLayerRules.
-│   │   ├── Modules/     # BakerFont (font baking).
 │   │   ├── Object/      # Object, ObjectPool, PoolSystems.
 │   │   ├── Physics/     # PhysicsWorld, its events and collision functions.
 │   │   ├── Render/      # Render, Batch, Camera2D, shaders, images, atlases, layers, RenderLayers.
 │   │   ├── Services/    # Service locator, managers, timers and WorldSaver.
-│   │   ├── Text/        # Font, TextAPI, UTF-8 helpers.
+│   │   ├── Text/        # Font, BakerFont (font baking), TextAPI, line wrap, UTF-8 helpers.
 │   │   └── Utils/       # Vector2, Log, Path, Config, easing, interpolation, Bézier.
-│   ├── Importers/       # Format importers outside the engine (Tiled).
-│   └── Game/            # Sample game: Game (GameLayer), Scenes, Components, Objects, Events, Input, Map, Dialog, Systems, Transitions.
+│   └── Importers/       # Format importers outside the engine (Tiled). Optional.
+├── shaders/gl/          # The engine's default shader (mandatory).
+├── external/            # Vendored code: glad (OpenGL loader), stb, rapidcsv.
+├── cmake/               # AKTargets.cmake: ak_setup_game() and ak_setup_target().
+├── example/             # Sample game, Project_AK.
+│   ├── src/Main/        # Entry point (main.cpp): reads config, runs the Engine with the Game.
+│   ├── src/Game/        # Game (GameLayer), Scenes, Components, Objects, Events, Input, Map, Dialog, Systems, Transitions.
+│   ├── assets/          # Atlas/, Font/, Map/ (Tiled), Dialogs/ (CSV).
+│   ├── shaders/         # The game's own shaders.
+│   └── config/          # Game defaults (read-only): eng.json (title, app folder names, size, canvas, fullscreen, audio), actions.json (keys).
+├── template/            # The smallest game: copy it to start yours.
 ├── tests/               # Unit tests (doctest).
-├── CMakeLists.txt       # Root CMake: options, dependencies (FetchContent), post-build copy.
+├── CMakeLists.txt       # Root CMake: options, dependencies (FetchContent), engine targets.
 ├── CHANGELOG.md         # Version history.
-└── runner.sh            # Configure (if needed), build a config (default Debug) and run, logging to logs/.
+└── runner.sh            # Configure (if needed), build a config (default Debug) and run the sample game, logging to logs/.
 ```
 
 ---
@@ -206,10 +208,22 @@ Or use the script (Linux, macOS, or Git Bash on Windows), which configures if ne
 Notes:
 - **Debug builds use ASan/UBSan** (`ENABLE_SANITIZERS=ON`). They are slower: judge smoothness and performance in Release or RelWithDebInfo.
 - **Debug UI**: F1 / F2 in Debug and RelWithDebInfo; configure with `-DENABLE_DEBUG_UI=OFF` to leave it out.
-- The build copies `assets/`, `shaders/` and `config/` next to the executable; paths are resolved relative to it. Nothing is written there: the player's files (`eng.json` with window/fullscreen/audio, `input.json`, `imgui.ini`, `saves/`) go to the user folder from `SDL_GetPrefPath("AKEngine", "Project_AK")` (Linux `~/.local/share/AKEngine/Project_AK/`, Windows `%APPDATA%\AKEngine\Project_AK\`). A `portable.txt` next to the executable keeps them in `userdata/` beside it instead.
+- `ak_setup_game()` copies the engine's `shaders/` and the game's `assets/`, `shaders/` and `config/` (those that exist) next to the executable; paths are resolved relative to it. Nothing is written there: the player's files (`eng.json` with window/fullscreen/audio, `input.json`, `imgui.ini`, `saves/`) go to the user folder from `SDL_GetPrefPath("AKEngine", "Project_AK")` (Linux `~/.local/share/AKEngine/Project_AK/`, Windows `%APPDATA%\AKEngine\Project_AK\`). A `portable.txt` next to the executable keeps them in `userdata/` beside it instead.
 - **Tests** (the parts that need no window): `cmake --build build --config Debug --target AKTests`, then `ctest --test-dir build -C Debug --output-on-failure`.
 - Sources are listed explicitly in each folder's `CMakeLists.txt` (no `GLOB`): add a new `.cpp` there; configuring warns about any `.cpp` no target lists.
 - CI (GitHub Actions) builds the game and the tests and runs them on Ubuntu (GCC Debug with sanitizers, Clang Release; warnings as errors) and Windows (MSVC Release).
+
+### Making your own game
+
+Copy [`template/`](./template) and follow its README: it is a separate CMake project that adds the engine with `add_subdirectory()` (only the engine: no sample game and no tests), so your game never touches `src/Engine`. The essential part:
+
+```cmake
+add_subdirectory(/path/to/Project_AK engine)
+add_executable(MyGame src/main.cpp)
+ak_setup_game(MyGame)
+```
+
+CMake options: `AK_BUILD_EXAMPLE`, `AK_BUILD_TESTS` and `ENABLE_SANITIZERS` (ON when this folder is the main project, OFF when a game adds it), `AK_BUILD_TEMPLATE` (OFF; the CI turns it on), `ENABLE_DEBUG_UI`, `AK_WARNINGS_AS_ERRORS`, `AK_ENGINE_SHARED`.
 
 ---
 

@@ -4,7 +4,7 @@
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/Path.hpp"
 // | -------------------------------
-#include "Engine/Extern/rapidcsv.h"
+#include "rapidcsv/rapidcsv.h"
 // | -------------------------------
 #include <cstddef>
 #include <exception>

@@ -1,4 +1,4 @@
-# CI of Project_AK: builds the engine, the game and the unit tests, then runs the tests.
+# CI of Project_AK: builds the engine, the sample game, the template and the unit tests, then runs the tests.
 #   linux-debug    GCC, Debug, ASan/UBSan, warnings as errors  (the main check)
 #   linux-clang    Clang, Release, warnings as errors           (another compiler, optimized)
 #   windows        MSVC, Release                                (it builds and the tests pass)
@@ -69,9 +69,10 @@ jobs:
         -DCMAKE_CXX_COMPILER=${{ matrix.cpp_compiler }}
         -DAK_WARNINGS_AS_ERRORS=${{ matrix.werror }}
         -DAK_BUILD_TESTS=ON
+        -DAK_BUILD_TEMPLATE=ON
 
     - name: Build
-      run: cmake --build build --config ${{ matrix.config }} --target Project_AK AKTests
+      run: cmake --build build --config ${{ matrix.config }} --target Project_AK MyGame AKTests
 
     - name: Test
       run: ctest --test-dir build -C ${{ matrix.config }} --output-on-failure

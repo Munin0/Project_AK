@@ -3,10 +3,10 @@
 #include "Engine/Text/Font/Font.hpp"
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/Path.hpp"
-#include "Engine/Modules/LanguageRanges.hpp"
+#include "Engine/Text/Font/LanguageRanges.hpp"
 // | -------------------------------
-#include "Engine/Extern/stb_truetype.h"
-#include "Engine/Extern/stb_image_write.h"
+#include "stb/stb_truetype.h"
+#include "stb/stb_image_write.h"
 // | -------------------------------
 #include "nlohmann/json_fwd.hpp"
 #include <nlohmann/json.hpp>

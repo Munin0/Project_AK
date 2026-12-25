@@ -157,7 +157,7 @@ SOFTWARE.
 
 ## rapidcsv
 
-- **Repositorio:** https://github.com/d99kris/rapidcsv (versión 9.07, incluida en `src/Engine/Extern/rapidcsv.h`)
+- **Repositorio:** https://github.com/d99kris/rapidcsv (versión 9.07, incluida en `external/rapidcsv/rapidcsv.h`)
 - **Licencia:** BSD 3-Clause
 - **Copyright:** (c) 2017-2026 Kristofer Berggren
 
@@ -194,7 +194,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## stb (stb_image, stb_image_write, stb_truetype)
 
-- **Repositorio:** https://github.com/nothings/stb (v2.30, v1.16 y v1.26, incluidas en `src/Engine/Extern/`)
+- **Repositorio:** https://github.com/nothings/stb (v2.30, v1.16 y v1.26, incluidas en `external/stb/`)
 - **Licencia:** MIT License o dominio público (a elección)
 - **Copyright:** (c) 2017 Sean Barrett
 
@@ -252,7 +252,7 @@ SOFTWARE.
 - **Repositorio:** https://github.com/impallari/Cabin
 - **Licencia:** SIL Open Font License 1.1 (https://scripts.sil.org/OFL)
 - **Copyright:** 2018 The Cabin Project Authors
-- **Uso:** `assets/Font/CabinItalic.png` y `.json` son los caracteres de la variante cursiva, generados con `BakerFont`.
+- **Uso:** `example/assets/Font/CabinItalic.png` y `.json` son los caracteres de la variante cursiva, generados con `BakerFont`.
 
 ---
 

@@ -1,7 +1,7 @@
 // | -------------------------------
 #pragma once
 // | -------------------------------
-#include "Engine/Modules/LanguageRanges.hpp"
+#include "Engine/Text/Font/LanguageRanges.hpp"
 #include "Engine/Text/Font/Font.hpp"
 // | -------------------------------
 #include <filesystem>

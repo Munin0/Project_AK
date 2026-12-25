@@ -1,7 +1,7 @@
 // | -------------------------------
 #pragma once
 // | -------------------------------
-#include "Engine/Extern/stb_image.h"
+#include "stb/stb_image.h"
 // | -------------------------------
 #include <cstdint>
 #include <string>

@@ -6,6 +6,16 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.10
+
+`Alpha 0.10 | change > The sample game is out of the engine's folders: src/Game, src/Main, assets, config and shaders/mono.* are now in example/ (src/Game, src/Main, assets, config, shaders). src/ only has the Engine and the Importers. The executable is still build/<Config>/Project_AK.`
+
+`Alpha 0.10 | feature > template/: the smallest game made with the engine (a window and a square that moves), a CMake project of its own to copy; the CI builds it.`
+
+`Alpha 0.10 | feature > The engine can be added to another CMake project with add_subdirectory(): it then builds only the engine (AK_BUILD_EXAMPLE, AK_BUILD_TESTS and ENABLE_SANITIZERS are OFF unless it is the main project). ak_setup_game(target) (cmake/AKTargets.cmake) links the engine and copies its shaders and the game's assets/, shaders/ and config/ next to the executable; none of the game's folders is mandatory (before, the build failed without them).`
+
+`Alpha 0.10 | change > Third-party code in one place: stb and rapidcsv moved from src/Engine/Extern to external/ ("stb/stb_image.h", "rapidcsv/rapidcsv.h"). BakerFont and LanguageRanges moved from Engine/Modules to Engine/Text/Font.`
+
 ## Alpha 0.09f
 
 `Alpha 0.09f | feature > Label::SetWrap(true): the text is cut in lines between words to fit the width of the label (minus the x of SetOffset on both sides); a word wider than the label is cut by characters. Works with every alignment and with StartReveal (each word appears on its final line), and is recomputed when the size, text or font change. Off by default. Built on ENG::WrapText / JoinLines (LineWrap.hpp, no GL) and TextAPI::WrapLines; tests in TestLineWrap.cpp. The sample dialog box uses it.`

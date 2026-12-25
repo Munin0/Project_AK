@@ -32,6 +32,8 @@ if(MSVC)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
   endif()
 endif()
+### For ak_setup_target() in a game that adds the engine from its own project.
+set(AK_MSVC_RUNTIME "${CMAKE_MSVC_RUNTIME_LIBRARY}" CACHE INTERNAL "MSVC runtime of the engine")
 
 include(FetchContent)
 ### | ------------------------------------------------- |
@@ -116,54 +118,42 @@ endif()
 ### Targets
 ###   AKEngine    static library (shared with AK_ENGINE_SHARED): src/Engine + glad (no game code).
 ###   AKImporters static library: src/Importers (Tiled -> MapData), uses AKEngine.
-###   Project_AK  the game executable: src/Main + src/Game.
+###   Project_AK  the sample game: example/, only with AK_BUILD_EXAMPLE.
 ###   AKTests     unit tests (tests/), only with AK_BUILD_TESTS.
+###   MyGame      the starting point for a new game: template/, only with AK_BUILD_TEMPLATE.
 ### Sources are listed explicitly in each folder's CMakeLists.txt (no GLOB).
-option(ENABLE_SANITIZERS "Compile with ASan/UBSan in Debug (disable for Valgrind builds)" ON)
+### A game that adds this folder with add_subdirectory() only gets the engine by default.
+option(ENABLE_SANITIZERS "Compile with ASan/UBSan in Debug (disable for Valgrind builds)" ${PROJECT_IS_TOP_LEVEL})
 option(AK_WARNINGS_AS_ERRORS "Treat compiler warnings as errors (the CI turns it on)" OFF)
-option(AK_BUILD_TESTS "Build the unit tests (AKTests, run with ctest)" ON)
+option(AK_BUILD_EXAMPLE "Build the sample game (example/)" ${PROJECT_IS_TOP_LEVEL})
+option(AK_BUILD_TESTS "Build the unit tests (AKTests, run with ctest)" ${PROJECT_IS_TOP_LEVEL})
+option(AK_BUILD_TEMPLATE "Build the game template (template/), to check that it works" OFF)
 
-### Warnings and sanitizers for every target of this project (not for third-party code).
-function(ak_setup_target target)
-  if(MSVC)
-    target_compile_options(${target} PRIVATE /W4 /permissive-)
-    if(AK_WARNINGS_AS_ERRORS)
-      target_compile_options(${target} PRIVATE /WX)
-    endif()
-    if(ENABLE_SANITIZERS)
-      target_compile_options(${target} PRIVATE $<$<CONFIG:Debug>:/fsanitize=address>)
-    endif()
-  else()
-    target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra>)
-    if(AK_WARNINGS_AS_ERRORS)
-      target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Werror>)
-    endif()
-    if(ENABLE_SANITIZERS)
-      target_compile_options(${target} PRIVATE
-        $<$<CONFIG:Debug>:-fsanitize=address,undefined>
-        $<$<CONFIG:Debug>:-fno-omit-frame-pointer>
-        $<$<CONFIG:Debug>:-fno-sanitize-recover=all>
-      )
-      target_link_options(${target} PRIVATE $<$<CONFIG:Debug>:-fsanitize=address,undefined>)
-    endif()
-  endif()
-endfunction()
+### ak_setup_target() and ak_setup_game().
+include(cmake/AKTargets.cmake)
+
 if(MSVC AND ENABLE_SANITIZERS)
   string(REPLACE "/RTC1" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
 endif()
 
 if(AK_ENGINE_SHARED)
-  add_library(AKEngine SHARED ${PROJECT_SOURCE_DIR}/external/glad/src/glad.c)
+  add_library(AKEngine SHARED)
 else()
-  add_library(AKEngine STATIC ${PROJECT_SOURCE_DIR}/external/glad/src/glad.c)
+  add_library(AKEngine STATIC)
 endif()
+### Third-party code built into the engine: no warnings.
+target_sources(AKEngine PRIVATE external/glad/src/glad.c external/stb/StbImpl.cpp)
+set_source_files_properties(external/stb/StbImpl.cpp PROPERTIES
+  COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>")
 add_library(AKImporters STATIC)
-add_executable(Project_AK)
 
 add_subdirectory(src)
 
 target_include_directories(AKEngine PUBLIC ${PROJECT_SOURCE_DIR}/src)
-target_include_directories(AKEngine SYSTEM PUBLIC ${PROJECT_SOURCE_DIR}/external/glad/include)
+target_include_directories(AKEngine SYSTEM PUBLIC
+  ${PROJECT_SOURCE_DIR}/external              # "stb/stb_image.h", "rapidcsv/rapidcsv.h"
+  ${PROJECT_SOURCE_DIR}/external/glad/include)
+target_compile_features(AKEngine PUBLIC cxx_std_20)
 target_link_libraries(AKEngine PUBLIC SDL3::SDL3 SDL3_mixer::SDL3_mixer glm::glm nlohmann_json::nlohmann_json)
 ### Log: AK_ENABLE_LOG is not defined in Release, where the LOG_* macros do nothing (Log.hpp).
 target_compile_definitions(AKEngine PUBLIC $<$<CONFIG:Debug,RelWithDebInfo>:AK_ENABLE_LOG=1>)
@@ -174,26 +164,20 @@ if(ENABLE_DEBUG_UI)
   target_compile_definitions(AKEngine PUBLIC $<$<CONFIG:Debug,RelWithDebInfo>:AK_DEBUG_UI=1>)
 endif()
 target_link_libraries(AKImporters PUBLIC AKEngine)
-target_link_libraries(Project_AK PRIVATE AKImporters AKEngine)
 
-foreach(t AKEngine AKImporters Project_AK)
+foreach(t AKEngine AKImporters)
   ak_setup_target(${t})
 endforeach()
 
 message("-- Libraries linked: SDL3, SDL3_mixer, GLM, nlohmann_json")
 
-### Windows: the Release game is a GUI program, so no console window opens with it. The entry
-### point stays main() (MSVC would look for WinMain). No effect on other systems.
-set_target_properties(Project_AK PROPERTIES WIN32_EXECUTABLE $<CONFIG:Release>)
-if(MSVC)
-  target_link_options(Project_AK PRIVATE $<$<CONFIG:Release>:/ENTRY:mainCRTStartup>)
+### | ------------------------------------------------- |
+### Games
+if(AK_BUILD_EXAMPLE)
+  add_subdirectory(example)
 endif()
-
-### Windows: copy SDL3.dll / SDL3_mixer.dll next to the executable so it runs from there.
-if(WIN32)
-  add_custom_command(TARGET Project_AK POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:Project_AK> $<TARGET_FILE_DIR:Project_AK>
-    COMMAND_EXPAND_LISTS)
+if(AK_BUILD_TEMPLATE)
+  add_subdirectory(template)
 endif()
 
 ### | ------------------------------------------------- |
@@ -204,7 +188,7 @@ if(AK_BUILD_TESTS)
 endif()
 
 ### | ------------------------------------------------- |
-### Source check: every .cpp under src/ and tests/ must be listed by a target.
+### Source check: every .cpp under src/, example/ and tests/ must be listed by a target.
 set(_ak_listed "")
 foreach(t AKEngine AKImporters Project_AK AKTests)
   if(TARGET ${t})
@@ -216,25 +200,16 @@ foreach(t AKEngine AKImporters Project_AK AKTests)
     endforeach()
   endif()
 endforeach()
-file(GLOB_RECURSE _ak_all CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/*.cpp ${PROJECT_SOURCE_DIR}/tests/*.cpp)
+file(GLOB_RECURSE _ak_all CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/src/*.cpp)
+foreach(t EXAMPLE TESTS)
+  if(AK_BUILD_${t})
+    string(TOLOWER ${t} _dir)
+    file(GLOB_RECURSE _more CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/${_dir}/*.cpp)
+    list(APPEND _ak_all ${_more})
+  endif()
+endforeach()
 foreach(f IN LISTS _ak_all)
   if(NOT f IN_LIST _ak_listed)
     message(WARNING "${f} is not in any target: add it to the CMakeLists.txt of its folder.")
   endif()
 endforeach()
-
-### | ------------------------------------------------- |
-## Copy foldets to Debug
-add_custom_command(TARGET Project_AK POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_SOURCE_DIR}/assets
-        $<TARGET_FILE_DIR:Project_AK>/assets
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_SOURCE_DIR}/shaders
-        $<TARGET_FILE_DIR:Project_AK>/shaders
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_SOURCE_DIR}/config
-        $<TARGET_FILE_DIR:Project_AK>/config
-)
-
-### | ------------------------------------------------- |
