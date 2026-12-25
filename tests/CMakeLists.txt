@@ -21,6 +21,8 @@ add_executable(AKTests
   TestCollision.cpp
   TestEvents.cpp
   TestLayers.cpp
+  TestLineWrap.cpp
+  TestLog.cpp
   TestObjectPool.cpp
   TestPath.cpp
   TestPhysics.cpp

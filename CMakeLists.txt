@@ -165,6 +165,8 @@ add_subdirectory(src)
 target_include_directories(AKEngine PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_include_directories(AKEngine SYSTEM PUBLIC ${PROJECT_SOURCE_DIR}/external/glad/include)
 target_link_libraries(AKEngine PUBLIC SDL3::SDL3 SDL3_mixer::SDL3_mixer glm::glm nlohmann_json::nlohmann_json)
+### Log: AK_ENABLE_LOG is not defined in Release, where the LOG_* macros do nothing (Log.hpp).
+target_compile_definitions(AKEngine PUBLIC $<$<CONFIG:Debug,RelWithDebInfo>:AK_ENABLE_LOG=1>)
 ### Debug UI: AK_DEBUG_UI is only defined in Debug / RelWithDebInfo, so in Release
 ### ENG::DebugUI compiles to empty functions and nothing of ImGui is used.
 if(ENABLE_DEBUG_UI)
@@ -179,6 +181,13 @@ foreach(t AKEngine AKImporters Project_AK)
 endforeach()
 
 message("-- Libraries linked: SDL3, SDL3_mixer, GLM, nlohmann_json")
+
+### Windows: the Release game is a GUI program, so no console window opens with it. The entry
+### point stays main() (MSVC would look for WinMain). No effect on other systems.
+set_target_properties(Project_AK PROPERTIES WIN32_EXECUTABLE $<CONFIG:Release>)
+if(MSVC)
+  target_link_options(Project_AK PRIVATE $<$<CONFIG:Release>:/ENTRY:mainCRTStartup>)
+endif()
 
 ### Windows: copy SDL3.dll / SDL3_mixer.dll next to the executable so it runs from there.
 if(WIN32)

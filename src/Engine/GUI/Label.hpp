@@ -7,6 +7,7 @@
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Render/Color/Color.hpp"
 #include "Engine/Text/Font/Font.hpp"
+#include "Engine/Text/LineWrap.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
 #include <string>
@@ -36,6 +37,9 @@ namespace ENG
    * (StartReveal()). The alignment is kept and recomputed whenever the
    * position, size, text, font or offset change, so the order of the setters
    * does not matter. A label never takes clicks.
+   *
+   * A text wider than the label goes out of it, unless SetWrap(true) cuts it in
+   * lines between words. The height is not limited: lines that do not fit go out too.
    *
    * Usage:
    * @code
@@ -109,6 +113,20 @@ namespace ENG
       void SetTextAlign(AlignText position);
 
       /**
+       * @brief Cuts the text in lines that fit in the width of the label. Off by default.
+       *
+       * Recomputed when the size, text, font or offset change. The x of SetOffset()
+       * is left free on both sides. While a reveal runs, each word appears on its
+       * final line.
+       *
+       * @param[in] wrap true to wrap; false only breaks the lines at '\n'.
+       */
+      void SetWrap(bool wrap);
+
+      /// @brief Whether the text is cut to the width of the label.
+      bool IsWrap(void) const;
+
+      /**
        * @brief Shows @p text letter by letter (typewriter effect).
        *
        * The effect advances in Update(). Alignment and measures use the whole
@@ -144,6 +162,12 @@ namespace ENG
 
       /// @brief Position where the text is drawn (computed by OnLayoutChanged()).
       Vector2 m_fontPosition;
+
+      /// @brief Whether the text is cut to the width of the label.
+      bool m_wrap = false;
+
+      /// @brief Lines of the wrapped text; empty without wrap (OnLayoutChanged()).
+      std::vector<TextLine> m_lines;
 
       /// @brief X offset of each line, right / center alignments with several lines (OnLayoutChanged()).
       std::vector<float> m_lineOffsets;

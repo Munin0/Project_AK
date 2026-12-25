@@ -3,16 +3,28 @@
 // | -------------------------------
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <deque>
 #include <mutex>
 #include <source_location>
 #include <string>
 #include <vector>
 // | -------------------------------
+// AK_ENABLE_LOG comes from CMake: Debug and RelWithDebInfo, never Release. Without it the
+// macros write nothing and do not evaluate the message (the code is still compiled, so a
+// variable only used in a message gives no warning); LOG_FATAL still closes the program.
+#if defined(AK_ENABLE_LOG)
 #define LOG_INFO(msg)  ENG::Logger::Get().Log(ENG::LogLevel::INFO,  msg, std::source_location::current())
 #define LOG_DEBUG(msg) ENG::Logger::Get().Log(ENG::LogLevel::DEBUG, msg, std::source_location::current())
 #define LOG_ERROR(msg) ENG::Logger::Get().Log(ENG::LogLevel::ERROR, msg, std::source_location::current())
 #define LOG_FATAL(msg) ENG::Logger::Get().Log(ENG::LogLevel::FATAL, msg, std::source_location::current())
+#else
+#define AK_LOG_DISCARD(level, msg) if (false) ENG::Logger::Get().Log(level, msg)
+#define LOG_INFO(msg)  do { AK_LOG_DISCARD(ENG::LogLevel::INFO,  msg); } while (false)
+#define LOG_DEBUG(msg) do { AK_LOG_DISCARD(ENG::LogLevel::DEBUG, msg); } while (false)
+#define LOG_ERROR(msg) do { AK_LOG_DISCARD(ENG::LogLevel::ERROR, msg); } while (false)
+#define LOG_FATAL(msg) do { AK_LOG_DISCARD(ENG::LogLevel::FATAL, msg); std::abort(); } while (false)
+#endif
 // | -------------------------------
 
 namespace ENG
@@ -56,11 +68,15 @@ namespace ENG
    * of the program), so a reader such as the debug UI console can show them;
    * it asks for the new ones with CopyEntriesSince(). Log() can be called
    * from any thread. Messages are written bare (`LOG_ERROR("Shader not found")`):
-   * the console adds PREFIX itself.
+   * the console adds PREFIX itself. Each one is flushed, so it is seen at once (and not
+   * lost in a crash) also when the output goes to a file or a pipe.
+   *
+   * Release builds have no log: the LOG_* macros do nothing there (see AK_ENABLE_LOG
+   * above), so use them and never Logger::Log() directly.
    *
    * Usage:
    * @code
-   * ENG::Logger::Get().Log(ENG::LogLevel::INFO, "Engine started");
+   * LOG_INFO("Engine started");
    * @endcode
    *
    * @note The class is not copyable or assignable.

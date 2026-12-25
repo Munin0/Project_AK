@@ -3,6 +3,7 @@
 // | -------------------------------
 #include "Engine/Render/Color/Color.hpp"
 #include "Engine/Text/Font/Font.hpp"
+#include "Engine/Text/LineWrap.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
 #include <string>
@@ -123,6 +124,17 @@ namespace ENG
 
       /// @brief Number of lines of a text: its '\n' + 1 (an empty text is one line).
       static int CountLines(const std::string& text);
+
+      /**
+       * @brief Splits a text in lines no wider than @p maxWidth, cutting between words (see WrapText()).
+       *
+       * @param[in] font     Font used to measure the text.
+       * @param[in] text     Text to split; its '\n' are kept as line breaks.
+       * @param[in] fontSize Size to measure with. When 0.0f, the font's own default size is used.
+       * @param[in] maxWidth Width available for each line, same units as the text.
+       * @return The lines (draw them with JoinLines()); empty without a font.
+       */
+      static std::vector<TextLine> WrapLines(const Font* font, const std::string& text, float fontSize, float maxWidth);
 
       /**
        * @brief X offset of each line inside the text block, to align the lines with each other.

@@ -1,6 +1,6 @@
 # Project_AK
 
-**Alpha 0.09e**
+**Alpha 0.09f**
 
 A 2D game engine built from scratch in **C++20**, with **OpenGL 4.6 Core (DSA)** rendering and window, input and audio through **SDL3**.
 
@@ -52,7 +52,7 @@ The main systems are in place. **v1** is closed by the engine features any 2D ga
 - **Widgets** (`GUI/`), living in the scene pool like any object. All derive from `Widget`: one rectangle (click area = what is drawn), states (normal, hover, pressed, focused, disabled), a `WidgetStyle` (colors per state or an atlas texture) and automatic re-layout when they move or resize:
   - `Button`: detects and consumes its own click, runs a callback.
   - `TextBox`: focus, placeholder, caret with ←/→/Home/End, Backspace/Delete by character, Ctrl+A select all, horizontal scroll, max length, submit callback on Enter.
-  - `Label`: text with alignment (kept when it moves or the text changes) and a letter-by-letter reveal (`TextReveal`).
+  - `Label`: text with alignment (kept when it moves or the text changes), word wrap (`SetWrap`) and a letter-by-letter reveal (`TextReveal`).
   - `Checkbox`: box with a check mark and a label, change callback.
   - `Slider`: horizontal, range and step, keeps dragging outside the widget, change callback.
   - `Panel`: owns child widgets (found by name), padding, clips them to its area, hides/disables them with it, and takes the clicks on its empty area.
@@ -67,7 +67,7 @@ The main systems are in place. **v1** is closed by the engine features any 2D ga
 ### Services and utilities
 - **Service locator** (`Services`): `AssetsManager` (images into a GPU `TextureArray` + atlas JSON with animations and tiles), `FontManager`, `ShaderManager`, `ScenesManager`, `MusicManager` and `SFXManager` (SDL3_mixer, pooled overlapping effects, a master volume each kept in the player's `eng.json`), `ClockManager` (delta time clamped to 0.05 s, fixed 1/60 s step with interpolation alpha, total time, FPS, CPU time of the frame; game pause and time scale with a separate real-time clock for the UI; timers and tweens with easing curves), `CSVManager` (rapidcsv; used for dialog texts, one column per language), `WorldSaver`.
 - **Application layer** (`GameLayer`): the only seam between the engine and a game.
-- **Utilities**: `Vector2`, `Log` (`LOG_INFO`/`LOG_DEBUG`/`LOG_ERROR`/`LOG_FATAL`, with an in-memory history), `Path` (everything relative to the executable), interpolation, Bézier.
+- **Utilities**: `Vector2`, `Log` (`LOG_INFO`/`LOG_DEBUG`/`LOG_ERROR`/`LOG_FATAL`, with an in-memory history; Release builds have no log and, on Windows, no console window), `Path` (everything relative to the executable), interpolation, Bézier.
 - **Error policy**: loaders don't throw; a recoverable failure returns `bool`/`std::optional` and is logged where it happens, and only unrecoverable ones (no window, no default shader) are fatal.
 
 ### Debug tools
@@ -92,7 +92,6 @@ The main systems are in place. **v1** is closed by the engine features any 2D ga
 
 Left for **v1**:
 
-- Word wrap in `Label` (today only `\n` by hand).
 - Gamepad support, postponed: the `PollEvent` gamepad queries are still stubs that return `false`; it will be another kind of `InputBinding`.
 
 After v1, in no particular order:

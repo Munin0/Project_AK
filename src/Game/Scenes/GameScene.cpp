@@ -447,6 +447,7 @@ namespace APP
     box->SetColorText(ENG::Color::White);
     box->SetBackgroundColor(ENG::Color(0.05f, 0.05f, 0.1f, 0.85f));
     box->SetOffset({24.0f, 24.0f});
+    box->SetWrap(true);                                  // long lines stay inside the box
     box->SetPosition({DIALOG_MARGIN, screen.y - DIALOG_HEIGHT - DIALOG_MARGIN});
     box->SetTextAlign(ENG::AlignText::TEXT_ALIGN_UPL);   // after SetPosition / SetOffset
     box->SetLayer(LAYER_UI);

@@ -6,6 +6,14 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.09f
+
+`Alpha 0.09f | feature > Label::SetWrap(true): the text is cut in lines between words to fit the width of the label (minus the x of SetOffset on both sides); a word wider than the label is cut by characters. Works with every alignment and with StartReveal (each word appears on its final line), and is recomputed when the size, text or font change. Off by default. Built on ENG::WrapText / JoinLines (LineWrap.hpp, no GL) and TextAPI::WrapLines; tests in TestLineWrap.cpp. The sample dialog box uses it.`
+
+`Alpha 0.09f | change > Release has no log and no console: the LOG_* macros do nothing there (AK_ENABLE_LOG, defined by CMake only in Debug and RelWithDebInfo) and their messages are not in the executable; LOG_FATAL writes nothing but still closes the program. On Windows the Release game is a GUI program (WIN32_EXECUTABLE), so no console window opens.`
+
+`Alpha 0.09f | fix > Logger: INFO and DEBUG messages are flushed one by one, so through a pipe or to a file (runner.sh uses tee) they are seen at once instead of in blocks, and are not lost if the game crashes.`
+
 ## Alpha 0.09e
 
 `Alpha 0.09e | change > assets/ only holds what the sample scenes use (Platformer atlas and map, dialog.csv, CabinItalic); unused images, icons, music, sounds and fonts were removed. Game no longer loads the Cabin and PottaOne fonts, which nothing drew.`

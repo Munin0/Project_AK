@@ -4,6 +4,7 @@
 #include "Engine/Render/Color/Color.hpp"
 #include "Engine/Render/Render.hpp"
 #include "Engine/Text/Font/Font.hpp"
+#include "Engine/Text/LineWrap.hpp"
 #include "Engine/Text/Utf8.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
@@ -151,6 +152,19 @@ namespace ENG
   int TextAPI::CountLines(const std::string& text)
   {
     return 1 + static_cast<int>(std::count(text.begin(), text.end(), '\n'));
+  }
+
+  std::vector<TextLine> TextAPI::WrapLines(const Font* font, const std::string& text, float fontSize, float maxWidth)
+  {
+    if(!font)
+      return {};
+    // Same widths as GetMeasureTextEx(): a glyph missing in the font takes no space.
+    const float scale = fontSize != 0 ? fontSize / font->GetLineHeight() : 1.0f;
+    return WrapText(text, maxWidth, [&](uint32_t c)
+    {
+      const Glyph* g = font->GetGlyphs(static_cast<int>(c));
+      return g ? g->xadvance * scale : 0.0f;
+    });
   }
 
   std::vector<float> TextAPI::GetLineOffsets(const Font* font, const std::string& text, float fontSize, float factor)

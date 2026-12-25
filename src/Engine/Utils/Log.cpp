@@ -99,12 +99,12 @@ namespace ENG
 
   void Logger::PrintInfo(const std::string& ts, const std::string& msg) const
   {
-    std::cout << DIM << "[" << ts << "] " << RESET << CYAN   << "[INFO]  " << RESET << WHITE  << PREFIX << msg << RESET  << "\n";
+    std::cout << DIM << "[" << ts << "] " << RESET << CYAN   << "[INFO]  " << RESET << WHITE  << PREFIX << msg << RESET  << "\n" << std::flush;
   }
 
   void Logger::PrintDebug(const std::string& ts, const std::string& msg, const std::string& file, int line) const 
   {
-    std::cout << DIM << "[" << ts << "] " << RESET << YELLOW << "[DEBUG] " << RESET << WHITE  << PREFIX << msg << DIM    << "  (" << file << ":" << line << ")" << RESET  << "\n";
+    std::cout << DIM << "[" << ts << "] " << RESET << YELLOW << "[DEBUG] " << RESET << WHITE  << PREFIX << msg << DIM    << "  (" << file << ":" << line << ")" << RESET  << "\n" << std::flush;
   }
 
   void Logger::PrintError(const std::string& ts, const std::string& msg, const std::string& file, int line) const
