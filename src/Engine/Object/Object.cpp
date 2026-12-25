@@ -28,6 +28,7 @@
 #include <string>
 #include <sys/stat.h>
 #include <typeindex>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 // | -------------------------------
@@ -304,6 +305,10 @@ namespace ENG
     if(auto* mt = GetComponent<IMaterial>())
       state.m_mtData = IMaterialData{.m_shaderKey = mt->GetKey()};
 
+    // Data that Load() did not know goes back as it came; a registered component wins.
+    if (m_unknownComponents)
+      state.m_components = *m_unknownComponents;
+
     // Game components registered in ComponentSerializers
     for (const ComponentSerializer& serializer : ComponentSerializers::GetAll())
     {
@@ -419,14 +424,22 @@ namespace ENG
     if(state.m_mtData && !state.m_mtData->m_shaderKey.empty())
       AddComponent<IMaterial>(state.m_mtData->m_shaderKey);
 
-    // Game components: each key is handed to its registered serializer.
+    // Game components: each key is handed to its registered serializer. The data of the
+    // others is kept for the next Save().
+    std::unordered_map<std::string, nlohmann::json> unknown;
     for (const auto& [key, j] : state.m_components)
     {
       if (const ComponentSerializer* serializer = ComponentSerializers::Find(key))
         serializer->m_load(*this, j);
       else
-        LOG_ERROR("Object '" + m_name + "': no serializer registered for '" + key + "'");
+      {
+        LOG_ERROR("Object '" + m_name + "': no serializer registered for '" + key + "' (its data is kept as it is)");
+        unknown.emplace(key, j);
+      }
     }
+    m_unknownComponents.reset();   // what a previous Load() left
+    if (!unknown.empty())
+      m_unknownComponents = std::make_shared<const std::unordered_map<std::string, nlohmann::json>>(std::move(unknown));
   }
 
   bool Object::IsNativeComponent(std::type_index type)

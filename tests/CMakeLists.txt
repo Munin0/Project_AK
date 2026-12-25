@@ -27,6 +27,7 @@ add_executable(AKTests
   TestPath.cpp
   TestPhysics.cpp
   TestSave.cpp
+  TestSerializers.cpp
   TestTileMap.cpp
   TestUtf8.cpp
 )

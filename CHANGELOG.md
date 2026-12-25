@@ -6,6 +6,14 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.10b
+
+`Alpha 0.10b | fix > ComponentSerializers: a to_json that throws no longer leaves Object::Save() (it could close the game); it is logged, that component is left out of the save and the others are saved, as loading already did. Tests of the error cases in TestSerializers.cpp (wrong data, unregistered key, repeated key or type).`
+
+`Alpha 0.10b | fix > Object::Load keeps the data of components that nobody registered (a forgotten Register, a save of a newer version of the game) and Object::Save writes it back as it came; before, the next save lost it. The format does not change.`
+
+`Alpha 0.10b | fix > Sample game: the IStats values are int instead of uint8_t, so a value over 255 is loaded as it is (300 became 44). Saves are the same.`
+
 ## Alpha 0.10
 
 `Alpha 0.10 | change > The sample game is out of the engine's folders: src/Game, src/Main, assets, config and shaders/mono.* are now in example/ (src/Game, src/Main, assets, config, shaders). src/ only has the Engine and the Importers. The executable is still build/<Config>/Project_AK.`

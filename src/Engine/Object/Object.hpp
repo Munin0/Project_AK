@@ -11,10 +11,14 @@
 #include "Engine/Component/Component.hpp"
 #include "Engine/Object/ObjectID.hpp"
 // | -------------------------------
+#include "nlohmann/json_fwd.hpp"
+// | -------------------------------
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <type_traits>
 #include <typeindex>
+#include <unordered_map>
 // | -------------------------------
 
 namespace ENG
@@ -658,5 +662,10 @@ namespace ENG
 
       /// @brief Components attached to the object.
       ComponentStorage m_components;
+
+    private:
+      /// @brief Data of the last Load() whose key has no registered serializer: Save() writes
+      ///        it back as it came, so it is not lost. nullptr (almost always) if there is none.
+      std::shared_ptr<const std::unordered_map<std::string, nlohmann::json>> m_unknownComponents;
   };
 }

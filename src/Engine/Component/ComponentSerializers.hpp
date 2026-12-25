@@ -14,6 +14,7 @@
 #include <type_traits>
 #include <typeindex>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 // | -------------------------------
 
@@ -29,7 +30,7 @@ namespace ENG
     /// @brief Component type, to know which components of an object are covered.
     std::type_index m_type = typeid(void);
     /// @brief Writes the component of the object into the json. Returns false if the
-    ///        object does not have that component.
+    ///        object does not have that component, or if its to_json failed (logged).
     std::function<bool(const Object&, nlohmann::json&)> m_save;
     /// @brief Adds (or replaces) the component on the object from the json.
     std::function<void(Object&, const nlohmann::json&)> m_load;
@@ -45,7 +46,7 @@ namespace ENG
    *
    * @code
    * // Game side: the component only needs to_json / from_json.
-   * struct IStats : ENG::IComponent { uint8_t m_hp = 0; ...
+   * struct IStats : ENG::IComponent { int m_hp = 0; ...
    *   NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(IStats, m_hp, ...) };
    *
    * // Once, e.g. in Game::OnInit():
@@ -54,6 +55,12 @@ namespace ENG
    *
    * Requirements of T: derives from IComponent, is default constructible and
    * has nlohmann to_json / from_json.
+   *
+   * A to_json or from_json that throws never reaches the game: the error is logged and
+   * only that component is left out (of the save, or of the loaded object); the others
+   * go on. Data with a key that nobody registered (a forgotten Register(), a save of a
+   * newer version of the game) is logged and kept by the object, which writes it back as
+   * it came the next time it is saved.
    *
    * Components that must never be saved (runtime caches, AI state, handles...)
    * are marked with Ignore<T>(). In Debug builds Object::Save() logs, once per
@@ -95,13 +102,21 @@ namespace ENG
         List().push_back({
           key,
           typeid(T),
-          [](const Object& obj, nlohmann::json& j)
+          [key](const Object& obj, nlohmann::json& j)
           {
             const T* component = obj.GetComponent<T>();
             if (!component)
               return false;
-            j = *component;
-            return true;
+            try
+            {
+              j = *component;
+              return true;
+            }
+            catch (const std::exception& e)
+            {
+              LOG_ERROR("ComponentSerializers: cannot save '" + key + "': " + e.what());
+              return false;
+            }
           },
           [key](Object& obj, const nlohmann::json& j)
           {
