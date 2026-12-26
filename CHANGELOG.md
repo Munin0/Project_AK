@@ -6,6 +6,14 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.11
+
+`Alpha 0.11 | feature > ENG::Bezier is a finished path, open or closed: Bezier::FromPoints(points, closed) makes a smooth curve through all the points (centripetal Catmull-Rom), with GetLength(), GetPoint(distance) and GetDirection(distance) by real distance (constant speed), GetSide(offset, count) for the edges and Draw(width, color). Interpolation has QuadraticTangent and CubicTangent.`
+
+`Alpha 0.11 | feature > ENG::Table (GUI/Table.hpp): columns by share of the width, text and background color per cell, a selected row kept by its id when the rows change, optional sorting by the headers (numbers as numbers). It does not scroll: use as many rows as fit.`
+
+`Alpha 0.11 | feature > ak_setup_game(target [folder]): optional folder where the game has its assets/, shaders/ and config/, for games whose CMakeLists.txt is not next to them.`
+
 ## Alpha 0.10d
 
 `Alpha 0.10d | fix > Windows build: TestTextReveal.cpp includes <ostream>, which MSVC needs to print the string_view of a CHECK.`

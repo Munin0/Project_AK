@@ -143,4 +143,20 @@ namespace ENG
   {
     return LerpThree(start, dest, ctrlPoint1, ctrlPoint2, SmoothStep(factor));
   }
+
+  // | ------------------------------------ Tangents
+  Vector2 QuadraticTangent(const Vector2& start, const Vector2& dest, const Vector2& ctrlPoint, float factor)
+  {
+    const float inverse = 1.0f - factor;
+    return (ctrlPoint - start) * (2.0f * inverse) + (dest - ctrlPoint) * (2.0f * factor);
+  }
+
+  Vector2 CubicTangent(const Vector2& start, const Vector2& dest, const Vector2& ctrlPoint1, const Vector2& ctrlPoint2, float factor)
+  {
+    // A quadratic Bezier of the differences between the points, times 3.
+    const float inverse = 1.0f - factor;
+    return (ctrlPoint1 - start) * (3.0f * inverse * inverse) +
+           (ctrlPoint2 - ctrlPoint1) * (6.0f * inverse * factor) +
+           (dest - ctrlPoint2) * (3.0f * factor * factor);
+  }
 }

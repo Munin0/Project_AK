@@ -1,6 +1,6 @@
 # Project_AK
 
-**Alpha 0.10d**
+**Alpha 0.11**
 
 A 2D game engine built from scratch in **C++20**, with **OpenGL 4.6 Core (DSA)** rendering and window, input and audio through **SDL3**.
 
@@ -55,6 +55,7 @@ The main systems are in place. **v1** is closed by the engine features any 2D ga
   - `Label`: text with alignment (kept when it moves or the text changes), word wrap (`SetWrap`) and a letter-by-letter reveal (`TextReveal`).
   - `Checkbox`: box with a check mark and a label, change callback.
   - `Slider`: horizontal, range and step, keeps dragging outside the widget, change callback.
+  - `Table`: rows and columns with colors per cell, a selected row and optional sorting by the headers.
   - `Panel`: owns child widgets (found by name), padding, clips them to its area, hides/disables them with it, and takes the clicks on its empty area.
 - **Layout**: `Widget::SetAnchor` places a widget against its parent panel or, for screen widgets, against the real window edges (outside the 16:9 canvas too), and keeps it there on every resize.
 - **Overlapping widgets**: the pointer is dispatched top layer first, and only the top widget under the mouse shows hover or gets the click.
@@ -96,7 +97,7 @@ Left for **v1**:
 
 After v1, in no particular order:
 
-- Lights, and curves for tracks and AI paths (`Bezier` and the interpolation functions are the base).
+- Lights, and using the curves (`Bezier`) from Tiled polylines, for collisions and to find the nearest point.
 - Own map, sprite and animation editors; triggers placed as map data.
 - A versioned save format, stable save keys and resource handles.
 - Clipboard and mouse selection in `TextBox`, particles, fonts with more character ranges.
@@ -133,7 +134,7 @@ Project_AK/
 │   │   ├── Component/   # Components, ComponentStorage, ComponentSerializers.
 │   │   ├── Debug/       # Debug UI (Dear ImGui, F1 / F2) and DebugView (what the frame drew).
 │   │   ├── Events/      # EventQueue.
-│   │   ├── GUI/         # Widget (base), Button, Label, TextBox, Checkbox, Slider, Panel, TextReveal.
+│   │   ├── GUI/         # Widget (base), Button, Label, TextBox, Checkbox, Slider, Panel, Table, TextReveal.
 │   │   ├── Inputs/      # PollEvent, InputActions, ActionPrefab, ButtonSet, Mouse.
 │   │   ├── Layer/       # GameLayer, Scene (base interfaces) and SceneTransition.
 │   │   ├── Map/         # MapData, SceneMap, TileMap, CollisionGrid, MapLayerRules.

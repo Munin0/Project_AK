@@ -33,7 +33,14 @@ endfunction()
 ### CMakeLists.txt that calls this) are copied if they exist; none of them is mandatory.
 ###   add_executable(MyGame src/main.cpp)
 ###   ak_setup_game(MyGame)
+### If those folders are somewhere else, their parent folder goes as a second argument:
+###   ak_setup_game(MyGame ${PROJECT_SOURCE_DIR})
 function(ak_setup_game target)
+  set(resources ${CMAKE_CURRENT_SOURCE_DIR})
+  if(ARGC GREATER 1)
+    get_filename_component(resources ${ARGV1} ABSOLUTE)
+  endif()
+
   target_link_libraries(${target} PRIVATE AKEngine)
   ak_setup_target(${target})
 
@@ -56,10 +63,10 @@ function(ak_setup_game target)
     COMMAND ${CMAKE_COMMAND} -E copy_directory
       ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../shaders $<TARGET_FILE_DIR:${target}>/shaders)
   foreach(dir assets shaders config)
-    if(IS_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/${dir})
+    if(IS_DIRECTORY ${resources}/${dir})
       add_custom_command(TARGET ${target} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory
-          ${CMAKE_CURRENT_SOURCE_DIR}/${dir} $<TARGET_FILE_DIR:${target}>/${dir})
+          ${resources}/${dir} $<TARGET_FILE_DIR:${target}>/${dir})
     endif()
   endforeach()
 endfunction()

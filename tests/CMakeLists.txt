@@ -17,6 +17,7 @@ target_include_directories(ak_doctest SYSTEM INTERFACE ${doctest_SOURCE_DIR})
 add_executable(AKTests
   Main.cpp
   TestActions.cpp
+  TestBezier.cpp
   TestCamera.cpp
   TestCollision.cpp
   TestCollisionGrid.cpp
@@ -32,6 +33,7 @@ add_executable(AKTests
   TestPhysics.cpp
   TestSave.cpp
   TestSerializers.cpp
+  TestTable.cpp
   TestTextReveal.cpp
   TestTiledLoader.cpp
   TestTileMap.cpp

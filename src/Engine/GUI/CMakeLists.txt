@@ -6,6 +6,7 @@ target_sources(AKEngine PRIVATE
   Label.cpp
   Panel.cpp
   Slider.cpp
+  Table.cpp
   TextBox.cpp
   TextReveal.cpp
   Widget.cpp
