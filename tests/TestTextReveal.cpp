@@ -3,6 +3,8 @@
 // | -------------------------------
 #include "Engine/GUI/TextReveal.hpp"
 // | -------------------------------
+#include <ostream>   // doctest prints the string_view of a CHECK (MSVC needs it)
+// | -------------------------------
 
 using ENG::TextReveal;
 

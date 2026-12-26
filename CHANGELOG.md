@@ -6,6 +6,10 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.10d
+
+`Alpha 0.10d | fix > Windows build: TestTextReveal.cpp includes <ostream>, which MSVC needs to print the string_view of a CHECK.`
+
 ## Alpha 0.10c
 
 `Alpha 0.10c | feature > Fatal errors are shown to the player in every build type (ENG::CrashReport, Engine/Utils/CrashReport.hpp): LOG_FATAL and the exceptions nobody catches write a report to <UserPath>/crash/crash_<date>_<time>.txt (error, place, last 50 log messages; in Release only the error) and open a window with the error; the program closes when it is accepted. Before, a Release game that could not start closed without a word. CrashReport::GetTexts() sets the texts of the window (the sample game has them in Spanish).`
