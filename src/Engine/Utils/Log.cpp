@@ -1,9 +1,10 @@
 // | -------------------------------
 #include "Log.hpp"
 // | -------------------------------
+#include "Engine/Utils/CrashReport.hpp"
+// | -------------------------------
 #include <algorithm>
 #include <cstdint>
-#include <cstdlib>
 #include <ctime>
 #include <iostream>
 #include <source_location>
@@ -35,24 +36,28 @@ namespace ENG
     const std::string func      = loc.function_name();
     Record(level, timestamp, message, file, line);
 
-    // One message at a time on the console (Record has its own mutex).
-    std::lock_guard lock(m_printMutex);
-    switch (level)
     {
-      case LogLevel::INFO:
-        PrintInfo(timestamp, message);
-        break;
-      case LogLevel::DEBUG:
-        PrintDebug(timestamp, message, file, line);
-        break;
-      case LogLevel::ERROR:
-        PrintError(timestamp, message, file, line);
-        break;
-      case LogLevel::FATAL:
-        PrintFatal(timestamp, message, file, line, func);
-        std::abort();
-        break;
+      // One message at a time on the console (Record has its own mutex).
+      std::lock_guard lock(m_printMutex);
+      switch (level)
+      {
+        case LogLevel::INFO:
+          PrintInfo(timestamp, message);
+          break;
+        case LogLevel::DEBUG:
+          PrintDebug(timestamp, message, file, line);
+          break;
+        case LogLevel::ERROR:
+          PrintError(timestamp, message, file, line);
+          break;
+        case LogLevel::FATAL:
+          PrintFatal(timestamp, message, file, line, func);
+          break;
+      }
     }
+    // Without the mutex: other threads can still log while the window waits.
+    if (level == LogLevel::FATAL)
+      CrashReport::Fatal(message, file + ":" + std::to_string(line) + ", " + func);
   }
 
   void Logger::Record(LogLevel level, const std::string& ts, const std::string& msg, const std::string& file, int line)

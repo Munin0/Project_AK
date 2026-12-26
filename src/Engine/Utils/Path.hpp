@@ -33,6 +33,8 @@ namespace ENG
        * @return Reference to the singleton instance.
        */
       static Path& Get();
+      /// @brief Whether the instance exists. For code that must not create it (CrashReport).
+      static bool IsCreated(void);
       /**
        * @brief Destroys the global Path instance.
        *

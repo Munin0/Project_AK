@@ -2,6 +2,7 @@
 #include "Engine.hpp"
 // | -------------------------------
 #include "Engine/Inputs/ActionPrefab.hpp"
+#include "Engine/Utils/CrashReport.hpp"
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/Config.hpp"
 #include "Engine/Render/Render.hpp"
@@ -23,19 +24,24 @@
 namespace ENG
 {
   Engine::Engine(EngineConfig& config, std::unique_ptr<GameLayer> layer)
-    : m_eConfig(&config), m_game(std::move(layer)) {}
+    : m_eConfig(&config), m_game(std::move(layer))
+  {
+    // From here on every fatal error is shown to the player with the game's title.
+    CrashReport::GetTexts().m_title = config.m_title;
+    CrashReport::InstallTerminateHandler();
+  }
 
   bool Engine::OnInit(void)
   {  
     auto& r = Render::Get();
     if(r.InitWindowSDLContext(*m_eConfig) == 0)
     {
-      LOG_FATAL("SDL InitWindows Context Error :" + static_cast<std::string>(SDL_GetError()));
+      LOG_FATAL("The window could not be created: " + std::string(SDL_GetError()));
       return false;
     }
     if(!r.InitGLContext())
     {
-      LOG_FATAL("OpenGL Context NOT created successfully" + static_cast<std::string>(SDL_GetError()));
+      LOG_FATAL("OpenGL could not be started: " + std::string(SDL_GetError()));
       return false;
     }
     LOG_INFO("SDL InitWindows Context created successfully");
@@ -47,7 +53,7 @@ namespace ENG
     // Init SDL_Mixer
     if(!MIX_Init())
     {
-      LOG_FATAL("SDL_Mixer could not init");
+      LOG_FATAL("The audio could not be started. Check that there is a sound device: " + std::string(SDL_GetError()));
       return false;
     }
     LOG_INFO("SDL_Mixer created successfully");

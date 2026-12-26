@@ -19,7 +19,11 @@ add_executable(AKTests
   TestActions.cpp
   TestCamera.cpp
   TestCollision.cpp
+  TestCollisionGrid.cpp
+  TestCrashReport.cpp
+  TestCSV.cpp
   TestEvents.cpp
+  TestInterpolation.cpp
   TestLayers.cpp
   TestLineWrap.cpp
   TestLog.cpp
@@ -28,10 +32,12 @@ add_executable(AKTests
   TestPhysics.cpp
   TestSave.cpp
   TestSerializers.cpp
+  TestTextReveal.cpp
+  TestTiledLoader.cpp
   TestTileMap.cpp
   TestUtf8.cpp
 )
-target_link_libraries(AKTests PRIVATE AKEngine ak_doctest)
+target_link_libraries(AKTests PRIVATE AKImporters AKEngine ak_doctest)
 ak_setup_target(AKTests)
 # doctest includes <ciso646> under Clang, which libstdc++ 15+ flags with #warning.
 target_compile_options(AKTests PRIVATE $<$<CXX_COMPILER_ID:Clang>:-Wno-\#warnings>)

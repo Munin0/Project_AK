@@ -3,6 +3,7 @@
 #include "Game/Game.hpp"
 // | -------------------------------
 #include "Engine/Engine.hpp"
+#include "Engine/Utils/CrashReport.hpp"
 #include "Engine/Utils/Log.hpp"
 #include "Engine/Utils/Config.hpp"
 // | -------------------------------
@@ -65,6 +66,10 @@ namespace
 
 int main(void)
 {
+  // The window of a fatal error, in the language of the game.
+  auto& crashTexts = ENG::CrashReport::GetTexts();
+  crashTexts.m_intro   = "El juego encontró un error y tiene que cerrarse.";
+  crashTexts.m_savedIn = "Los detalles se guardaron en:";
   // Configurations object: defaults, overwritten by the game's eng.json, then by the player's.
   ENG::EngineConfig config;
   config.m_eFullscreen = false;

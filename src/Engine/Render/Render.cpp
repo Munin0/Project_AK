@@ -46,11 +46,11 @@ namespace ENG
     int amountDisplays=0;
     this->m_displayId = SDL_GetDisplays(&amountDisplays);
     if (!this->m_displayId || amountDisplays <= 0)
-      LOG_FATAL("No displays found: " + std::string(SDL_GetError()));
+      LOG_FATAL("No monitor was found: " + std::string(SDL_GetError()));
     LOG_INFO("Amount of Displays: " + std::to_string(amountDisplays));
     this->m_display = SDL_GetCurrentDisplayMode(this->m_displayId[0]);
     if (!this->m_display)
-      LOG_FATAL("SDL_GetCurrentDisplayMode failed: " + std::string(SDL_GetError()));
+      LOG_FATAL("The mode of the monitor could not be read: " + std::string(SDL_GetError()));
     LOG_INFO("Display size; Width: " +std::to_string(this->m_display->w) + " Height: "+std::to_string(this->m_display->h));
     this->m_fullscreen = eConfig.m_eFullscreen;
     if (eConfig.m_canvasWidth > 0 && eConfig.m_canvasHeight > 0)
@@ -73,7 +73,7 @@ namespace ENG
   {
     if(!gladLoadGLLoader((GLADloadproc)SDL_GL_GetProcAddress))
     {
-      LOG_FATAL("Glad load GLLoader failed");
+      LOG_FATAL("The OpenGL functions could not be loaded. Update the graphics driver.");
       return false;
     }
 
@@ -87,7 +87,7 @@ namespace ENG
   {
     if (!SDL_Init(SDL_INIT_VIDEO))
     {
-      LOG_FATAL("SDL_Init failed: " + std::string(SDL_GetError()));
+      LOG_FATAL("The video system could not be started: " + std::string(SDL_GetError()));
       return false;
     }
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
@@ -106,7 +106,7 @@ namespace ENG
     this->m_window = SDL_CreateWindow(config.m_title.c_str(), config.m_viewWidth, config.m_viewHeight, flags);
     if(!this->m_window)
     {
-      LOG_FATAL("Error creating the window: " + static_cast<std::string>(SDL_GetError()));
+      LOG_FATAL("The window could not be created: " + static_cast<std::string>(SDL_GetError()));
       return false;
     }
     
@@ -119,7 +119,7 @@ namespace ENG
     this->m_glContext = SDL_GL_CreateContext(this->m_window);
     if(!this->m_glContext)
     {
-      LOG_FATAL("  Error creating glContext" );
+      LOG_FATAL("OpenGL 4.6 could not be started. Update the graphics driver; the graphics card may not support it: " + std::string(SDL_GetError()));
       return false;
     }
     SDL_GL_SetSwapInterval(1);

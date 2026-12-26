@@ -1,6 +1,6 @@
 # Project_AK
 
-**Alpha 0.10b**
+**Alpha 0.10c**
 
 A 2D game engine built from scratch in **C++20**, with **OpenGL 4.6 Core (DSA)** rendering and window, input and audio through **SDL3**.
 
@@ -67,7 +67,7 @@ The main systems are in place. **v1** is closed by the engine features any 2D ga
 ### Services and utilities
 - **Service locator** (`Services`): `AssetsManager` (images into a GPU `TextureArray` + atlas JSON with animations and tiles), `FontManager`, `ShaderManager`, `ScenesManager`, `MusicManager` and `SFXManager` (SDL3_mixer, pooled overlapping effects, a master volume each kept in the player's `eng.json`), `ClockManager` (delta time clamped to 0.05 s, fixed 1/60 s step with interpolation alpha, total time, FPS, CPU time of the frame; game pause and time scale with a separate real-time clock for the UI; timers and tweens with easing curves), `CSVManager` (rapidcsv; used for dialog texts, one column per language), `WorldSaver`.
 - **Application layer** (`GameLayer`): the only seam between the engine and a game.
-- **Utilities**: `Vector2`, `Log` (`LOG_INFO`/`LOG_DEBUG`/`LOG_ERROR`/`LOG_FATAL`, with an in-memory history; Release builds have no log and, on Windows, no console window), `Path` (everything relative to the executable), interpolation, Bézier.
+- **Utilities**: `Vector2`, `Log` (`LOG_INFO`/`LOG_DEBUG`/`LOG_ERROR`/`LOG_FATAL`, with an in-memory history; Release builds have no log and, on Windows, no console window), `CrashReport` (a fatal error opens a window with its description and leaves a report in `crash/` in the user folder, in every build type), `Path` (everything relative to the executable), interpolation, Bézier.
 - **Error policy**: loaders don't throw; a recoverable failure returns `bool`/`std::optional` and is logged where it happens, and only unrecoverable ones (no window, no default shader) are fatal.
 
 ### Debug tools
@@ -208,7 +208,7 @@ Or use the script (Linux, macOS, or Git Bash on Windows), which configures if ne
 Notes:
 - **Debug builds use ASan/UBSan** (`ENABLE_SANITIZERS=ON`). They are slower: judge smoothness and performance in Release or RelWithDebInfo.
 - **Debug UI**: F1 / F2 in Debug and RelWithDebInfo; configure with `-DENABLE_DEBUG_UI=OFF` to leave it out.
-- `ak_setup_game()` copies the engine's `shaders/` and the game's `assets/`, `shaders/` and `config/` (those that exist) next to the executable; paths are resolved relative to it. Nothing is written there: the player's files (`eng.json` with window/fullscreen/audio, `input.json`, `imgui.ini`, `saves/`) go to the user folder from `SDL_GetPrefPath("AKEngine", "Project_AK")` (Linux `~/.local/share/AKEngine/Project_AK/`, Windows `%APPDATA%\AKEngine\Project_AK\`). A `portable.txt` next to the executable keeps them in `userdata/` beside it instead.
+- `ak_setup_game()` copies the engine's `shaders/` and the game's `assets/`, `shaders/` and `config/` (those that exist) next to the executable; paths are resolved relative to it. Nothing is written there: the player's files (`eng.json` with window/fullscreen/audio, `input.json`, `imgui.ini`, `saves/`, `crash/`) go to the user folder from `SDL_GetPrefPath("AKEngine", "Project_AK")` (Linux `~/.local/share/AKEngine/Project_AK/`, Windows `%APPDATA%\AKEngine\Project_AK\`). A `portable.txt` next to the executable keeps them in `userdata/` beside it instead.
 - **Tests** (the parts that need no window): `cmake --build build --config Debug --target AKTests`, then `ctest --test-dir build -C Debug --output-on-failure`.
 - Sources are listed explicitly in each folder's `CMakeLists.txt` (no `GLOB`): add a new `.cpp` there; configuring warns about any `.cpp` no target lists.
 - CI (GitHub Actions) builds the game and the tests and runs them on Ubuntu (GCC Debug with sanitizers, Clang Release; warnings as errors) and Windows (MSVC Release).

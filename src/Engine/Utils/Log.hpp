@@ -1,6 +1,8 @@
 // | -------------------------------
 #pragma once
 // | -------------------------------
+#include "Engine/Utils/CrashReport.hpp"
+// | -------------------------------
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -12,7 +14,8 @@
 // | -------------------------------
 // AK_ENABLE_LOG comes from CMake: Debug and RelWithDebInfo, never Release. Without it the
 // macros write nothing and do not evaluate the message (the code is still compiled, so a
-// variable only used in a message gives no warning); LOG_FATAL still closes the program.
+// variable only used in a message gives no warning). LOG_FATAL works in every build type: it
+// shows the error to the player and closes the program (CrashReport.hpp).
 #if defined(AK_ENABLE_LOG)
 #define LOG_INFO(msg)  ENG::Logger::Get().Log(ENG::LogLevel::INFO,  msg, std::source_location::current())
 #define LOG_DEBUG(msg) ENG::Logger::Get().Log(ENG::LogLevel::DEBUG, msg, std::source_location::current())
@@ -23,7 +26,7 @@
 #define LOG_INFO(msg)  do { AK_LOG_DISCARD(ENG::LogLevel::INFO,  msg); } while (false)
 #define LOG_DEBUG(msg) do { AK_LOG_DISCARD(ENG::LogLevel::DEBUG, msg); } while (false)
 #define LOG_ERROR(msg) do { AK_LOG_DISCARD(ENG::LogLevel::ERROR, msg); } while (false)
-#define LOG_FATAL(msg) do { AK_LOG_DISCARD(ENG::LogLevel::FATAL, msg); std::abort(); } while (false)
+#define LOG_FATAL(msg) ENG::CrashReport::Fatal(msg)
 #endif
 // | -------------------------------
 
@@ -37,7 +40,7 @@ namespace ENG
     INFO,   ///< General information about the normal flow of the engine.
     DEBUG,  ///< Diagnostic messages useful during development.
     ERROR,  ///< An error occurred, but the engine keeps running.
-    FATAL   ///< Unrecoverable error. The engine is closed after printing it.
+    FATAL   ///< Unrecoverable error. It is shown to the player and the engine is closed.
   };
   /**
    * @brief One message kept in the Logger history (see Logger::CopyEntriesSince()).
@@ -71,8 +74,9 @@ namespace ENG
    * the console adds PREFIX itself. Each one is flushed, so it is seen at once (and not
    * lost in a crash) also when the output goes to a file or a pipe.
    *
-   * Release builds have no log: the LOG_* macros do nothing there (see AK_ENABLE_LOG
-   * above), so use them and never Logger::Log() directly.
+   * Release builds have no log: the LOG_* macros write nothing there (see AK_ENABLE_LOG
+   * above), so use them and never Logger::Log() directly. LOG_FATAL still shows its message
+   * to the player, so write it for them: what failed and, if possible, what to do.
    *
    * Usage:
    * @code
@@ -106,7 +110,7 @@ namespace ENG
        *                    automatically with the call site; do not pass it
        *                    manually.
        *
-       * @warning A message with LogLevel::FATAL closes the engine.
+       * @warning A message with LogLevel::FATAL closes the engine (CrashReport::Fatal()).
        */
       void Log(LogLevel level, const std::string& message, const std::source_location& loc = std::source_location::current());
 
@@ -181,7 +185,7 @@ namespace ENG
        */
       void PrintError(const std::string& ts, const std::string& msg, const std::string& file, int line) const;
       /**
-       * @brief Prints a FATAL message and closes the engine.
+       * @brief Prints a FATAL message (Log() closes the engine after it).
        *
        * @param[in] ts   Timestamp of the message.
        * @param[in] msg  Text to print.

@@ -162,6 +162,11 @@ namespace ENG
     return *m_instance;
   }
 
+  bool Path::IsCreated(void)
+  {
+    return m_instance != nullptr;
+  }
+
   void Path::Destroy()
   {
     delete m_instance;

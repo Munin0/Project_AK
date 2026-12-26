@@ -128,7 +128,7 @@ namespace ENG
     // Shader
     // Without the default shader nothing can be drawn: nothing to recover.
     if(!Services::Shaders().Load("gl/texture.fs","gl/texture.vs", ShaderManager::DEFAULT_KEY))
-      LOG_FATAL("Batch: default shader (gl/texture) could not be loaded");
+      LOG_FATAL("The default shader (shaders/gl/texture) could not be loaded. Files of the game may be missing: install it again.");
     this->m_shader = Services::Shaders().Get(ShaderManager::DEFAULT_KEY);
     this->m_defaultShader = this->m_shader;
     glUseProgram(this->m_shader->GetProgram());

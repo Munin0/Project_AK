@@ -6,6 +6,14 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.10c
+
+`Alpha 0.10c | feature > Fatal errors are shown to the player in every build type (ENG::CrashReport, Engine/Utils/CrashReport.hpp): LOG_FATAL and the exceptions nobody catches write a report to <UserPath>/crash/crash_<date>_<time>.txt (error, place, last 50 log messages; in Release only the error) and open a window with the error; the program closes when it is accepted. Before, a Release game that could not start closed without a word. CrashReport::GetTexts() sets the texts of the window (the sample game has them in Spanish).`
+
+`Alpha 0.10c | change > The LOG_FATAL messages of the start (window, OpenGL 4.6, audio, default shader) say what the player can do, and are now in the Release executable. The other LOG_* macros still do nothing there.`
+
+`Alpha 0.10c | feature > Tests for TiledLoader, CollisionGrid, TextReveal, Interpolation, CSVManager and CrashReport (76 test cases).`
+
 ## Alpha 0.10b
 
 `Alpha 0.10b | fix > ComponentSerializers: a to_json that throws no longer leaves Object::Save() (it could close the game); it is logged, that component is left out of the save and the others are saved, as loading already did. Tests of the error cases in TestSerializers.cpp (wrong data, unregistered key, repeated key or type).`
