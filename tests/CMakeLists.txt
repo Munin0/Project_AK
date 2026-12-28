@@ -26,6 +26,7 @@ add_executable(AKTests
   TestEvents.cpp
   TestInterpolation.cpp
   TestLayers.cpp
+  TestLight.cpp
   TestLineWrap.cpp
   TestLog.cpp
   TestObjectPool.cpp

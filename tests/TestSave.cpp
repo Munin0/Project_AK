@@ -93,6 +93,8 @@ TEST_CASE("WorldSaver: the native components survive a save to disk")
   box.SetMask(4u);
   crate.AddComponent<ENG::ICircleBox>(8.0f, true);
   crate.AddComponent<ENG::IColor>(0.1f, 0.2f, 0.3f, 0.4f);
+  crate.AddComponent<ENG::ILight>(ENG::Light{.m_position = {3, 4}, .m_radius = 50, .m_color = {1.0f, 0.5f, 0.25f}, .m_intensity = 1.5f,
+                                             .m_falloff = 3, .m_angle = 90, .m_cone = 60, .m_softness = 0.5f, .m_glow = 0.25f}).m_on = false;
 
   // Without a body: it must not get one on load.
   ENG::Object plain("Plain");
@@ -136,6 +138,19 @@ TEST_CASE("WorldSaver: the native components survive a save to disk")
   REQUIRE(circle != nullptr);
   CHECK(circle->GetRadius() == doctest::Approx(8));
   CHECK(circle->IsTrigger());
+
+  const auto* light = copy.GetComponent<ENG::ILight>();
+  REQUIRE(light != nullptr);
+  CHECK_FALSE(light->m_on);
+  CHECK(light->m_light.m_position == ENG::Vector2{3, 4});
+  CHECK(light->m_light.m_radius == doctest::Approx(50));
+  CHECK(light->m_light.m_color == ENG::Color(1.0f, 0.5f, 0.25f));
+  CHECK(light->m_light.m_intensity == doctest::Approx(1.5));
+  CHECK(light->m_light.m_falloff == doctest::Approx(3));
+  CHECK(light->m_light.m_angle == doctest::Approx(90));
+  CHECK(light->m_light.m_cone == doctest::Approx(60));
+  CHECK(light->m_light.m_softness == doctest::Approx(0.5));
+  CHECK(light->m_light.m_glow == doctest::Approx(0.25));
 
   const auto* color = copy.GetComponent<ENG::IColor>();
   REQUIRE(color != nullptr);

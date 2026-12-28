@@ -3,6 +3,7 @@
 // | -------------------------------
 #include "Engine/Object/ObjectPool.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
+#include "Engine/Render/Light/Lighting.hpp"
 // | -------------------------------
 #include <cstdint>
 // | -------------------------------
@@ -119,4 +120,14 @@ namespace ENG
    * @param[in]     maxLayer Layer where the range ends (excluded).
    */
   [[maybe_unused]] void RenderObjects(ObjectPool& pool, Batch& b, uint8_t minLayer, uint8_t maxLayer);
+
+  /**
+   * @brief Adds to @p lighting the ILight of every object of the pool, where it is drawn.
+   *
+   * Hidden objects, the ones whose light is off and the ones of the Screen are skipped.
+   *
+   * @param[in]     pool     Objects with lights.
+   * @param[in,out] lighting Where they are added (it is not cleared).
+   */
+  [[maybe_unused]] void CollectLights(ObjectPool& pool, Lighting& lighting);
 }

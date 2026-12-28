@@ -148,6 +148,19 @@ namespace ENG
        */
       const FrameStats& GetFrameStats() const { return m_lastFrameStats; }
 
+      /**
+       * @brief Sends the current batch to the GPU and draws it.
+       *
+       * The batch does it on its own when it needs to. Only for code with its own
+       * OpenGL calls, that must find on the screen what was drawn before it
+       * (ENG::LightRenderer). Every flush sets again the program, the textures and the
+       * clip, but not the framebuffer nor the blending: leave those as they were.
+       */
+      void Flush();
+
+      /// @brief Adds to the FrameStats a draw call made without the batch.
+      void CountDrawCall(void) { ++m_frameStats.m_drawCalls; }
+
     public:
       // Internal drawing API, normally used through Drawer and the Object classes.
 
@@ -384,11 +397,6 @@ namespace ENG
       /// @brief Index of the next free texture slot. Starts at 1, because
       ///        slot 0 is the white texture.
       uint32_t m_textureSlotIndex = 1;
-
-      /**
-       * @brief Sends the current batch to the GPU and draws it.
-       */
-      void Flush();
 
       /**
        * @brief Resets the batch so new geometry can be added.

@@ -1,6 +1,6 @@
 # Project_AK
 
-**Alpha 0.12**
+**Alpha 0.13**
 
 A 2D game engine built from scratch in **C++20**, with **OpenGL 4.6 Core (DSA)** rendering and window, input and audio through **SDL3**.
 
@@ -19,6 +19,7 @@ The main systems are in place. **v1** is closed by the engine features any 2D ga
 - **World and screen space** (`RenderSpace`): each object is drawn either with the camera (`World`) or fixed on screen (`Screen`: HUD, menus), in the same scene.
 - **UI canvas**: `Screen` objects are laid out on a fixed reference resolution (`"canvas"` in `config/eng.json`, 1920x1080 by default) that is scaled uniformly and centered in the window, so the UI keeps its place when the window is resized or leaves fullscreen. The world camera follows the real window size.
 - **Clipping**: `Batch::PushClipRect`/`PopClipRect` (a stack of `glScissor` rectangles in world or canvas units), used by UI panels.
+- **2D lights** (`Lighting`, `Light`, `ILight`): an ambient color plus round lights and cones, with a glow that is seen over black. A scene lights its world before drawing the UI; an object can carry its own light, saved with it. No shadows yet.
 - **Offscreen game view**: `Render::SetGameView` draws the frame into a texture instead of the window; cameras, canvas, clipping and the mouse follow the view, so scenes don't change (used by the debug UI editor mode).
 - **Camera** (`Camera2D`): position, zoom, rotation, `ScreenToWorld`, `Follow` with a dead zone (`SetDeadZone`) and limits (`SetClamp`, usually `SceneMap::GetBounds()`). A scene has a main camera and can switch to others.
 - **Text**: fonts baked with `stb_truetype` (`BakerFont`) and drawn through the batcher by `TextAPI`. Text is **UTF-8** (accents, ñ, ¿¡), decoded to codepoints (`Text/Utf8.hpp`), with several lines (`\n`) in drawing, measuring and widget alignment.
@@ -83,7 +84,7 @@ The main systems are in place. **v1** is closed by the engine features any 2D ga
 
 ### Sample game (`example/`)
 - **MainMenu**: title, name `TextBox`, "Jugar", "Opciones" and "Salir" buttons; an options panel (fullscreen checkbox, music and effects volume sliders, key rebinding) and a version label anchored to the window corner.
-- **GameScene**: a side-view platformer on an orthogonal Tiled map: run and jump (`System_Platformer`), crates to push, coins (triggers and events), a camera with a dead zone and limits, a dialog box (E) fed from `example/assets/Dialogs/dialog.csv`, pause (P) and slow motion (T).
+- **GameScene**: a side-view platformer on an orthogonal Tiled map: run and jump (`System_Platformer`), crates to push, coins (triggers and events), a camera with a dead zone and limits, a dialog box (E) fed from `example/assets/Dialogs/dialog.csv`, pause (P), slow motion (T) and day / night (L), with a torch and coins that shine.
 - **TopDownScene**: test of the draw order by Y; it is opened from the debug UI (F1, Scene panel).
 - `example/assets/` only holds what these scenes use.
 
@@ -97,7 +98,7 @@ Left for **v1**:
 
 After v1, in no particular order:
 
-- Lights, and using the curves (`Bezier`) from Tiled polylines, for collisions and to find the nearest point.
+- Shadows of the 2D lights, and using the curves (`Bezier`) from Tiled polylines, for collisions and to find the nearest point.
 - Own map, sprite and animation editors; triggers placed as map data.
 - A versioned save format, stable save keys and resource handles.
 - Clipboard and mouse selection in `TextBox`, particles, fonts with more character ranges.
@@ -140,7 +141,7 @@ Project_AK/
 │   │   ├── Map/         # MapData, SceneMap, TileMap, CollisionGrid, MapLayerRules.
 │   │   ├── Object/      # Object, ObjectPool, PoolSystems.
 │   │   ├── Physics/     # PhysicsWorld, its events and collision functions.
-│   │   ├── Render/      # Render, Batch, Camera2D, shaders, images, atlases, layers, RenderLayers.
+│   │   ├── Render/      # Render, Batch, Camera2D, shaders, images, atlases, layers, RenderLayers, lights.
 │   │   ├── Services/    # Service locator, managers, timers and WorldSaver.
 │   │   ├── Text/        # Font, BakerFont (font baking), TextAPI, line wrap, UTF-8 helpers.
 │   │   └── Utils/       # Vector2, Log, Path, Config, easing, interpolation, Bézier.

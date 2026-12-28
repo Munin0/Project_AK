@@ -33,6 +33,7 @@ namespace APP
     inline constexpr const char* FULLSCREEN = ENG::ActionName::FULLSCREEN;
     // Only this game
     inline constexpr const char* SLOW_MO    = "slow_motion";
+    inline constexpr const char* NIGHT      = "night";
     inline constexpr const char* BACK       = "back";
     inline constexpr const char* QUIT       = "quit";
   }
@@ -45,6 +46,7 @@ namespace APP
   {
     using B = ENG::InputBinding;
     a.Define(Action::SLOW_MO, {B::Key(SDL_SCANCODE_T)},         "Slow motion", false);
+    a.Define(Action::NIGHT, {B::Key(SDL_SCANCODE_L)},           "Day / night", false);
     a.Define(Action::BACK,    {B::Key(SDL_SCANCODE_BACKSPACE)}, "Back",        false);
     a.Define(Action::QUIT,    {B::Key(SDL_SCANCODE_ESCAPE)},    "Quit",        false);
   }

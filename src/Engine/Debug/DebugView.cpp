@@ -17,6 +17,8 @@ namespace ENG::DebugView
     bool                  s_enabled = false;   ///< The debug UI is shown (layers are hidden only then).
     std::vector<MapNote>  s_maps;           ///< Maps drawn this frame.
     std::vector<ClipNote> s_clips;          ///< Clip rectangles applied this frame.
+    std::vector<LightingNote> s_lightings;  ///< Lights rendered this frame.
+    bool                  s_lightingOff = false;   ///< The debug UI has turned them off.
     std::vector<Camera2D*> s_cameras;       ///< Live cameras (AddCamera / RemoveCamera).
   }
 
@@ -58,10 +60,31 @@ namespace ENG::DebugView
       s_clips.push_back({x, y, w, h});
   }
 
+  void NoteLighting(const Lighting* lighting, const Camera2D* camera)
+  {
+    s_lightings.push_back({lighting, camera});
+  }
+
+  const std::vector<LightingNote>& GetLightings(void)
+  {
+    return s_lightings;
+  }
+
+  bool IsLightingOff(void)
+  {
+    return s_enabled && s_lightingOff;
+  }
+
+  void SetLightingOff(bool off)
+  {
+    s_lightingOff = off;
+  }
+
   void BeginFrame(void)
   {
     s_maps.clear();
     s_clips.clear();
+    s_lightings.clear();
   }
 
   const std::vector<MapNote>& GetMaps(void)

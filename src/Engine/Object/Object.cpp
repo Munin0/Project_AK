@@ -301,6 +301,16 @@ namespace ENG
     if(auto* cc = GetComponent<ICircleBox>())
       state.m_ccData = ICircleBoxData{.m_radius = cc->GetRadius(), .m_isTrigger = cc->IsTrigger()};
 
+    // ILight
+    if(auto* li = GetComponent<ILight>())
+    {
+      const Light& l = li->m_light;
+      state.m_liData = ILightData{.m_x = l.m_position.x, .m_y = l.m_position.y, .m_angle = l.m_angle, .m_radius = l.m_radius,
+                                  .m_r = l.m_color.m_r, .m_g = l.m_color.m_g, .m_b = l.m_color.m_b, .m_intensity = l.m_intensity,
+                                  .m_falloff = l.m_falloff, .m_cone = l.m_cone, .m_softness = l.m_softness, .m_glow = l.m_glow,
+                                  .m_on = li->m_on};
+    }
+
     // IMaterial (the shader is stored by key)
     if(auto* mt = GetComponent<IMaterial>())
       state.m_mtData = IMaterialData{.m_shaderKey = mt->GetKey()};
@@ -421,6 +431,15 @@ namespace ENG
       cc.Update(t.m_position);
     }
 
+    if(state.m_liData)
+    {
+      const ILightData& l = *state.m_liData;
+      auto& li = AddComponent<ILight>(Light{.m_position = {l.m_x, l.m_y}, .m_radius = l.m_radius, .m_color = {l.m_r, l.m_g, l.m_b},
+                                            .m_intensity = l.m_intensity, .m_falloff = l.m_falloff, .m_angle = l.m_angle,
+                                            .m_cone = l.m_cone, .m_softness = l.m_softness, .m_glow = l.m_glow});
+      li.m_on = l.m_on;
+    }
+
     if(state.m_mtData && !state.m_mtData->m_shaderKey.empty())
       AddComponent<IMaterial>(state.m_mtData->m_shaderKey);
 
@@ -447,7 +466,8 @@ namespace ENG
     // Components the engine saves by itself in Save() / Load().
     static const std::type_index natives[] = {
       typeid(ISprite), typeid(IAnimator), typeid(IColor), typeid(IBoundingBox),
-      typeid(ICircleBox), typeid(IText), typeid(IMaterial), typeid(IRigidBody)};
+      typeid(ICircleBox), typeid(IText), typeid(IMaterial), typeid(IRigidBody),
+      typeid(ILight)};
     for (const std::type_index& native : natives)
       if (type == native)
         return true;

@@ -9,6 +9,7 @@
     { "name": "interact",    "label": "Interactuar",  "keys": ["Key:E"] },
     { "name": "pause",       "label": "Pausa",        "keys": ["Key:P"] },
     { "name": "slow_motion", "label": "Cámara lenta", "keys": ["Key:T"] },
+    { "name": "night",       "label": "Día / noche",  "keys": ["Key:L"] },
     { "name": "fullscreen",  "label": "Pantalla completa", "keys": ["Key:F10"] },
     { "name": "back",        "label": "Volver al menú",    "keys": ["Key:Backspace"] },
     { "name": "quit",        "label": "Salir",             "keys": ["Key:Escape"] }

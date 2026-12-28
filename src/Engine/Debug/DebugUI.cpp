@@ -29,6 +29,7 @@
 #include "Engine/Render/Image/SpriteTransform.hpp"
 #include "Engine/Render/Shaders/Shader.hpp"
 #include "Engine/Render/Layers.hpp"
+#include "Engine/Render/Light/Lighting.hpp"
 #include "Engine/Render/Render.hpp"
 #include "Engine/Render/RenderSpace.hpp"
 #include "Engine/Services/ClockManager.hpp"
@@ -857,6 +858,20 @@ namespace ENG
       if (ImGui::ColorEdit4("Color", rgba))
         color->ChangeColor(rgba[0], rgba[1], rgba[2], rgba[3]);
     }
+    if (auto* component = obj->GetComponent<ILight>(); component && Section("ILight"))
+    {
+      Light& light = component->m_light;
+      ImGui::Checkbox("On", &component->m_on);
+      ImGui::ColorEdit3("Light color", &light.m_color.m_r);
+      ImGui::DragFloat2("Offset", &light.m_position.x, 1.0f, 0.0f, 0.0f, "%.1f");
+      ImGui::DragFloat("Radius", &light.m_radius, 1.0f, 0.0f, 100000.0f, "%.0f");
+      ImGui::SliderFloat("Intensity", &light.m_intensity, 0.0f, 4.0f, "%.2f");
+      ImGui::SliderFloat("Falloff", &light.m_falloff, 0.1f, 8.0f, "%.2f");
+      ImGui::SliderFloat("Light angle", &light.m_angle, -180.0f, 180.0f, "%.0f deg");
+      ImGui::SliderFloat("Cone", &light.m_cone, 1.0f, 360.0f, "%.0f deg");
+      ImGui::SliderFloat("Softness", &light.m_softness, 0.0f, 1.0f, "%.2f");
+      ImGui::SliderFloat("Glow", &light.m_glow, 0.0f, 1.0f, "%.2f");
+    }
     if (auto* sprite = obj->GetComponent<ISprite>(); sprite && Section("ISprite"))
     {
       ImGui::Text("Texture: %s", sprite->GetKeyName().c_str());
@@ -1133,10 +1148,23 @@ namespace ENG
     if (ImGui::IsItemHovered())
       ImGui::SetTooltip("View rectangle (blue), dead zone (yellow) and clamp (orange) of every\n"
                         "camera; the one selected below is drawn thicker.");
+    changed |= ImGui::Checkbox("Lights", &m_drawLights);
+    ImGui::SameLine(180.0f);
+    bool lit = !DebugView::IsLightingOff();
+    if (ImGui::Checkbox("Lighting", &lit))
+      DebugView::SetLightingOff(!lit);
+    if (ImGui::IsItemHovered())
+      ImGui::SetTooltip("Off: the scene as it is drawn, without its ambient light nor its lights.");
     if (changed)
       ImGui::MarkIniSettingsDirty();
     ImGui::TextDisabled("Maps this frame: %zu   clips: %zu", DebugView::GetMaps().size(),
                         DebugView::GetClipRects().size());
+    for (const DebugView::LightingNote& note : DebugView::GetLightings())
+    {
+      const Color& ambient = note.m_lighting->GetAmbient();
+      ImGui::TextDisabled("Lights: %zu   ambient: %.2f, %.2f, %.2f", note.m_lighting->GetLights().size(), ambient.m_r,
+                          ambient.m_g, ambient.m_b);
+    }
 
     ImGui::SeparatorText("Cameras");
     DrawCamerasSection();
@@ -1377,6 +1405,31 @@ namespace ENG
         const ImVec2 min{origin.x + c.m_x * sx, origin.y + (pixels.y - static_cast<float>(c.m_y + c.m_h)) * sy};
         const ImVec2 max{origin.x + (c.m_x + c.m_w) * sx, origin.y + (pixels.y - static_cast<float>(c.m_y)) * sy};
         list->AddRect(min, max, IM_COL32(255, 120, 255, 230), 0.0f, 0, 2.0f);
+      }
+    }
+
+    if (m_drawLights)
+    {
+      for (const DebugView::LightingNote& note : DebugView::GetLightings())
+      {
+        const glm::mat4 viewProj = SpaceViewProj(note.m_camera ? RenderSpace::World : RenderSpace::Screen, note.m_camera);
+        for (const Light& light : note.m_lighting->GetLights())
+        {
+          // The circle, or the slice of it that the cone opens.
+          constexpr int       PIECES = 32;
+          std::vector<ImVec2> points;
+          const bool          cone = light.m_cone < 360.0f;
+          if (cone)
+            points.push_back(Project(viewProj, light.m_position.x, light.m_position.y));
+          for (int i = 0; i <= PIECES; ++i)
+          {
+            const float angle = glm::radians(light.m_angle + light.m_cone * (static_cast<float>(i) / PIECES - 0.5f));
+            points.push_back(Project(viewProj, light.m_position.x + std::cos(angle) * light.m_radius,
+                                     light.m_position.y + std::sin(angle) * light.m_radius));
+          }
+          list->AddPolyline(points.data(), static_cast<int>(points.size()), IM_COL32(255, 230, 120, 200),
+                            cone ? ImDrawFlags_Closed : ImDrawFlags_None, 1.0f);
+        }
       }
     }
 
@@ -1931,6 +1984,7 @@ namespace ENG
       else if (std::sscanf(line, "GameFit=%d", &i) == 1)     ui->m_gameFitCanvas   = i != 0;
       else if (std::sscanf(line, "GameMatch=%d", &i) == 1)   ui->m_gameMatchPanel  = i != 0;
       else if (std::sscanf(line, "DrawCameras=%d", &i) == 1) ui->m_drawCameras     = i != 0;
+      else if (std::sscanf(line, "DrawLights=%d", &i) == 1)  ui->m_drawLights      = i != 0;
       else if (std::sscanf(line, "DrawGrid=%d", &i) == 1)    ui->m_drawGrid        = i != 0;
       else if (std::sscanf(line, "DrawBoxes=%d", &i) == 1)   ui->m_drawBoxes       = i != 0;
       else if (std::sscanf(line, "DrawWidgets=%d", &i) == 1) ui->m_drawWidgets     = i != 0;
@@ -1955,6 +2009,7 @@ namespace ENG
       buf->appendf("Resources=%d\n", ui->m_showResources ? 1 : 0);
       buf->appendf("GameFit=%d\n", ui->m_gameFitCanvas ? 1 : 0);
       buf->appendf("GameMatch=%d\n", ui->m_gameMatchPanel ? 1 : 0);
+      buf->appendf("DrawLights=%d\n", ui->m_drawLights ? 1 : 0);
       buf->appendf("DrawCameras=%d\n", ui->m_drawCameras ? 1 : 0);
       buf->appendf("DrawGrid=%d\n", ui->m_drawGrid ? 1 : 0);
       buf->appendf("DrawBoxes=%d\n", ui->m_drawBoxes ? 1 : 0);

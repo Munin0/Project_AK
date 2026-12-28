@@ -286,6 +286,7 @@ namespace ENG
       bool  m_drawWidgets     = false;    ///< Overlay: rectangles of the widgets.
       bool  m_drawSelected    = true;     ///< Overlay: outline of the selected object.
       bool  m_drawClips       = false;    ///< Overlay: clip rectangles (Panel scissors).
+      bool  m_drawLights      = false;    ///< Overlay: radius and cone of every light.
       bool  m_drawCameras     = false;    ///< Overlay: view rectangle, dead zone and clamp of every camera.
       bool  m_logInfo         = true;     ///< Console shows INFO.
       bool  m_logDebug        = true;     ///< Console shows DEBUG.

@@ -180,6 +180,26 @@ namespace ENG
   };
 
   /**
+   * @brief Serializable data of an ILight component.
+   */
+  struct ILightData
+  {
+    /// @brief Place and angle against the object.
+    float m_x = 0.0f, m_y = 0.0f, m_angle = 0.0f;
+    float m_radius = 100.0f;
+    float m_r = 1.0f, m_g = 1.0f, m_b = 1.0f;
+    float m_intensity = 1.0f;
+    float m_falloff = 2.0f;
+    float m_cone = 360.0f;
+    float m_softness = 0.3f;
+    float m_glow = 0.0f;
+    bool  m_on = true;
+    /// @brief Enables JSON conversion of all the members.
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(ILightData, m_x, m_y, m_angle, m_radius, m_r, m_g, m_b, m_intensity,
+                                                m_falloff, m_cone, m_softness, m_glow, m_on)
+  };
+
+  /**
    * @brief Serializable material data of an object (its shader, by key).
    */
   struct IMaterialData
@@ -241,6 +261,8 @@ namespace ENG
     std::optional<ITextData>        m_txData;
     /// @brief Circle collider data, if the object has an ICircleBox.
     std::optional<ICircleBoxData>   m_ccData;
+    /// @brief Light data, if the object has an ILight.
+    std::optional<ILightData>       m_liData;
     /// @brief Material data, if the object has an IMaterial.
     std::optional<IMaterialData>    m_mtData;
     /// @brief Game components registered in ComponentSerializers, by key.

@@ -26,6 +26,8 @@ namespace APP
     // Trigger: detected by the physics, never pushes. No IRigidBody needed.
     AddComponent<ENG::IBoundingBox>(ENG::Vector2{SIZE, SIZE}, true);
     SetLayer(LAYER_WORLD);
+    // It shines by night (GameScene turns the lights on).
+    AddComponent<ENG::ILight>(ENG::Light{.m_position = {SIZE * 0.5f, SIZE * 0.5f}, .m_radius = 45.0f, .m_color = COIN_COLOR, .m_glow = 0.35f});
   }
 
   void Coin::OnStart(void)

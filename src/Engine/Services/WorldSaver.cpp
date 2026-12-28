@@ -82,6 +82,8 @@ namespace ENG
         j["text"] = *obj.m_txData;
       if(obj.m_ccData)
         j["circle"] = *obj.m_ccData;
+      if(obj.m_liData)
+        j["light"] = *obj.m_liData;
       if(obj.m_mtData)
         j["mat"] = *obj.m_mtData;
       // Game components (ComponentSerializers), each under its own key.
@@ -137,6 +139,9 @@ namespace ENG
 
         if(item.contains("circle"))
           objState.m_ccData = item.at("circle").get<ICircleBoxData>();
+
+        if(item.contains("light"))
+          objState.m_liData = item.at("light").get<ILightData>();
 
         if(item.contains("mat"))
           objState.m_mtData = item.at("mat").get<IMaterialData>();

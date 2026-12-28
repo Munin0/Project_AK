@@ -10,6 +10,7 @@
 #include "Engine/Object/ObjectPool.hpp"
 #include "Engine/Physics/PhysicsSystem.hpp"
 #include "Engine/Render/Batching/Batch.hpp"
+#include "Engine/Render/Light/Lighting.hpp"
 #include "Engine/Services/TimerManager.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | ------------------------------------ |
@@ -34,6 +35,7 @@ namespace APP
    * - E: start the test dialog / advance it (the player does not move while it is open).
    * - P: pause / resume (game time stops; the "PAUSA" label keeps pulsing in real time).
    * - T: bullet time: slow motion for 2 real seconds (tweens of the time scale + a timer).
+   * - L: day / night. By night the player has a torch and the coins shine (ENG::Lighting).
    * - Coins (map objects of type "Coin"): trigger boxes, touch them to pick them up.
    * - Crates next to the spawn: Dynamic bodies the player pushes (the heavy one, slower).
    * - Backspace: back to the main menu.
@@ -94,6 +96,9 @@ namespace APP
       /// @brief Slow motion for a while: tweens the time scale down, a timer brings it back.
       void StartBulletTime();
 
+      /// @brief The night falls, or the day comes, little by little.
+      void SetNight(bool night);
+
       /// @brief Tweens the time scale to @p target in real time (replaces the running one).
       void TweenTimeScale(float target, float duration);
       /**
@@ -135,6 +140,12 @@ namespace APP
       ENG::Subscription               m_onAllCoins;    ///< Reacts to AllCoinsCollected.
       /// @brief Logs when the player starts touching a crate (CollisionEnter demo).
       ENG::Subscription               m_onCollision;
+
+      // | Lights demo
+      ENG::Lighting                   m_lighting;
+      bool                            m_night     = false;
+      float                           m_darkness  = 0.0f;   ///< 0 = day, 1 = night.
+      ENG::TimerID                    m_nightfall = ENG::NULL_TIMER;
 
       // | Time demo (pause / bullet time)
       ENG::ObjectID                   m_pauseLabelId = ENG::NULL_ID;

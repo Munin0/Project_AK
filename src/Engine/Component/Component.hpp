@@ -4,6 +4,7 @@
 #include "Engine/Render/Image/AtlasData.hpp"
 #include "Engine/Render/Image/Image.hpp"
 #include "Engine/Render/Color/Color.hpp"
+#include "Engine/Render/Light/Light.hpp"
 #include "Engine/Render/Shaders/Shader.hpp"
 #include "Engine/Text/Font/Font.hpp"
 #include "Engine/Utils/RawGeometry.hpp"
@@ -301,6 +302,22 @@ namespace ENG
 
   /// IMaterial, this class storage one shader.
   /// Automatically draw the shader if have one.
+  /**
+   * @brief A light that goes with the object (see CollectLights() in PoolSystems.hpp).
+   *
+   * m_light.m_position is from the position of the object, and m_light.m_angle is added
+   * to its angle.
+   */
+  class ILight : public IComponent
+  {
+    public:
+      explicit ILight(const Light& light = {}) : m_light(light) {}
+      ~ILight() override {}
+
+    public:
+      Light m_light;
+      bool  m_on = true;   ///< Whether it lights.
+  };
   class IMaterial : public IComponent
   {
     public:

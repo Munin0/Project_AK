@@ -8,6 +8,7 @@
 namespace ENG
 {
   class Camera2D;
+  class Lighting;
   class SceneMap;
 
   /**
@@ -34,6 +35,13 @@ namespace ENG
     {
       const SceneMap* m_map    = nullptr;   ///< Map drawn (SceneMap::Render()).
       const Camera2D* m_camera = nullptr;   ///< Its camera (nullptr: canvas units).
+    };
+
+    /// @brief A Lighting rendered this frame and its camera.
+    struct LightingNote
+    {
+      const Lighting* m_lighting = nullptr;   ///< The lights (Lighting::Render()).
+      const Camera2D* m_camera   = nullptr;   ///< Its camera (nullptr: canvas units).
     };
 
     /// @brief A glScissor applied this frame, in framebuffer pixels (GL: origin bottom-left).
@@ -94,6 +102,16 @@ namespace ENG
      */
     void NoteClipRect(int x, int y, int w, int h);
 
+    /// @brief Notes a Lighting rendered this frame (called by Lighting::Render()).
+    void NoteLighting(const Lighting* lighting, const Camera2D* camera);
+
+    /// @brief Lightings rendered this frame.
+    const std::vector<LightingNote>& GetLightings(void);
+
+    /// @brief Whether the debug UI has turned the lights off, to see the scene as it is drawn (only while it is shown).
+    bool IsLightingOff(void);
+    void SetLightingOff(bool off);
+
     /// @brief Clears the notes of the previous frame (DebugUI::BeginFrame()).
     void BeginFrame(void);
 
@@ -129,6 +147,9 @@ namespace ENG
     inline void SetEnabled(bool) {}
     inline void NoteMap(const SceneMap*, const Camera2D*) {}
     inline void NoteClipRect(int, int, int, int) {}
+    inline void NoteLighting(const Lighting*, const Camera2D*) {}
+    inline constexpr bool IsLightingOff(void) { return false; }
+    inline void SetLightingOff(bool) {}
     inline void BeginFrame(void) {}
     inline void AddCamera(Camera2D*) {}
     inline void RemoveCamera(const Camera2D*) {}

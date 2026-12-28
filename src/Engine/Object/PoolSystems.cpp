@@ -1,6 +1,7 @@
 // | -------------------------------
 #include "PoolSystems.hpp"
 // | -------------------------------
+#include "Engine/Component/Component.hpp"
 #include "Engine/Debug/DebugView.hpp"
 #include "Engine/Inputs/Mouse.hpp"
 #include "Engine/Inputs/PollEvent.hpp"
@@ -10,6 +11,7 @@
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Render/Batching/RenderEntry.hpp"
 #include "Engine/Render/Camera/Camera2D.hpp"
+#include "Engine/Render/Light/Lighting.hpp"
 #include "Engine/Render/Render.hpp"
 #include "Engine/Render/RenderSpace.hpp"
 #include "Engine/Services/ClockManager.hpp"
@@ -107,5 +109,22 @@ namespace ENG
   void RenderObjects(ObjectPool& pool, Batch& b, uint8_t minLayer, uint8_t maxLayer)
   {
     DrawRange(pool, b, minLayer, maxLayer, false);
+  }
+
+  void CollectLights(ObjectPool& pool, Lighting& lighting)
+  {
+    for (ObjectID id : pool.GetAllIDs())
+    {
+      const Object* obj = pool.Get(id);
+      if (!obj || !obj->IsVisible() || obj->GetRenderSpace() != RenderSpace::World)
+        continue;
+      const auto* component = obj->GetComponent<ILight>();
+      if (!component || !component->m_on)
+        continue;
+      Light light = component->m_light;
+      light.m_position += obj->GetRenderPosition();
+      light.m_angle    += obj->GetRenderAngle();
+      lighting.Add(light);
+    }
   }
 }

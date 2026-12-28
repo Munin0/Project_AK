@@ -6,6 +6,18 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.13
+
+`Alpha 0.13 | feature > 2D lights (Render/Light/): ENG::Light is a round light or a cone (color, radius, intensity, falloff, glow). A scene owns an ENG::Lighting with its ambient color and its lights, and Render() lights what is already drawn, so the UI drawn after it is not darkened. GetLightAt(point) tells the game how much light there is. There are no shadows yet.`
+
+`Alpha 0.13 | feature > ENG::ILight: a light that goes with an object, saved with it, and ENG::CollectLights(pool, lighting) to add them all.`
+
+`Alpha 0.13 | feature > ENG::LightRenderer (owned by Render): a half-resolution light map, created with the first light, so a game without lights does not pay for it. New shaders gl/light and gl/lightmap.`
+
+`Alpha 0.13 | change > Batch::Flush() is public and Render::BindTarget() is new, for code that makes its own OpenGL calls in the middle of a frame.`
+
+`Alpha 0.13 | feature > Debug UI: overlay with the outline of the lights, a switch to see the scene without them, and ILight in the Inspector. Sample game: day / night (L) in GameScene.`
+
 ## Alpha 0.12
 
 `Alpha 0.12 | feature > ENG::Tooltip (GUI/Tooltip.hpp): a box with the help text of the widget under the mouse, once it has been over it for a while, moving or not (SetDelay, 1 s of real time by default). One in the pool of the scene is enough for all its widgets, the children of panels and the disabled ones included. It wraps the text (SetMaxWidth), always fits in the window, never takes the pointer and closes when the mouse leaves the widget or a button is pressed. SetEnabled(false) turns it off.`

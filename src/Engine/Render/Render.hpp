@@ -3,6 +3,7 @@
 // | -------------------------------
 #include "Engine/Render/Batching/Batch.hpp"
 #include "Engine/Render/Color/Color.hpp"
+#include "Engine/Render/Light/LightRenderer.hpp"
 #include "Engine/Utils/Config.hpp"
 #include "Engine/Utils/RawGeometry.hpp"
 #include "Engine/Utils/Vector2.hpp"
@@ -105,6 +106,13 @@ namespace ENG
        * @brief Presents the rendered frame on the window.
        */
       void UpdateRender(void);
+      /**
+       * @brief Makes OpenGL draw on the game's image (the window, or the game view), whole.
+       *
+       * For code that draws on a framebuffer of its own in the middle of a frame:
+       * call it to go back.
+       */
+      void BindTarget(void) const;
       /**
        * @brief Begins the drawing of a frame.
        *
@@ -234,8 +242,10 @@ namespace ENG
        * @return Reference to the Batch owned by Render.
        */
       Batch& GetBatcher(void);
+      /// @brief Draws the lights (used by ENG::Lighting::Render()).
+      LightRenderer& GetLightRenderer(void) { return m_lightRenderer; }
       /**
-       * @brief Destroys the Batch and releases its resources.
+       * @brief Destroys the Batch and the LightRenderer, and releases their resources.
        */
       void DestroyBatch(void);
       /// @}
@@ -344,6 +354,8 @@ namespace ENG
       bool              m_fullscreen = false;
       /// @brief Batch used to submit and render draw calls.
       Batch           m_batch;
+      /// @brief The lights, in OpenGL.
+      LightRenderer   m_lightRenderer;
       /// @brief SDL window. nullptr until the window is created.
       SDL_Window*       m_window = nullptr;
       /// @brief OpenGL context of the window. nullptr until it is created.

@@ -126,6 +126,11 @@ namespace ENG
     return true;
   }
   
+  void Render::BindTarget(void) const
+  {
+    glBindFramebuffer(GL_FRAMEBUFFER, m_viewFramebuffer);   // 0 = the window
+    glViewport(0, 0, static_cast<int>(m_pixelSize.x), static_cast<int>(m_pixelSize.y));
+  }
   void Render::StartDraw(void)
   {
     m_batch.Begin();
@@ -148,6 +153,7 @@ namespace ENG
 
   void Render::DestroyBatch()
   {
+    m_lightRenderer.Shutdown();
     m_batch.Shutdown();
   }
 
@@ -192,7 +198,6 @@ namespace ENG
         UpdateCanvas();
       }
       UpdateGameViewTarget(vw, vh);
-      glBindFramebuffer(GL_FRAMEBUFFER, m_viewFramebuffer);
       pw = vw;
       ph = vh;
     }
@@ -200,10 +205,9 @@ namespace ENG
     {
       if (!m_gameView)
         DestroyGameViewTarget();
-      glBindFramebuffer(GL_FRAMEBUFFER, 0);
     }
-    glViewport(0, 0, pw, ph);
     m_pixelSize = {static_cast<float>(pw), static_cast<float>(ph)};
+    BindTarget();
 
     // Keep the active camera's viewport in sync with the window, so changing
     // the window size or toggling fullscreen does not stretch or cut the view.

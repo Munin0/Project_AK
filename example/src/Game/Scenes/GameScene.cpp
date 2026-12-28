@@ -71,6 +71,12 @@ namespace
   const ENG::Vector2    CAMERA_DEAD_ZONE = {0.15f, 0.35f};   // fractions of the view (Camera2D::SetDeadZone)
   const ENG::Color      SKY_COLOR    = ENG::Color(0.45f, 0.72f, 0.95f, 1.0f);
 
+  // Night
+  constexpr float       NIGHTFALL    = 1.2f;   // seconds
+  const ENG::Color      NIGHT_COLOR  = ENG::Color(0.10f, 0.12f, 0.24f);
+  const ENG::Light      TORCH        = {.m_position  = PLAYER_SIZE * 0.5f, .m_radius = 150.0f, .m_color = ENG::Color(1.0f, 0.88f, 0.66f),
+                                        .m_intensity = 1.3f, .m_falloff = 1.2f, .m_cone = 70.0f, .m_softness = 0.6f, .m_glow = 0.12f};
+
   // Dialog
   constexpr const char* DIALOG_CSV      = "Dialogs";   // key used in Game::OnInit
   constexpr const char* DIALOG_LANGUAGE = "esp";
@@ -126,6 +132,7 @@ namespace APP
     player->AddComponent<IPlatformer>();
     player->SetLayer(LAYER_PLAYER);
     player->SetEffectMode(2);
+    player->AddComponent<ENG::ILight>(TORCH);
 
     // ###############################
     // Camera: follows the player (GameScene::Update)
@@ -252,6 +259,10 @@ namespace APP
     m_scaleTween   = ENG::NULL_TIMER;
     m_bulletEnd    = ENG::NULL_TIMER;
     m_coinFlash    = ENG::NULL_TIMER;
+    m_nightfall    = ENG::NULL_TIMER;
+    m_night        = false;
+    m_darkness     = 0.0f;
+    m_lighting.Clear();
     m_pauseLabelId = ENG::NULL_ID;
     m_coinLabelId  = ENG::NULL_ID;
     m_coinsTotal   = 0;
@@ -290,6 +301,8 @@ namespace APP
       return;   // no dialog or jump latched while paused (it would fire on resume)
     if (in.IsPress(Action::SLOW_MO))
       StartBulletTime();
+    if (in.IsPress(Action::NIGHT))
+      SetNight(!m_night);
 
     // Dialog: E starts the test conversation, or advances the open one.
     if (in.IsPress(Action::INTERACT))
@@ -341,6 +354,13 @@ namespace APP
       }
     }
 
+    // The torch looks where the player goes.
+    if (ENG::Object* player = m_pool.Get(m_playerId))
+    {
+      if (auto* torch = player->GetComponent<ENG::ILight>(); torch && m_input.m_moveX != 0.0f)
+        torch->m_light.m_angle = m_input.m_moveX > 0.0f ? 0.0f : 180.0f;
+    }
+
     ENG::UpdateObjects(m_pool, dt);   // includes the dialog box (letter-by-letter effect)
   }
 
@@ -357,6 +377,14 @@ namespace APP
       ENG::Drawer::DrawRectangle(player->GetRenderPosition(), PLAYER_SIZE, PLAYER_COLOR);
 
     m_map.Render(b, LAYER_PLAYER, LAYER_MAX);      // in front of the player
+
+    // Night, over the whole world and not over the UI. By day the lights are off.
+    m_lighting.Clear();
+    const auto mix = [this](float night) { return 1.0f + (night - 1.0f) * m_darkness; };
+    m_lighting.SetAmbient({mix(NIGHT_COLOR.m_r), mix(NIGHT_COLOR.m_g), mix(NIGHT_COLOR.m_b)});
+    if (m_night)
+      ENG::CollectLights(m_pool, m_lighting);
+    m_lighting.Render(b);
 
     // UI last, so foreground tiles never cover it. Screen-space objects ignore
     // the camera; hidden ones (the dialog box when closed) are skipped.
@@ -534,6 +562,14 @@ namespace APP
       l->SetText("Monedas: " + std::to_string(m_coinsPicked) + " / " + std::to_string(m_coinsTotal));
   }
 
+  void GameScene::SetNight(bool night)
+  {
+    auto& timers = ENG::Services::Clock().Timers();
+    timers.Cancel(m_nightfall);
+    m_night     = night;
+    m_nightfall = timers.TweenFloat(m_darkness, night ? 1.0f : 0.0f, NIGHTFALL, [this](float darkness) { m_darkness = darkness; },
+                                    {.m_ease = ENG::Ease::InOutSine, .m_owner = this, .m_onComplete = [this] { m_nightfall = ENG::NULL_TIMER; }});
+  }
   void GameScene::SetGamePaused(bool paused)
   {
     auto& clock  = ENG::Services::Clock();
