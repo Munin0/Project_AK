@@ -6,6 +6,16 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.12
+
+`Alpha 0.12 | feature > ENG::Tooltip (GUI/Tooltip.hpp): a box with the help text of the widget under the mouse, once it has been over it for a while, moving or not (SetDelay, 1 s of real time by default). One in the pool of the scene is enough for all its widgets, the children of panels and the disabled ones included. It wraps the text (SetMaxWidth), always fits in the window, never takes the pointer and closes when the mouse leaves the widget or a button is pressed. SetEnabled(false) turns it off.`
+
+`Alpha 0.12 | feature > Widget::SetTooltip(text): the help of any widget; a Panel gives its own to the children that have none, and a Table has one per column (TableColumn::m_tooltip) and per row (TableRow::m_tooltip). A widget drawn in parts can override FindTooltip(point). ENG::FindTooltip(pool, point) finds the one on top: what is under a dialog has none.`
+
+`Alpha 0.12 | feature > LAYER_TOOLTIP (254), over every dialog. The options of the sample game use the new help.`
+
+`Alpha 0.12 | feature > Table::SetGridColors(rows, columns): lines under each row and between the columns. Without it a table has none, as before.`
+
 ## Alpha 0.11
 
 `Alpha 0.11 | feature > ENG::Bezier is a finished path, open or closed: Bezier::FromPoints(points, closed) makes a smooth curve through all the points (centripetal Catmull-Rom), with GetLength(), GetPoint(distance) and GetDirection(distance) by real distance (constant speed), GetSide(offset, count) for the edges and Draw(width, color). Interpolation has QuadraticTangent and CubicTangent.`

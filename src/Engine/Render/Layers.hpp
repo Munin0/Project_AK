@@ -20,4 +20,5 @@
 #define LAYER_FX          40
 #define LAYER_UI_BG       49
 #define LAYER_UI          50
+#define LAYER_TOOLTIP     254   // over every dialog
 #define LAYER_MAX         255

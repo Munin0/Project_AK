@@ -29,6 +29,7 @@ namespace ENG
     std::string m_title;                       ///< Text of the header.
     float       m_width = 100.0f;              ///< Share of the table: the columns are scaled to fill it.
     ColumnAlign m_align = ColumnAlign::Left;
+    std::string m_tooltip = {};                ///< Help of the header (see Widget::SetTooltip()).
   };
 
   struct TableCell
@@ -47,6 +48,7 @@ namespace ENG
   {
     uint64_t               m_id = 0;   ///< Chosen by the game: the selection follows it when the rows move.
     std::vector<TableCell> m_cells;    ///< In column order; the ones missing are empty.
+    std::string            m_tooltip = {};   ///< Help of the row (see Widget::SetTooltip()).
   };
 
   /**
@@ -139,11 +141,16 @@ namespace ENG
       /// @brief Drawn over every second row; a transparent color works.
       void SetStripeColor(const Color& color) { m_stripe = color; }
       void SetHoverColor(const Color& color) { m_hoverColor = color; }
+      /// @brief Lines under each row and between the columns, down to the last row. Transparent (none) by default.
+      void SetGridColors(const Color& rows, const Color& columns);
       void SetSelectedColor(const Color& color) { m_selectedColor = color; }
       /// @}
 
       /// @brief Row (its position in GetRows()) at a height of the screen, if there is one.
       std::optional<std::size_t> RowAt(const Vector2& point) const;
+
+      /// @brief The help of a header (TableColumn) or of a row (TableRow); the one of the table in the rest.
+      std::optional<TooltipTarget> FindTooltip(const Vector2& point) const override;
 
     protected:
       void OnPointerWidget(const Vector2& mouse) override;
@@ -177,6 +184,8 @@ namespace ENG
       Color                      m_stripe          = Color(0.0f, 0.0f, 0.0f, 0.05f);
       Color                      m_hoverColor      = Color(0.0f, 0.0f, 0.0f, 0.10f);
       Color                      m_selectedColor   = Color(0.2f, 0.5f, 1.0f, 0.35f);
+      Color                      m_rowLine         = Color(0.0f, 0.0f, 0.0f, 0.0f);
+      Color                      m_columnLine      = Color(0.0f, 0.0f, 0.0f, 0.0f);
       SelectCallback             m_onSelect;
       std::optional<uint64_t>    m_selected;
       std::optional<std::size_t> m_sortColumn;

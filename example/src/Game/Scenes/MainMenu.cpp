@@ -7,6 +7,7 @@
 #include "Engine/GUI/Panel.hpp"
 #include "Engine/GUI/Slider.hpp"
 #include "Engine/GUI/TextBox.hpp"
+#include "Engine/GUI/Tooltip.hpp"
 #include "Engine/GUI/Widget.hpp"
 #include "Engine/Inputs/InputActions.hpp"
 #include "Engine/Inputs/Mouse.hpp"
@@ -178,6 +179,14 @@ namespace APP
     // ###############################
     m_optionsId = CreateOptionsPanel(*font);
 
+    // ###############################
+    // Help of the widgets that have a text (SetTooltip): one box for the whole scene
+    // ###############################
+    auto tooltip = std::make_unique<ENG::Tooltip>("Tooltip");
+    tooltip->SetFont(*font);
+    tooltip->SetFontSize(22);
+    m_pool.Add(std::move(tooltip));
+
     m_isInit = true;
   }
 
@@ -257,6 +266,7 @@ namespace APP
     fullscreen->SetChecked(ENG::Render::Get().GetFullscreen());
     fullscreen->SetOnChange([](bool on) { ENG::Render::Get().SetFullscreen(on); });
     fullscreen->SetAnchor(ENG::Anchor::TopLeft, {0.0f, 80.0f});
+    fullscreen->SetTooltip("Cambia entre ventana y pantalla completa.");
 
     // Volumes (Label + Slider): each one starts from the manager's master volume
     // and changes it while dragging (the Engine keeps it in eng.json). The callbacks
@@ -334,6 +344,7 @@ namespace APP
     reset->SetTextSize(24);
     reset->SetTextColor(ENG::Color::Black);
     reset->SetStyle(ButtonStyle());
+    reset->SetTooltip("Vuelve a poner las teclas con las que venía el juego.");
     reset->SetFunction([](std::any)
     {
       ENG::Services::Actions().CancelRebind();

@@ -24,7 +24,8 @@
 
 namespace
 {
-  constexpr float PADDING = 8.0f;   // between the text and the edges of its cell
+  constexpr float PADDING   = 8.0f;   // between the text and the edges of its cell
+  constexpr float GRID_LINE = 2.0f;   // one unit could vanish in a window smaller than the canvas
 
   std::optional<double> ToNumber(std::string_view text)
   {
@@ -141,6 +142,17 @@ namespace ENG
       }
     }
 
+    for (std::size_t line = 0; line <= rows && m_rowLine.m_a > 0.0f; ++line)
+    {
+      const Rectangle rect = GetRowRect(line);
+      Drawer::DrawRectangle(Rectangle{rect.x, rect.y + rect.h - GRID_LINE, rect.w, GRID_LINE}, StateTint(m_rowLine));
+    }
+    for (std::size_t c = 1; c + 1 < m_edges.size() && m_columnLine.m_a > 0.0f; ++c)
+    {
+      const float height = m_rowHeight * static_cast<float>(rows + 1);
+      Drawer::DrawRectangle(Rectangle{m_edges[c] - GRID_LINE * 0.5f, header.y, GRID_LINE, height}, StateTint(m_columnLine));
+    }
+
     const Font* font = m_text.GetFont();
     if (!font)
       return;
@@ -165,6 +177,20 @@ namespace ENG
   // | ====================================================== |
   // | Own methods                                            |
   // | ====================================================== |
+  std::optional<TooltipTarget> Table::FindTooltip(const Vector2& point) const
+  {
+    const Rectangle header = GetRowRect(0);
+    for (std::size_t c = 0; c < m_columns.size() && c + 1 < m_edges.size() && point.y >= header.y && point.y < header.y + header.h; ++c)
+    {
+      if (point.x < m_edges[c] || point.x >= m_edges[c + 1] || m_columns[c].m_tooltip.empty())
+        continue;
+      return TooltipTarget{this, {m_edges[c], header.y, m_edges[c + 1] - m_edges[c], header.h}, m_columns[c].m_tooltip};
+    }
+    if (const auto row = RowAt(point); row && !m_rows[*row].m_tooltip.empty())
+      return TooltipTarget{this, GetRowRect(*row + 1), m_rows[*row].m_tooltip};
+    return Widget::FindTooltip(point);
+  }
+
   Rectangle Table::GetRowRect(std::size_t place) const
   {
     const Rectangle rect = GetRect();
@@ -291,5 +317,11 @@ namespace ENG
   {
     m_headerText       = text;
     m_headerBackground = background;
+  }
+
+  void Table::SetGridColors(const Color& rows, const Color& columns)
+  {
+    m_rowLine    = rows;
+    m_columnLine = columns;
   }
 }

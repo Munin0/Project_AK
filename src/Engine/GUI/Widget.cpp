@@ -18,6 +18,7 @@
 #include "Engine/Utils/RawGeometry.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
+#include <optional>
 #include <string>
 // | -------------------------------
 
@@ -242,6 +243,17 @@ namespace ENG
     if (IsEnabled())
       return color;
     return Color(color.m_r, color.m_g, color.m_b, color.m_a * 0.5f);
+  }
+
+  // | ====================================================== |
+  // | Help                                                   |
+  // | ====================================================== |
+  std::optional<TooltipTarget> Widget::FindTooltip(const Vector2& point) const
+  {
+    const Rectangle rect = GetRect();
+    if (m_tooltip.empty() || !CollisionPointRect(point, rect))
+      return std::nullopt;
+    return TooltipTarget{this, rect, m_tooltip};
   }
 
   // | ====================================================== |

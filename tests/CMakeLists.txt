@@ -34,6 +34,7 @@ add_executable(AKTests
   TestSave.cpp
   TestSerializers.cpp
   TestTable.cpp
+  TestTooltip.cpp
   TestTextReveal.cpp
   TestTiledLoader.cpp
   TestTileMap.cpp

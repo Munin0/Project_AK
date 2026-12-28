@@ -113,6 +113,21 @@ namespace ENG
     return false;
   }
 
+  std::optional<TooltipTarget> Panel::FindTooltip(const Vector2& point) const
+  {
+    if (!m_clip || CollisionPointRect(point, GetRect()))
+    {
+      for (auto it = m_children.rbegin(); it != m_children.rend(); ++it)
+      {
+        if (!(*it)->IsAlive() || !(*it)->IsVisible())
+          continue;
+        if (auto target = (*it)->FindTooltip(point))
+          return target;
+      }
+    }
+    return Widget::FindTooltip(point);
+  }
+
   // | ====================================================== |
   // | Own methods                                            |
   // | ====================================================== |

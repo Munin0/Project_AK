@@ -9,5 +9,6 @@ target_sources(AKEngine PRIVATE
   Table.cpp
   TextBox.cpp
   TextReveal.cpp
+  Tooltip.cpp
   Widget.cpp
 )

@@ -167,6 +167,9 @@ namespace ENG
       /// @brief Its rectangle, plus the children that stick out when the clip is off.
       bool CoversPointer(const Vector2& mouse) const override;
 
+      /// @brief The help of the top child there that has any, or its own.
+      std::optional<TooltipTarget> FindTooltip(const Vector2& point) const override;
+
     protected:
       /// @brief Starts the children. A derived panel that overrides it must call it.
       void OnStartWidget(void) override;

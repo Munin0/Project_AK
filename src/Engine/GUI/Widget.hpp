@@ -9,12 +9,23 @@
 #include "Engine/Utils/RawGeometry.hpp"
 #include "Engine/Utils/Vector2.hpp"
 // | -------------------------------
+#include <optional>
 #include <string>
+#include <utility>
 // | -------------------------------
 
 namespace ENG
 {
   class Panel;
+  class Widget;
+
+  /// @brief A help text and what it is about (Widget::FindTooltip()).
+  struct TooltipTarget
+  {
+    const Widget* m_widget = nullptr;
+    Rectangle     m_area{};   ///< Of the widget, or of a part of it with its own text.
+    std::string   m_text;
+  };
 
   /**
    * @brief Point of the reference rectangle a Widget is attached to (SetAnchor()).
@@ -221,6 +232,23 @@ namespace ENG
       State GetState(void) const;
       /// @}
 
+      /// @name Help
+      /// @{
+
+      /**
+       * @brief Text that explains the widget, for the ENG::Tooltip of its pool.
+       *
+       * It is also the one of its children that have none (Panel). Empty = no help.
+       */
+      void SetTooltip(std::string text) { m_tooltip = std::move(text); }
+
+      const std::string& GetTooltip(void) const { return m_tooltip; }
+
+      /// @brief The help of a point: its text, if the point is inside. A widget with different
+      ///        parts (Panel, Table) gives the one of the part. Not called while it is hidden.
+      virtual std::optional<TooltipTarget> FindTooltip(const Vector2& point) const;
+      /// @}
+
       /// @name Style
       /// @{
 
@@ -316,6 +344,7 @@ namespace ENG
       WidgetStyle      m_style;                    ///< Colors per state.
       const AtlasData* m_texture = nullptr;        ///< Background tile atlas. Not owned. nullptr = colors.
       UVRect           m_textureRect{};            ///< UVs of the background tile.
+      std::string      m_tooltip;                  ///< SetTooltip().
       Panel*           m_parent  = nullptr;        ///< Owner Panel (outlives the widget). nullptr = in the pool.
       Anchor           m_anchor  = Anchor::None;   ///< SetAnchor().
       Vector2          m_anchorOffset{0, 0};       ///< Distance to the anchor point.
