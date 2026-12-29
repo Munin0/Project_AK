@@ -32,6 +32,9 @@ TEST_CASE("Mesh: keeps the shapes in the order they were added")
   mesh.Clear();
   CHECK(mesh.IsEmpty());
   CHECK(mesh.GetVertexCount() == 0);
+  mesh.AddCircle({0, 0}, 5, ENG::Color(1.0f, 1.0f, 1.0f, 1.0f), ENG::Color(1.0f, 1.0f, 1.0f, 0.0f), 8);
+  CHECK(mesh.GetVertices()[0].m_color.a == 1.0f);
+  CHECK(mesh.GetVertices()[1].m_color.a == 0.0f);
 }
 
 TEST_CASE("Mesh: a line is as wide as it is told, and what is not a shape adds nothing")

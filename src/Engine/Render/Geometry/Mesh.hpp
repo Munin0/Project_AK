@@ -51,6 +51,10 @@ namespace ENG
       void AddLine(const Vector2& from, const Vector2& to, float width, const Color& color);
       void AddCircle(const Vector2& center, float radius, const Color& color, uint32_t segments = 16);
 
+      /// @brief A circle that goes from a color in its center to another one at its edge: a glow,
+      ///        with an edge that is transparent.
+      void AddCircle(const Vector2& center, float radius, const Color& color, const Color& edge, uint32_t segments = 16);
+
       /// @brief A polygon whose corners are all seen from the first one (every convex one is).
       void AddPolygon(const std::vector<Vector2>& points, const Color& color);
 

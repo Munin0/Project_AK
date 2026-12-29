@@ -99,12 +99,17 @@ namespace ENG
 
   void Mesh::AddCircle(const Vector2& center, float radius, const Color& color, uint32_t segments)
   {
+    AddCircle(center, radius, color, color, segments);
+  }
+
+  void Mesh::AddCircle(const Vector2& center, float radius, const Color& color, const Color& edge, uint32_t segments)
+  {
     segments = std::max(segments, 3u);
     const uint32_t middle = AddVertex(center, color);
     for (uint32_t i = 0; i < segments; ++i)
     {
       const float angle = 2.0f * glm::pi<float>() * static_cast<float>(i) / static_cast<float>(segments);
-      AddVertex(center + Vector2{std::cos(angle), std::sin(angle)} * radius, color);
+      AddVertex(center + Vector2{std::cos(angle), std::sin(angle)} * radius, edge);
       m_indices.insert(m_indices.end(), {middle, middle + 1 + i, middle + 1 + (i + 1) % segments});
     }
   }

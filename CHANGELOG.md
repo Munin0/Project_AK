@@ -6,6 +6,10 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.14b
+
+`Alpha 0.14b | feature > Mesh::AddCircle() with a color for the edge: a gradient from the center, for a glow.`
+
 ## Alpha 0.14
 
 `Alpha 0.14 | feature > ENG::Mesh (Render/Geometry/): shapes that never change (a terrain, a city), sent once to the GPU and drawn with one call. Rectangles, lines, circles, polygons and strips, in the order they are added, with the camera and the clip of the batch.`
