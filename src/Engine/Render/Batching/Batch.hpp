@@ -22,6 +22,7 @@
 
 namespace ENG
 {
+  class Mesh;
   /**
    * @brief Batch renderer: groups many draw calls into a few GPU draw calls.
    *
@@ -157,6 +158,12 @@ namespace ENG
        * clip, but not the framebuffer nor the blending: leave those as they were.
        */
       void Flush();
+
+      /// @brief Draws a Mesh with the active camera and the default shader (Mesh::Draw()).
+      void DrawMesh(const Mesh& mesh);
+
+      /// @brief Tells a VAO how a Vertex is read from its buffers.
+      static void SetVertexFormat(unsigned int vao, unsigned int vbo, unsigned int ebo);
 
       /// @brief Adds to the FrameStats a draw call made without the batch.
       void CountDrawCall(void) { ++m_frameStats.m_drawCalls; }
@@ -397,6 +404,9 @@ namespace ENG
       /// @brief Index of the next free texture slot. Starts at 1, because
       ///        slot 0 is the white texture.
       uint32_t m_textureSlotIndex = 1;
+
+      /// @brief Sets everything a draw call needs but its vertices: program, camera, clip and textures.
+      void Prepare(Shader* shader);
 
       /**
        * @brief Resets the batch so new geometry can be added.

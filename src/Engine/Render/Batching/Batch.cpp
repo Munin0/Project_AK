@@ -3,6 +3,7 @@
 // | ------------------------------------ |
 #include "Engine/Debug/DebugView.hpp"
 #include "Engine/Render/Camera/Camera2D.hpp"
+#include "Engine/Render/Geometry/Mesh.hpp"
 #include "Engine/Render/Image/AtlasData.hpp"
 #include "Engine/Render/Render.hpp"
 #include "Engine/Render/Image/Image.hpp"
@@ -57,6 +58,44 @@ namespace ENG
 #endif
 
 
+  void Batch::SetVertexFormat(unsigned int vao, unsigned int vbo, unsigned int ebo)
+  {
+    // VBO to binding point 0 of the VAO (stripe = sizeof(Vertex))
+    glVertexArrayVertexBuffer(vao, 0, vbo, 0, sizeof(Vertex));
+    glVertexArrayElementBuffer(vao,ebo);
+
+    // Vertex attributes
+    // | -> Position
+    glEnableVertexArrayAttrib(vao, 0);
+    glVertexArrayAttribFormat(vao, 0, 3, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_position));
+    glVertexArrayAttribBinding(vao, 0, 0);
+
+    // | -> Color
+    glEnableVertexArrayAttrib(vao, 1);
+    glVertexArrayAttribFormat(vao, 1, 4, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_color));
+    glVertexArrayAttribBinding(vao, 1, 0);
+
+    // | -> TextCoord
+    glEnableVertexArrayAttrib(vao, 2);
+    glVertexArrayAttribFormat(vao, 2, 2, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_texCoord));
+    glVertexArrayAttribBinding(vao, 2, 0);
+
+    // | -> TexIndex
+    glEnableVertexArrayAttrib(vao, 3);
+    glVertexArrayAttribFormat(vao, 3, 1, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_texIndex));
+    glVertexArrayAttribBinding(vao, 3, 0);
+
+    // | -> ArrayLayer
+    glEnableVertexArrayAttrib(vao, 4);
+    glVertexArrayAttribFormat(vao, 4, 1, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_arrayLayer));
+    glVertexArrayAttribBinding(vao, 4, 0);
+
+    // | -> ArrayLayer
+    glEnableVertexArrayAttrib(vao, 5);
+    glVertexArrayAttribFormat(vao, 5, 1, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_effectMode));
+    glVertexArrayAttribBinding(vao, 5, 0);
+  }
+
   void Batch::Init()
   {
     // Starting buffer on CPU
@@ -78,40 +117,7 @@ namespace ENG
     glNamedBufferData(m_vbo, MAX_VERTS * sizeof(Vertex), nullptr, GL_DYNAMIC_DRAW);
     glNamedBufferData(m_ebo, MAX_INDICES * sizeof(uint32_t), nullptr, GL_DYNAMIC_DRAW);
 
-    // VBO to binding point 0 of the VAO (stripe = sizeof(Vertex))
-    glVertexArrayVertexBuffer(m_vao, 0, m_vbo, 0, sizeof(Vertex));
-    glVertexArrayElementBuffer(m_vao,m_ebo);
-
-    // Vertex attributes
-    // | -> Position
-    glEnableVertexArrayAttrib(m_vao, 0);
-    glVertexArrayAttribFormat(m_vao, 0, 3, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_position));
-    glVertexArrayAttribBinding(m_vao, 0, 0);
-
-    // | -> Color
-    glEnableVertexArrayAttrib(m_vao, 1);
-    glVertexArrayAttribFormat(m_vao, 1, 4, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_color));
-    glVertexArrayAttribBinding(m_vao, 1, 0);
-
-    // | -> TextCoord
-    glEnableVertexArrayAttrib(m_vao, 2);
-    glVertexArrayAttribFormat(m_vao, 2, 2, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_texCoord));
-    glVertexArrayAttribBinding(m_vao, 2, 0);
-
-    // | -> TexIndex
-    glEnableVertexArrayAttrib(m_vao, 3);
-    glVertexArrayAttribFormat(m_vao, 3, 1, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_texIndex));
-    glVertexArrayAttribBinding(m_vao, 3, 0);
-
-    // | -> ArrayLayer
-    glEnableVertexArrayAttrib(m_vao, 4);
-    glVertexArrayAttribFormat(m_vao, 4, 1, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_arrayLayer));
-    glVertexArrayAttribBinding(m_vao, 4, 0);
-
-    // | -> ArrayLayer
-    glEnableVertexArrayAttrib(m_vao, 5);
-    glVertexArrayAttribFormat(m_vao, 5, 1, GL_FLOAT, GL_FALSE, offsetof(Vertex, m_effectMode));
-    glVertexArrayAttribBinding(m_vao, 5, 0);
+    SetVertexFormat(m_vao, m_vbo, m_ebo);
 
     // White Texture 1x1 -> DSA + storage immutable (glTextureStorage2D)
     glCreateTextures(GL_TEXTURE_2D, 1, &m_whiteTexture);
@@ -283,10 +289,8 @@ namespace ENG
     m_textureSlotIndex = 1;
   }
 
-  void Batch::Flush()
+  void Batch::Prepare(Shader* shader)
   {
-    if(m_indexCount == 0) return;
-
     // No camera = Screen space: canvas units, scaled and centered in the window.
     m_proj = Render::Get().GetCanvasProjection();
 
@@ -297,14 +301,38 @@ namespace ENG
       proj = m_camera->GetViewProjectionMatrix();
     }
 
-    // Get default Shader, if we have a MaterialShader in coming, we change drawing
-    Shader* activeShader = m_shader;
-    glUseProgram(activeShader->GetProgram());
-    // glUniformMatrix4fv( activeShader->GetViewProjectionLoc(),1 , GL_FALSE, &proj[0][0]);
+    glUseProgram(shader->GetProgram());
 
     // Per-frame data (view-projection, time, screen size) and clip
     UpdateFrameData(proj);
     ApplyClip(proj);
+
+    // Bind all textures
+    for(uint32_t i = 0; i < m_textureSlotIndex; i++)
+      glBindTextureUnit(i, m_textureSlots[i]);
+    glBindTextureUnit(ARRAY_TEXTURE_UNIT, m_arrayTextureID);
+  }
+
+  void Batch::DrawMesh(const Mesh& mesh)
+  {
+    if (mesh.IsEmpty())
+      return;
+    Flush();   // what was drawn before goes under it
+    mesh.Upload();
+    Prepare(m_defaultShader);
+    glBindVertexArray(mesh.m_vao);
+    glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(mesh.m_indices.size()), GL_UNSIGNED_INT, nullptr);
+    glBindVertexArray(0);
+    ++m_frameStats.m_drawCalls;
+    m_frameStats.m_vertices += static_cast<uint32_t>(mesh.m_vertices.size());
+    m_frameStats.m_indices  += static_cast<uint32_t>(mesh.m_indices.size());
+  }
+
+  void Batch::Flush()
+  {
+    if(m_indexCount == 0) return;
+
+    Prepare(m_shader);
 
     // Push vertex to VRam
     uint32_t dataSize = (uint32_t)((uint8_t*)m_vertexBufferPtr - (uint8_t*)m_vertexBufferBase);
@@ -312,11 +340,6 @@ namespace ENG
     
     uint32_t indexSize = (uint32_t)((uint8_t*)m_indexBufferPtr - (uint8_t*)m_indexBufferBase);
     glNamedBufferSubData(m_ebo, 0, indexSize, m_indexBufferBase);
-
-    // Bind all textures
-    for(uint32_t i = 0; i < m_textureSlotIndex; i++)
-      glBindTextureUnit(i, m_textureSlots[i]);
-    glBindTextureUnit(ARRAY_TEXTURE_UNIT, m_arrayTextureID);
 
     glBindVertexArray(m_vao);
     glDrawElements(GL_TRIANGLES, m_indexCount, GL_UNSIGNED_INT, nullptr);

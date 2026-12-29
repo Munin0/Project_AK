@@ -6,6 +6,12 @@ Compact record of engine changes and versions.
 
 ---
 
+## Alpha 0.14
+
+`Alpha 0.14 | feature > ENG::Mesh (Render/Geometry/): shapes that never change (a terrain, a city), sent once to the GPU and drawn with one call. Rectangles, lines, circles, polygons and strips, in the order they are added, with the camera and the clip of the batch.`
+
+`Alpha 0.14 | change > Batch::Prepare() sets what a draw call needs (program, camera, clip, textures), shared by Flush() and the new DrawMesh().`
+
 ## Alpha 0.13
 
 `Alpha 0.13 | feature > 2D lights (Render/Light/): ENG::Light is a round light or a cone (color, radius, intensity, falloff, glow). A scene owns an ENG::Lighting with its ambient color and its lights, and Render() lights what is already drawn, so the UI drawn after it is not darkened. GetLightAt(point) tells the game how much light there is. There are no shadows yet.`

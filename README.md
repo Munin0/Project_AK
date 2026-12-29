@@ -1,6 +1,6 @@
 # Project_AK
 
-**Alpha 0.13**
+**Alpha 0.14**
 
 A 2D game engine built from scratch in **C++20**, with **OpenGL 4.6 Core (DSA)** rendering and window, input and audio through **SDL3**.
 
@@ -19,6 +19,7 @@ The main systems are in place. **v1** is closed by the engine features any 2D ga
 - **World and screen space** (`RenderSpace`): each object is drawn either with the camera (`World`) or fixed on screen (`Screen`: HUD, menus), in the same scene.
 - **UI canvas**: `Screen` objects are laid out on a fixed reference resolution (`"canvas"` in `config/eng.json`, 1920x1080 by default) that is scaled uniformly and centered in the window, so the UI keeps its place when the window is resized or leaves fullscreen. The world camera follows the real window size.
 - **Clipping**: `Batch::PushClipRect`/`PopClipRect` (a stack of `glScissor` rectangles in world or canvas units), used by UI panels.
+- **Static geometry** (`Mesh`): thousands of shapes that never change (terrain, a city) sent once to the GPU and drawn with one call.
 - **2D lights** (`Lighting`, `Light`, `ILight`): an ambient color plus round lights and cones, with a glow that is seen over black. A scene lights its world before drawing the UI; an object can carry its own light, saved with it. No shadows yet.
 - **Offscreen game view**: `Render::SetGameView` draws the frame into a texture instead of the window; cameras, canvas, clipping and the mouse follow the view, so scenes don't change (used by the debug UI editor mode).
 - **Camera** (`Camera2D`): position, zoom, rotation, `ScreenToWorld`, `Follow` with a dead zone (`SetDeadZone`) and limits (`SetClamp`, usually `SceneMap::GetBounds()`). A scene has a main camera and can switch to others.

@@ -29,6 +29,7 @@ add_executable(AKTests
   TestLight.cpp
   TestLineWrap.cpp
   TestLog.cpp
+  TestMesh.cpp
   TestObjectPool.cpp
   TestPath.cpp
   TestPhysics.cpp
